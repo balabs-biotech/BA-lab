@@ -363,7 +363,12 @@ pub fn load_authenticated_environmental_series_in_window<S>(
 where
     S: SessionAuthenticationPort,
 {
-    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
+    let AuthenticatedEnvironmentalContext {
+        sessions,
+        credential,
+        store,
+        sites,
+    } = *query;
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
@@ -408,7 +413,12 @@ pub fn load_authenticated_ndvi_environmental_coverage<S>(
 where
     S: SessionAuthenticationPort,
 {
-    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
+    let AuthenticatedEnvironmentalContext {
+        sessions,
+        credential,
+        store,
+        sites,
+    } = *query;
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
@@ -444,7 +454,12 @@ pub fn load_authenticated_ndmi_environmental_coverage<S>(
 where
     S: SessionAuthenticationPort,
 {
-    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
+    let AuthenticatedEnvironmentalContext {
+        sessions,
+        credential,
+        store,
+        sites,
+    } = *query;
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
@@ -479,7 +494,12 @@ pub fn summarize_authenticated_ndvi_environmental_correlation<S>(
 where
     S: SessionAuthenticationPort,
 {
-    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
+    let AuthenticatedEnvironmentalContext {
+        sessions,
+        credential,
+        store,
+        sites,
+    } = *query;
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
@@ -515,7 +535,12 @@ pub fn summarize_authenticated_ndmi_environmental_correlation<S>(
 where
     S: SessionAuthenticationPort,
 {
-    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
+    let AuthenticatedEnvironmentalContext {
+        sessions,
+        credential,
+        store,
+        sites,
+    } = *query;
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
@@ -552,7 +577,12 @@ pub fn summarize_authenticated_stored_ndvi_environmental_correlation<S>(
 where
     S: SessionAuthenticationPort,
 {
-    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
+    let AuthenticatedEnvironmentalContext {
+        sessions,
+        credential,
+        store,
+        sites,
+    } = *query;
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
@@ -590,7 +620,12 @@ pub fn summarize_authenticated_stored_ndmi_environmental_correlation<S>(
 where
     S: SessionAuthenticationPort,
 {
-    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
+    let AuthenticatedEnvironmentalContext {
+        sessions,
+        credential,
+        store,
+        sites,
+    } = *query;
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
@@ -633,7 +668,12 @@ pub fn load_authenticated_environmental_evidence_for_satellite<S>(
 where
     S: SessionAuthenticationPort,
 {
-    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
+    let AuthenticatedEnvironmentalContext {
+        sessions,
+        credential,
+        store,
+        sites,
+    } = *query;
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
@@ -678,7 +718,12 @@ pub fn load_authenticated_environmental_evidence_for_ndvi<S>(
 where
     S: SessionAuthenticationPort,
 {
-    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
+    let AuthenticatedEnvironmentalContext {
+        sessions,
+        credential,
+        store,
+        sites,
+    } = *query;
     load_authenticated_environmental_evidence_for_satellite(
         &AuthenticatedEnvironmentalContext {
             sessions: sessions,
@@ -709,7 +754,12 @@ pub fn load_authenticated_environmental_evidence_for_ndmi<S>(
 where
     S: SessionAuthenticationPort,
 {
-    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
+    let AuthenticatedEnvironmentalContext {
+        sessions,
+        credential,
+        store,
+        sites,
+    } = *query;
     load_authenticated_environmental_evidence_for_satellite(
         &AuthenticatedEnvironmentalContext {
             sessions: sessions,
@@ -739,7 +789,12 @@ pub fn load_authenticated_environmental_evidence_at<S>(
 where
     S: SessionAuthenticationPort,
 {
-    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
+    let AuthenticatedEnvironmentalContext {
+        sessions,
+        credential,
+        store,
+        sites,
+    } = *query;
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
