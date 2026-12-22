@@ -206,12 +206,7 @@ mod tests {
             Err(AppeearsTaskRequestError::InvalidDate)
         );
         assert_eq!(
-            build_mcd43a4_area_task(
-                "plot-1",
-                "2024-01-01",
-                "2024-1-2",
-                [-1.9, 35.0, -1.7, 35.2]
-            ),
+            build_mcd43a4_area_task("plot-1", "2024-01-01", "2024-1-2", [-1.9, 35.0, -1.7, 35.2]),
             Err(AppeearsTaskRequestError::InvalidDate)
         );
     }
