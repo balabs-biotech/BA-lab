@@ -569,6 +569,19 @@ mod client_contract_tests {
                 br#"{"task_id":"task-123","status":"done"}"#.to_vec(),
             ))
         }
+
+        fn get_bundle(&self, token: &str, task_id: &str) -> Result<AppeearsHttpResponse, String> {
+            self.calls.lock().unwrap().push(format!("bundle:{token}:{task_id}"));
+            Ok(AppeearsHttpResponse::new(
+                200,
+                br#"{"files":[{"file_id":"file-1","file_name":"MCD43A4_Band1.tif"},{"file_id":"file-2","file_name":"MCD43A4_Band2.tif"}]}"#.to_vec(),
+            ))
+        }
+
+        fn download_bundle_file(&self, token: &str, task_id: &str, file_id: &str) -> Result<AppeearsHttpResponse, String> {
+            self.calls.lock().unwrap().push(format!("download:{token}:{task_id}:{file_id}"));
+            Ok(AppeearsHttpResponse::new(200, b"II*\\0test-geotiff".to_vec()))
+        }
     }
 
     #[test]
@@ -590,12 +603,37 @@ mod client_contract_tests {
         assert_eq!(task_id.as_str(), "task-123");
         let status = client.task_status(&task_id).unwrap();
         assert_eq!(status, AppeearsTaskStatus::Done);
+        let files = client.bundle_files(&task_id).unwrap();
+        assert_eq!(files.len(), 2);
+        assert_eq!(files[0].file_name, "MCD43A4_Band1.tif");
+        let downloaded = client.download_bundle_file(&task_id, &files[0]).unwrap();
+        assert_eq!(downloaded, b"II*\\0test-geotiff");
 
         let calls = transport.calls.lock().unwrap();
-        assert_eq!(calls.len(), 3);
+        assert_eq!(calls.len(), 5);
         assert!(calls[0].starts_with("login:earthdata-user:earthdata-password"));
         assert!(calls[1].starts_with("submit:earthdata-session-token:"));
         assert!(calls[2].contains("status:earthdata-session-token:task-123"));
+        assert!(calls[3].contains("bundle:earthdata-session-token:task-123"));
+        assert!(calls[4].contains("download:earthdata-session-token:task-123:file-1"));
+    }
+
+    #[test]
+    fn bundle_file_ids_reject_path_injection() {
+        let transport = FakeTransport::default();
+        let client = AppeearsAuthenticatedClient::new(
+            transport,
+            AppeearsCredentials::new("earthdata-user", "earthdata-password").unwrap(),
+        );
+        let task_id = super::AppeearsTaskId::parse("task-123").unwrap();
+        let malicious = super::AppeearsBundleFile {
+            file_id: "../outside".to_owned(),
+            file_name: "safe.tif".to_owned(),
+        };
+        assert_eq!(
+            client.download_bundle_file(&task_id, &malicious),
+            Err(AppeearsTaskClientError::InvalidBundleFile)
+        );
     }
 
     #[test]
@@ -610,6 +648,12 @@ mod client_contract_tests {
                 unreachable!()
             }
             fn get_task(&self, _: &str, _: &str) -> Result<AppeearsHttpResponse, String> {
+                unreachable!()
+            }
+            fn get_bundle(&self, _: &str, _: &str) -> Result<AppeearsHttpResponse, String> {
+                unreachable!()
+            }
+            fn download_bundle_file(&self, _: &str, _: &str, _: &str) -> Result<AppeearsHttpResponse, String> {
                 unreachable!()
             }
         }
