@@ -34,6 +34,7 @@ pub enum SentinelHubGeoTiffError {
     InvalidTransform,
     InvalidWindow,
     InvalidPixelValue,
+    StatisticsOverflow,
 }
 
 /// Reads a bounded NDVI window. NaN/NoData become None; invalid values are rejected.
