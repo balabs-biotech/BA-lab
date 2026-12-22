@@ -825,16 +825,32 @@ body{
 }
 
 
-/* Official horizontal BAL lockup — exact supplied artwork embedded in the SVG asset. */
-#app.balabs-ui>.top .brand-lockup{width:clamp(190px,24vw,290px)!important;min-width:0!important;padding:5px 9px!important;border-radius:8px!important;flex:0 1 auto!important}
-#app.balabs-ui .brand-logo{width:100%!important;height:auto!important;aspect-ratio:960/346!important;object-fit:contain!important}
+/* Reliable BAL lockup: use the validated square master mark with live, selectable brand typography.
+   The previous horizontal SVG contains an invalid embedded WebP payload and cannot render. */
+#app.balabs-ui>.top .brand-lockup{
+  display:grid!important;place-items:center!important;width:58px!important;height:58px!important;
+  min-width:58px!important;padding:3px!important;border-radius:8px!important;flex:0 0 58px!important;
+}
+#app.balabs-ui .brand-logo{display:block!important;width:100%!important;height:100%!important;aspect-ratio:1!important;object-fit:contain!important}
 #app.balabs-ui>.top .brand{gap:12px!important;align-items:center!important}
-#app.balabs-ui>.top .brand-copy{display:flex!important;flex-direction:column!important;gap:3px!important;min-width:0}
-#app.balabs-ui>.top .brand-copy strong{display:none!important}
-#app.balabs-ui>.top #brandSubtitle{white-space:normal!important;letter-spacing:.08em!important;font-size:9px!important}
-#app.balabs-ui>.foot .foot-home{width:clamp(170px,19vw,235px)!important;padding:5px 8px!important;flex:0 1 auto!important}
-#app.balabs-ui .foot-brand-logo{width:100%!important;height:auto!important;aspect-ratio:960/346!important;object-fit:contain!important}
-@media(max-width:760px){#app.balabs-ui>.top .brand-lockup{width:min(62vw,220px)!important;min-width:0!important}#app.balabs-ui>.foot .foot-home{width:min(68vw,220px)!important}}
+#app.balabs-ui>.top .brand-copy{display:flex!important;flex-direction:column!important;gap:4px!important;min-width:0}
+#app.balabs-ui>.top .brand-copy strong{display:block!important;color:var(--bal-ivory)!important;font:800 19px/1 Inter,system-ui,sans-serif!important;letter-spacing:.16em!important}
+#app.balabs-ui>.top #brandSubtitle{display:block!important;white-space:normal!important;letter-spacing:.08em!important;font-size:9px!important}
+#app.balabs-ui>.foot .foot-home{
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;
+  width:auto!important;max-width:100%!important;padding:5px 8px!important;flex:0 1 auto!important;
+}
+#app.balabs-ui .foot-brand-logo{width:54px!important;height:54px!important;aspect-ratio:1!important;object-fit:contain!important;flex:0 0 54px!important}
+#app.balabs-ui .foot-home-copy{display:flex;flex-direction:column;gap:4px;color:var(--bal-navy);text-align:left}
+#app.balabs-ui .foot-home-copy strong{font:800 17px/1 Inter,system-ui,sans-serif;letter-spacing:.16em}
+#app.balabs-ui .foot-home-copy small{font:700 8px/1.35 Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+@media(max-width:760px){
+  #app.balabs-ui>.top .brand-lockup{width:50px!important;height:50px!important;min-width:50px!important;flex-basis:50px!important}
+  #app.balabs-ui>.top .brand-copy strong{font-size:16px!important}
+  #app.balabs-ui>.top #brandSubtitle{font-size:8px!important}
+  #app.balabs-ui>.foot .foot-home{width:auto!important}
+  #app.balabs-ui .foot-brand-logo{width:46px!important;height:46px!important;flex-basis:46px!important}
+}
 
 
 /* Visual QA correction — featured title must keep its first phrase together
@@ -891,4 +907,81 @@ body{
  #app.balabs-ui .bridge-kicker:before,
  #app.balabs-ui .product-catalogue-head .eyebrow:before,
  #app.balabs-ui .method-detail-index:before{width:11px!important;height:11px!important;flex-basis:11px!important}
+}
+
+
+/* Final mineral-palette normalization — retained public components. */
+#app.balabs-ui .experience-page-label,
+#app.balabs-ui .scenehead small,
+#app.balabs-ui .relation-legend span,
+#app.balabs-ui .universe-rail button{
+  color:#a8b8c6;
+}
+#app.balabs-ui .experience-controls{
+  background:#102b49;
+  border-color:rgba(197,138,62,.42);
+}
+#app.balabs-ui .universe-rail{
+  background:#071b36e8!important;
+  border-color:rgba(197,138,62,.28)!important;
+}
+#app.balabs-ui .universe-rail button[aria-current="location"]{
+  color:#f3eee3!important;
+  background:rgba(22,166,198,.16)!important;
+}
+#app.balabs-ui .universe-rail button:hover,
+#app.balabs-ui .universe-rail button:focus-visible{
+  color:#f3eee3!important;
+  background:rgba(22,166,198,.14)!important;
+}
+#app.balabs-ui .universe-rail-filament .universe-filament-base{
+  stroke:#48627e!important;opacity:.8;
+}
+#app.balabs-ui .universe-rail-filament .universe-filament-glow{stroke:#16a6c6!important}
+body>.chapter-rail.neural-rail .neural-network .axon-base{
+  stroke:#7892aa!important;
+}
+body>.chapter-rail.neural-rail .neural-network .axon-progress{
+  stroke:#c58a3e!important;
+  filter:drop-shadow(0 0 3px rgba(197,138,62,.42))!important;
+}
+body>.chapter-rail.neural-rail .neural-network .dendrites,
+body>.chapter-rail.neural-rail .neural-network .myelin{
+  stroke:#8fa9bf!important;
+}
+body>.chapter-rail.neural-rail .neural-network .neural-pulse{
+  fill:#e1b86d!important;
+  filter:drop-shadow(0 0 5px rgba(225,184,109,.55))!important;
+}
+body>.chapter-rail.neural-rail .neural-node-core{
+  background:#102b49!important;border-color:#8fa9bf!important;
+}
+body>.chapter-rail.neural-rail .neural-node.is-past .neural-node-core{
+  background:#c58a3e!important;border-color:#e1b86d!important;
+}
+body>.chapter-rail.neural-rail .neural-node.is-active .neural-node-core{
+  background:#f3eee3!important;border-color:#c58a3e!important;
+  box-shadow:0 0 0 4px rgba(197,138,62,.18),0 0 14px rgba(197,138,62,.55)!important;
+}
+#app.balabs-ui .editorial-feature,
+#app.balabs-ui .editorial-about,
+#app.balabs-ui .editorial-method,
+#app.balabs-ui .value-item{background-color:#102b49}
+#app.balabs-ui .editorial-feature,
+#app.balabs-ui .editorial-about,
+#app.balabs-ui .editorial-method{border-color:rgba(197,138,62,.24)}
+#app.balabs-ui .value-item p,
+#app.balabs-ui .editorial-about p,
+#app.balabs-ui .editorial-method p{color:#c3cfda}
+#app.balabs-ui .scene,
+#app.balabs-ui #miniView.mini{
+  background:radial-gradient(ellipse at 50% 38%,#173b59 0%,#102b49 48%,#071b36 100%)!important;
+  border-color:rgba(197,138,62,.34)!important;
+}
+#app.balabs-ui .experience-progress{background:rgba(168,184,198,.14)}
+#app.balabs-ui .experience-progress span{background:#c58a3e}
+@media(prefers-reduced-motion:reduce){
+  #app.balabs-ui .experience-progress span,
+  body>.chapter-rail.neural-rail .neural-network .axon-progress,
+  body>.chapter-rail.neural-rail .neural-node-core{transition:none!important}
 }

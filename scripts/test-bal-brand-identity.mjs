@@ -11,8 +11,8 @@ const adapter=read('../ecosystem/explorer-2d-pixi.js');
 const shared=read('../ecosystem-core/explorer-2d-pixi.js');
 const legacyStyles=['site-base.css','brand-system.css','site-overrides.css','chapter-navigation.css','reactbits-adaptations.css','vengeance-adaptation.css','editorial-refinement.css','chapter-atmosphere.css','visual-continuity.css','chapter-repair.css','desktop-home-refinement.css'].map(name=>read('../ecosystem/'+name));
 assert.ok(html.includes('<title>BAL — Biotechnologie Appliquée · Sétif, Algérie</title>'));
-assert.equal((html.match(/src="\.\/assets\/bal-biotechnologie-appliquee\.svg\?v=2"/g)||[]).length,2,'Header and footer must use the official horizontal BAL lockup');
-assert.equal((html.match(/alt="BAL — Biotechnologie Appliquée"/g)||[]).length,2,'Both horizontal lockups need descriptive alternative text');
+assert.equal((html.match(/src="\.\/assets\/bal-mark\.svg\?v=2"/g)||[]).length,2,'Header and footer must use the validated BAL master mark');
+assert.equal((html.match(/alt="BAL — Biotechnologie Appliquée"/g)||[]).length,1,'The header mark needs descriptive alternative text');
 assert.ok(html.includes('<strong>BAL</strong>'));
 assert.ok(html.includes('class="foot-brand-logo"'));
 assert.ok(html.includes('bal-brand-identity.css?v=6'));
@@ -28,6 +28,9 @@ assert.ok(css.includes('--bal-ivory:#f3eee3'));
 assert.ok(!css.includes('--lime:#e1b86d;--bio:#16a6c6'));
 assert.ok(!css.includes('BAL complete identity pass'));
 assert.ok(legacyStyles.every(sheet=>!/#111b1d|#263b38|#b96b4d|#d1d0c5|#f2f1e9|#9baea4|#40534d/i.test(sheet)));
+const inheritedGreenTokens=['#8fa79a','#a6b9a4','#9aafa2','#9aab9c','#b8c4b8','#6d8978','#a9b9a6','#9eb5a4','#142321','#a4b5a8','#52645d','#52665d','#465650','#18302c','#263e39','#263d2fe8','#9ec57d22','#3e4b44','#647b62','#879d8c','#1b2926','#1a2926','#20332f','#1d302c','#e3e5dc','#e2e4db'];
+assert.ok(legacyStyles.every(sheet=>inheritedGreenTokens.every(token=>!sheet.toLowerCase().includes(token))),
+  'Loaded site stylesheets must not retain the retired green-gray palette');
 assert.ok(!/#111b1d|#263b38|#b96b4d|#d1d0c5|#f2f1e9|#9baea4|#40534d/i.test(html));
 assert.ok(explorer.includes('SÉTIF, ALGÉRIE'));
 assert.ok(html.includes('BIOTECHNOLOGIE APPLIQUÉE · SÉTIF, ALGÉRIE'));
@@ -50,13 +53,25 @@ assert.ok(css.includes('.product-catalogue-grid{'));
 assert.ok(css.includes('.product-catalogue-card .product-ref'));
 assert.ok(css.includes('.product-filter[aria-pressed="true"]'));
 assert.ok(css.includes('.foot-brand-logo'));
-assert.ok(css.includes('aspect-ratio:960/346'),'Header and footer lockups must preserve the horizontal master ratio');
+assert.ok(css.includes('aspect-ratio:1!important'),'Header and footer lockups must preserve the validated square mark ratio');
 assert.ok(!css.includes('Temporary official square mark lockup'),'Temporary square override must be removed');
 assert.ok(css.includes('.foot-nav'));
 assert.ok(css.includes('@media(max-width:560px)'));
 assert.equal((html.match(/class="product-catalogue-card"/g)||[]).length,12,'Public catalogue should expose 12 documented references');
 assert.ok(html.includes('Sétif, Algérie'));
 assert.ok(html.includes('Photographies documentaires des méthodes de culture'));
+assert.ok(html.includes('id="inlineExplorer"'),'The Vernpixi 2D explorer remains the active public domain map');
+assert.ok(!html.includes('#hint,.relation-legend,.inline-explorer-title p{display:none!important}'),'The relationship legend and its explanatory note must remain visible');
+assert.ok(html.includes('.inline-explorer-title p{font-size:9px;line-height:1.35'),'The graph explanation must remain compact and legible');
+assert.ok(!html.includes('\\n.inline-explorer-title p{'),'Explorer CSS must not contain an escaped newline artifact');
+assert.ok(engine.includes('filaments de continuité sont visuels'),'French explorer must distinguish visual filaments from documented relations');
+assert.ok(engine.includes('continuity filaments are visual'),'English explorer must distinguish visual filaments from documented relations');
+assert.ok(engine.includes('تتبع الفروع الصفحات الموثقة'),'Arabic explorer must distinguish visual filaments from documented relations');
+assert.ok(engine.includes('Os ramos seguem as páginas documentadas'),'Portuguese explorer must distinguish visual filaments from documented relations');
+assert.ok(engine.includes('التسلسل الهرمي للصفحات'),'Arabic page hierarchy legend must be localized');
+assert.ok(engine.includes('Hierarquia de páginas'),'Portuguese page hierarchy legend must be localized');
+assert.ok(html.includes('<div class="view universe-closed" id="mainView" hidden aria-hidden="true">'),
+  'The retired 3D orbit prototype must remain hidden from the public journey');
 
 
 const nav=html.match(/<nav class="site-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
@@ -93,3 +108,53 @@ assert.ok(adapter.includes('minOverviewEdgeAlpha: 0.10'));
 assert.ok(shared.includes('options.overviewRevealScale'));
 assert.ok(shared.includes('scale<overviewRevealScale'));
 console.log('BAL identity and progressive explorer contract: OK');
+
+
+const chapterRepair=read('../ecosystem/chapter-repair.css');
+const mineralIdentity=read('../ecosystem/bal-brand-identity.css');
+const standaloneExplorer=read('../ecosystem/explorer-2d.html');
+const retiredChapterPalette=['rgba(17,27,29,','rgba(145,169,154,','rgba(185,107,77,','rgba(126,170,163,','rgba(141,164,148,','rgba(38,59,56,','#d28c6e','#c47b5c','#91a79a'];
+assert.ok(retiredChapterPalette.every(token=>!chapterRepair.toLowerCase().includes(token.toLowerCase())),
+  'Chapter repair styles must use the current BAL navy/cyan/gold palette at source');
+assert.ok(!html.includes('#91a79a')&&!html.includes('#a9b8aa88')&&!html.includes('#9aafa266'),
+  'Inline explorer surfaces must not retain retired green-gray tokens');
+assert.ok(mineralIdentity.includes('Final mineral-palette normalization'));
+assert.ok(mineralIdentity.includes('#app.balabs-ui .experience-controls'));
+assert.ok(mineralIdentity.includes('.universe-rail button[aria-current="location"]'));
+assert.ok(mineralIdentity.includes('body>.chapter-rail.neural-rail .neural-node-core'));
+assert.ok(mineralIdentity.includes('body>.chapter-rail.neural-rail .neural-network .axon-progress'));
+assert.ok(mineralIdentity.includes('.relation-legend span'));
+assert.ok(mineralIdentity.includes('prefers-reduced-motion'));
+for(const legacy of ['#1b2a28','#526a604d','#172522','#aebbb1','#a4b5a8','#8ba39424']){
+  assert.ok(!standaloneExplorer.includes(legacy),'Standalone explorer must not retain legacy green token '+legacy);
+}
+assert.ok(standaloneExplorer.includes('background:#102b49'),'Standalone explorer controls must use the BAL deep-blue surface');
+
+
+// Public graph integrity: every cross-page relation must resolve to a real node
+// in the same language manifest; stale layout seed IDs are not content targets.
+for (const language of ['fr','en','ar','pt']) {
+  const manifest=JSON.parse(readFileSync(new URL('../ecosystem/notion-tree.'+language+'.json',import.meta.url),'utf8'));
+  const ids=new Set();
+  const relations=[];
+  const collect=node=>{
+    ids.add(node.id);
+    for(const relation of node.relations||[])relations.push({source:node.id,...relation});
+    for(const child of node.children||[])collect(child);
+  };
+  collect(manifest.mycology);
+  manifest.domains.forEach(collect);
+  assert.deepEqual(manifest.domains.map(domain=>domain.id),
+    ['microbiology','plants','ecology','bioprocesses','biomaterials','instrumentation','digital','physical'],
+    language+' must retain the canonical eight-universe order');
+  assert.ok(relations.every(relation=>ids.has(relation.target)),
+    language+' contains a relation targeting a node absent from its public manifest: '+JSON.stringify(relations.filter(relation=>!ids.has(relation.target))));
+  assert.ok(relations.every(relation=>typeof relation.evidence==='string'&&relation.evidence.trim()),
+    language+' relations must retain their documentary evidence');
+}
+
+// Logo asset regression: use the valid square master mark; the former horizontal SVG had a malformed embedded WebP payload.
+assert.match(html, /class="brand-logo" src="\.\/assets\/bal-mark\.svg\?v=2"/);
+assert.match(html, /class="foot-brand-logo" src="\.\/assets\/bal-mark\.svg\?v=2"/);
+assert.doesNotMatch(html, /bal-biotechnologie-appliquee\.svg/);
+assert.match(html, /class="foot-home-copy"/);

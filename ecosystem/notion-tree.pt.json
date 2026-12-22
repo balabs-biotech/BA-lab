@@ -480,24 +480,6 @@
           "description": "Recursos biológicos públicos e protótipos de produtos, distinguindo claramente os itens do catálogo dos conceitos ainda em desenvolvimento.",
           "relations": [
             {
-              "target": "bio",
-              "label": "Recursos microbianos",
-              "basis": "notion-link",
-              "evidence": "PRODUTOS E RECURSOS BIOLÓGICOS"
-            },
-            {
-              "target": "myco",
-              "label": "Recursos fúngicos",
-              "basis": "notion-link",
-              "evidence": "PRODUTOS E RECURSOS BIOLÓGICOS"
-            },
-            {
-              "target": "work",
-              "label": "Trabalhos documentados",
-              "basis": "notion-link",
-              "evidence": "PRODUTOS E RECURSOS BIOLÓGICOS"
-            },
-            {
               "target": "evidence",
               "label": "Níveis de evidência",
               "basis": "notion-link",

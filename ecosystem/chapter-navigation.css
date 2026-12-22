@@ -13,9 +13,9 @@ body{overscroll-behavior:none}
 .experience-page>.hero{min-height:100%;align-content:center;padding-top:clamp(18px,4vh,56px)}
 .experience-page>.scene{margin-top:0}
 .experience-page>.foot{max-width:1440px;margin:28px auto 0}
-.experience-page-label{display:flex;align-items:center;gap:9px;margin:0 0 14px;color:#9aafa2;font:700 9px/1.2 system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+.experience-page-label{display:flex;align-items:center;gap:9px;margin:0 0 14px;color:#8fa9bf;font:700 9px/1.2 system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase}
 .experience-page-label:before{content:"";width:24px;height:1px;background:#c58a3e}
-.experience-controls{position:absolute;z-index:80;inset-inline-end:clamp(12px,2vw,28px);bottom:clamp(12px,2vw,24px);display:flex;align-items:center;gap:8px;padding:7px;border:1px solid #48627e66;border-radius:16px;background:#142321e8;backdrop-filter:blur(14px);box-shadow:0 8px 28px #0005}
+.experience-controls{position:absolute;z-index:80;inset-inline-end:clamp(12px,2vw,28px);bottom:clamp(12px,2vw,24px);display:flex;align-items:center;gap:8px;padding:7px;border:1px solid #48627e66;border-radius:16px;background:#102b49e8;backdrop-filter:blur(14px);box-shadow:0 8px 28px #0005}
 .experience-controls button{display:grid;place-items:center;width:42px;height:42px;border:1px solid #48627e66;border-radius:11px;background:#102b49;color:#f2f2e9;font:600 20px/1 system-ui;cursor:pointer}
 .experience-controls button:disabled{opacity:.3;cursor:default}
 .experience-controls button:focus-visible,.experience-controls button:hover:not(:disabled){outline:2px solid #f3eee3;outline-offset:2px;background:#102b49}
@@ -57,10 +57,10 @@ body{overscroll-behavior:none}
 .filament-progress{stroke:#c58a3e;stroke-width:2;filter:drop-shadow(0 0 4px #c58a3e88);transition:stroke-dashoffset .55s cubic-bezier(.2,.7,.2,1)}
 .chapter-rail-nodes{position:relative;z-index:1;width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;align-items:center}
 .chapter-rail-node{pointer-events:auto;position:relative;display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer}
-.chapter-rail-dot{width:7px;height:7px;border:1px solid #a4b5a8;background:#182724;border-radius:50%;box-shadow:0 0 0 4px #071b3699;transition:width .25s,height .25s,background .25s,box-shadow .25s,border-color .25s}
+.chapter-rail-dot{width:7px;height:7px;border:1px solid #8fa9bf;background:#071b36;border-radius:50%;box-shadow:0 0 0 4px #071b3699;transition:width .25s,height .25s,background .25s,box-shadow .25s,border-color .25s}
 .chapter-rail-node.is-past .chapter-rail-dot{background:#c58a3e;border-color:#d1a08d}
 .chapter-rail-node.is-active .chapter-rail-dot{width:13px;height:13px;background:#f3eee3;border:2px solid #c58a3e;box-shadow:0 0 0 5px #c58a3e22,0 0 16px #c58a3e77}
-.chapter-rail-name{position:absolute;inset-inline-start:38px;top:50%;transform:translateY(-50%) translateX(4px);padding:6px 9px;border:1px solid #48627e55;border-radius:7px;background:#142321ed;color:#f3eee3;font:600 10px/1.2 system-ui;white-space:nowrap;opacity:0;visibility:hidden;transition:opacity .18s,transform .18s}
+.chapter-rail-name{position:absolute;inset-inline-start:38px;top:50%;transform:translateY(-50%) translateX(4px);padding:6px 9px;border:1px solid #48627e55;border-radius:7px;background:#102b49ed;color:#f3eee3;font:600 10px/1.2 system-ui;white-space:nowrap;opacity:0;visibility:hidden;transition:opacity .18s,transform .18s}
 [dir=rtl] .chapter-rail-name{transform:translateY(-50%) translateX(-4px)}
 .chapter-rail-node:hover .chapter-rail-name,.chapter-rail-node:focus-visible .chapter-rail-name,.chapter-rail-node.is-active .chapter-rail-name{opacity:1;visibility:visible;transform:translateY(-50%)}
 .chapter-rail-node:focus-visible{outline:2px solid #f3eee3;outline-offset:2px}
@@ -129,10 +129,10 @@ body{overscroll-behavior:none}
 /* Organic rail refinement: clearer mycelial spine, balanced nodes and generous touch targets. */
 .chapter-rail{width:58px;filter:drop-shadow(0 3px 12px #0003)}
 .chapter-filament{overflow:visible}
-.filament-base{stroke:#9aafa255;stroke-width:1.35;stroke-dasharray:1.5 5}
+.filament-base{stroke:#8fa9bf55;stroke-width:1.35;stroke-dasharray:1.5 5}
 .filament-progress{stroke:#c47b5c;stroke-width:2.35;filter:drop-shadow(0 0 5px #c47b5c99)}
 .chapter-rail-node{width:40px;height:40px;isolation:isolate}
-.chapter-rail-dot{position:relative;z-index:1;width:8px;height:8px;border:1.5px solid #b8c4b8;background:#071b36;box-shadow:0 0 0 4px #071b36cc,0 0 0 5px #48627e22}
+.chapter-rail-dot{position:relative;z-index:1;width:8px;height:8px;border:1.5px solid #8fa9bf;background:#071b36;box-shadow:0 0 0 4px #071b36cc,0 0 0 5px #48627e22}
 .chapter-rail-node.is-past .chapter-rail-dot{background:#c58a3e;border-color:#e0a58d;box-shadow:0 0 0 4px #071b36cc,0 0 10px #c58a3e66}
 .chapter-rail-node.is-active .chapter-rail-dot{width:14px;height:14px;border:2px solid #e6d9ca;background:#c58a3e;box-shadow:0 0 0 5px #c58a3e30,0 0 18px #c58a3ecc}
 .chapter-rail-node:focus-visible{outline:0}
@@ -320,7 +320,7 @@ body>.chapter-rail .chapter-rail-dot{pointer-events:none!important;}
  pointer-events:none!important;
 }
 .chapter-filament .filament-base{
- stroke:#8fa79a88!important;
+ stroke:#8fa9bf88!important;
  stroke-width:1.15!important;
  stroke-dasharray:1.4 4.5!important;
 }
@@ -446,8 +446,8 @@ body>.chapter-rail.liquid-gauge .chapter-rail-nodes{display:none!important}
 .liquid-fill{
  position:absolute;left:2px;right:2px;bottom:2px;height:var(--fill,0%);
  display:block;overflow:hidden;border-radius:0 0 999px 999px;
- background:linear-gradient(90deg,#6d8978 0%,#48627e 42%,#c87952 100%);
- box-shadow:0 0 12px #8ea88a66;
+ background:linear-gradient(90deg,#7892aa 0%,#48627e 42%,#c87952 100%);
+ box-shadow:0 0 12px #48627e66;
  transition:height .45s cubic-bezier(.2,.7,.2,1);
 }
 .liquid-fill:before{
@@ -457,14 +457,14 @@ body>.chapter-rail.liquid-gauge .chapter-rail-nodes{display:none!important}
 .air-bubble{
  position:absolute;bottom:12%;left:35%;width:4px;height:4px;border:1px solid #a8b8c6;
  border-radius:50%;background:rgba(226,238,221,.3);
- box-shadow:0 0 5px #e6eee088;
+ box-shadow:0 0 5px #c3cfda88;
  animation:balabs-air-rise 3.2s ease-in infinite;
 }
 .bubble-two{left:66%;width:3px;height:3px;animation-delay:1.1s;animation-duration:3.8s}
 .bubble-three{left:48%;width:2px;height:2px;animation-delay:2s;animation-duration:2.8s}
 .liquid-glint{
  position:absolute;top:10%;bottom:10%;left:4px;width:2px;border-radius:99px;
- background:linear-gradient(180deg,transparent,#e6eee055 24%,#e6eee022 75%,transparent);
+ background:linear-gradient(180deg,transparent,#c3cfda55 24%,#c3cfda22 75%,transparent);
  pointer-events:none;
 }
 @keyframes balabs-air-rise{
@@ -496,10 +496,10 @@ body>.chapter-rail.neural-rail{
 }
 html[dir="rtl"] body>.chapter-rail.neural-rail{left:auto!important;right:max(3px,env(safe-area-inset-right))!important}
 .neural-network{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-.neural-network .axon-base{fill:none;stroke:#8fa79a55;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:2 5}
+.neural-network .axon-base{fill:none;stroke:#8fa9bf55;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:2 5}
 .neural-network .axon-progress{fill:none;stroke:#c87952;stroke-width:2.6;stroke-linecap:round;stroke-dasharray:1 5;filter:drop-shadow(0 0 3px #c87952aa);transition:stroke-dashoffset .7s cubic-bezier(.2,.7,.2,1)}
-.neural-network .dendrites{fill:none;stroke:#9aab9c8a;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1 3}
-.neural-network .neuron-nodes circle{fill:#102b49;stroke:#9aab9c;stroke-width:2;transition:fill .35s,stroke .35s,filter .35s}
+.neural-network .dendrites{fill:none;stroke:#8fa9bf8a;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1 3}
+.neural-network .neuron-nodes circle{fill:#102b49;stroke:#8fa9bf;stroke-width:2;transition:fill .35s,stroke .35s,filter .35s}
 .neural-network .neuron-nodes circle:nth-child(1){transform:translateY(0)}
 .neural-network .neural-pulse{fill:#e7c6a7;opacity:0;filter:drop-shadow(0 0 5px #e7c6a7)}
 .neural-hitareas{position:absolute;inset:0}
@@ -533,11 +533,11 @@ html[dir="rtl"] body>.chapter-rail.neural-rail{left:auto!important;right:max(3px
 
 /* Neuron anatomy refinement: soma, branched dendrites, myelin and axon terminals. */
 body>.chapter-rail.neural-rail{width:42px!important}
-.neural-network .axon-base{stroke:#9eb5a455;stroke-width:2.4;stroke-linecap:round;stroke-dasharray:none}
+.neural-network .axon-base{stroke:#8fa9bf55;stroke-width:2.4;stroke-linecap:round;stroke-dasharray:none}
 .neural-network .axon-progress{stroke:#c87952;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:1 3;filter:drop-shadow(0 0 3px #c87952aa)}
-.neural-network .dendrites{stroke:#a9b9a6b0;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none}
-.neural-network .myelin{fill:none;stroke:#b8c6ad88;stroke-width:4;stroke-linecap:round;opacity:.72}
-.neural-network .neuron-bodies circle{fill:#102b49;stroke:#f3eee3;stroke-width:1.7;filter:drop-shadow(0 0 3px #a6b9a455)}
+.neural-network .dendrites{stroke:#8fa9bfb0;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none}
+.neural-network .myelin{fill:none;stroke:#8fa9bf88;stroke-width:4;stroke-linecap:round;opacity:.72}
+.neural-network .neuron-bodies circle{fill:#102b49;stroke:#f3eee3;stroke-width:1.7;filter:drop-shadow(0 0 3px #8fa9bf55)}
 .neural-network .axon-terminals circle{fill:#c87952;stroke:#e1c2a9;stroke-width:.8;filter:drop-shadow(0 0 3px #c87952)}
 .neural-network .neural-pulse{fill:#f2dfc5;filter:drop-shadow(0 0 5px #f2dfc5)}
 @media(max-width:760px){body>.chapter-rail.neural-rail{width:38px!important}}
@@ -545,8 +545,8 @@ body>.chapter-rail.neural-rail{width:42px!important}
 /* Organic 2D-field treatment: dense hyphal branches and anastomotic bridges */
 body>.chapter-rail.neural-rail{width:54px!important;height:min(72vh,560px)!important}
 .neural-network .network-anastomoses{fill:none;stroke:#7eaaa3;stroke-width:1.05;stroke-linecap:round;stroke-linejoin:round;opacity:.46}
-.neural-network .dendrites{stroke:#a9b9a6b8;stroke-width:1.05;stroke-linecap:round;stroke-linejoin:round;opacity:.92}
-.neural-network .axon-base{stroke:#9eb5a466;stroke-width:2.5}
+.neural-network .dendrites{stroke:#8fa9bfb8;stroke-width:1.05;stroke-linecap:round;stroke-linejoin:round;opacity:.92}
+.neural-network .axon-base{stroke:#8fa9bf66;stroke-width:2.5}
 .neural-network .axon-progress{stroke:#c87952;stroke-width:2.5;stroke-dasharray:1 2}
 .neural-network .neuron-bodies circle{fill:#102b49;stroke:#f3eee3;stroke-width:1.8}
 .neural-node{left:var(--node-x,50%)!important}
@@ -558,10 +558,10 @@ body>.chapter-rail.neural-rail{width:54px!important;height:min(72vh,560px)!impor
 
 /* CALM PASS — readable colonies, one continuous neural trunk, no visual crosshatch. */
 body>.chapter-rail.neural-rail{width:48px!important;height:min(66vh,500px)!important}
-.neural-network .axon-base{stroke:#9aafa266!important;stroke-width:2.1!important;stroke-dasharray:none!important;opacity:.9}
+.neural-network .axon-base{stroke:#8fa9bf66!important;stroke-width:2.1!important;stroke-dasharray:none!important;opacity:.9}
 .neural-network .axon-progress{stroke:#c58a3e!important;stroke-width:2.35!important;stroke-dasharray:none!important;filter:drop-shadow(0 0 2px #c58a3e66)!important}
-.neural-network .dendrites{stroke:#a9b9a6a0!important;stroke-width:1.05!important;stroke-dasharray:none!important;opacity:.82!important}
-.neural-network .myelin{stroke:#b8c6ad66!important;stroke-width:2.5!important;opacity:.55!important}
+.neural-network .dendrites{stroke:#8fa9bfa0!important;stroke-width:1.05!important;stroke-dasharray:none!important;opacity:.82!important}
+.neural-network .myelin{stroke:#8fa9bf66!important;stroke-width:2.5!important;opacity:.55!important}
 .neural-network .neuron-bodies circle{fill:#102b49!important;stroke:#f3eee3!important;stroke-width:1.4!important;filter:none!important}
 .neural-network .axon-terminals circle{fill:#c58a3e!important;stroke:#d1b29b!important;filter:none!important}
 .neural-network .neural-pulse{opacity:.85!important;filter:drop-shadow(0 0 3px #e7c6a7)!important}
@@ -575,8 +575,8 @@ body>.chapter-rail.neural-rail{width:48px!important;height:min(66vh,500px)!impor
 /* COLONY SCALE PASS — make the five radial growth centres legible at phone size. */
 body>.chapter-rail.neural-rail{width:58px!important;height:min(68vh,520px)!important}
 .neural-network{overflow:visible!important}
-.neural-network .dendrites{stroke:#c0cbb9c9!important;stroke-width:1.55!important;opacity:.96!important}
-.neural-network .axon-base{stroke:#9aafa288!important;stroke-width:2.35!important}
+.neural-network .dendrites{stroke:#8fa9bfc9!important;stroke-width:1.55!important;opacity:.96!important}
+.neural-network .axon-base{stroke:#8fa9bf88!important;stroke-width:2.35!important}
 .neural-network .axon-progress{stroke:#c58a3e!important;stroke-width:2.7!important}
 .neural-network .neuron-bodies circle{r:4.8px;stroke-width:1.7!important}
 .neural-node{width:38px!important;height:40px!important}
@@ -596,8 +596,8 @@ body>.chapter-rail.neural-rail{width:58px!important;height:min(68vh,520px)!impor
 
 
 /* Master motif pass: one authored hyphal colony, reused at every chapter node. */
-.chapter-rail .mycelium-unit{opacity:.9;pointer-events:none;overflow:visible;filter:drop-shadow(0 0 3px #9aafa222)}
-.chapter-rail .axon-base{stroke:#9aafa255;stroke-width:1.25;stroke-dasharray:1.5 5;fill:none;stroke-linecap:round}
+.chapter-rail .mycelium-unit{opacity:.9;pointer-events:none;overflow:visible;filter:drop-shadow(0 0 3px #8fa9bf22)}
+.chapter-rail .axon-base{stroke:#8fa9bf55;stroke-width:1.25;stroke-dasharray:1.5 5;fill:none;stroke-linecap:round}
 .chapter-rail .axon-progress{stroke:#c58a3e;stroke-width:2;fill:none;stroke-linecap:round;filter:drop-shadow(0 0 3px #c58a3e66)}
 @media(max-width:760px){
  .experience-page{padding-inline-start:42px!important;padding-inline-end:10px!important}
@@ -625,7 +625,7 @@ body>.chapter-rail.neural-rail{width:58px!important;height:min(68vh,520px)!impor
  }
  .chapter-rail .mycelium-unit{
   opacity:.675!important;
-  filter:drop-shadow(0 0 2px #9aafa214);
+  filter:drop-shadow(0 0 2px #8fa9bf14);
  }
 }
 .chapter-rail .mycelium-unit{opacity:.675!important}
