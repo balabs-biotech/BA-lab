@@ -1621,7 +1621,7 @@ fn sqlite_worker_cancellation_during_transport_keeps_operation_pending_until_lea
 fn sqlite_worker_retries_accepted_operation_after_response_is_lost() {
     use std::future::Future;
     use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
-    use std::sync::{Arc, Mutex};
+    use std::sync::Mutex;
     use std::task::{Context, Poll, Waker};
 
     struct AcceptThenLoseResponse {
