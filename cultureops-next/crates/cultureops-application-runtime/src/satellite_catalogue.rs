@@ -1,11 +1,11 @@
 //! Authenticated STAC scene discovery and scoped SQLite persistence.
 
+#[cfg(not(target_arch = "wasm32"))]
+use cultureops_application_adapters::UreqStacHttpTransport;
 use cultureops_application_adapters::{
     search_and_persist_satellite_evidence, SatelliteEvidenceIngestionError, StacClientError,
     StacHttpTransport, StacItemSearchClient,
 };
-#[cfg(not(target_arch = "wasm32"))]
-use cultureops_application_adapters::UreqStacHttpTransport;
 use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
