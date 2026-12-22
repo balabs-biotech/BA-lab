@@ -113,7 +113,7 @@ try {
 
     // Audit real image decoding on every editorial chapter after navigation.
     const chapterImageAudits = [];
-    for (const [index, chapter] of ['home','research','network','catalogue','about'].entries()) {
+    for (const [index, chapter] of ['home','featured','research','network','catalogue','method','about'].entries()) {
       if (index > 0) {
         const nextButton = page.locator('.experience-controls button').nth(1);
         if (viewport.name === 'mobile') await nextButton.tap(); else await nextButton.click();
@@ -221,7 +221,7 @@ try {
     await page.waitForFunction(() => {
       const chapter = document.querySelector('#chapter-catalogue');
       return document.querySelectorAll('body>.chapter-rail .neural-node.is-active').length === 1 &&
-        document.querySelector('body>.chapter-rail .neural-node:nth-child(4)')?.getAttribute('aria-current') === 'step' &&
+        document.querySelector('body>.chapter-rail .neural-node:nth-child(5)')?.getAttribute('aria-current') === 'step' &&
         chapter?.getAttribute('aria-current') === 'page';
     }, undefined, { timeout: 10000 });
     const allChapterImageAudits = chapterImageAudits.flatMap(audit => audit.images);
@@ -246,10 +246,10 @@ try {
       assert.ok(catalogueLayout.paragraphs.length > 0 && catalogueLayout.paragraphs.every(p => p.width > catalogueLayout.viewportWidth * .65 && p.writingMode === 'horizontal-tb'), 'Mobile catalogue copy must remain horizontal and readable, not stretched into a narrow vertical strip');
     }
     const originalUrl = page.url();
-    const researchChapter = page.locator('.neural-node[data-index="1"]');
+    const researchChapter = page.locator('.neural-node[data-index="2"]');
     await researchChapter.click();
     await page.waitForFunction(() => document.querySelector('#chapter-research')?.getAttribute('aria-current') === 'page', undefined, { timeout: 10000 });
-    const networkChapter = page.locator('.neural-node[data-index="2"]');
+    const networkChapter = page.locator('.neural-node[data-index="3"]');
     await networkChapter.click();
     await page.waitForFunction(() => document.querySelector('#chapter-network')?.getAttribute('aria-current') === 'page', undefined, { timeout: 10000 });
     await page.locator('#chapter-network a[data-domain-page="microbiology"]').click();
