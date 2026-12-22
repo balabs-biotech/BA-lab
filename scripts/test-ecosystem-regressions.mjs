@@ -142,3 +142,8 @@ for (const [key, expected] of [['navWork',['Explorations','Research','الاست
   const values = [...html.matchAll(new RegExp(key + ':\\s*[\'"]([^\'"]+)', 'g'))].map(match => match[1]);
   assert.deepEqual(values, expected, key + ' must preserve the editorial chapter name in all four languages');
 }
+
+const storefront = readFileSync('store/index.html', 'utf8');
+assert.ok(!storefront.includes('../ecosystem/index.html#contact'), 'The storefront must not point to a nonexistent contact anchor');
+assert.ok(storefront.includes('href="../ecosystem/index.html" class="cta-arrow"'), 'The storefront ecosystem CTA must use a valid destination');
+assert.equal((storefront.match(/class="back-ecosystem"/g) || []).length, 0, 'The storefront must not repeat its footer ecosystem return link');
