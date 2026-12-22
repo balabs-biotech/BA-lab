@@ -491,3 +491,12 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - Limite technique à traiter ensuite : le chemin actuel réouvre et revalide le GeoTIFF à chaque fenêtre. La mémoire décodée reste bornée, mais le coût CPU/I/O est inutilement élevé ; prochaine amélioration : garder un lecteur ouvert pendant toute l'agrégation. Pas de persistance ni de provenance d'acquisition/traitement.
 - Commits : agrégateur et tests `85bafd286a9077831ba91ac44b15d11ee0dd0a44`, export public `10bd0f2fc1904b25f8e3e6e7b31b29c3cd342127`.
 - Tests non exécutés localement ; aucun résultat CI n'est présumé. Aucun jalon officiel Green Tech n'est validé par cette seule tranche : **4/7 = 57,14 %** ; données historiques **1/5 = 20,00 %** ; global pondéré **55,29 %**.
+
+
+## Sentinel Hub — réutilisation du lecteur pendant l'agrégation — 22 décembre 2026
+
+- Optimisation du parcours NDVI : l'agrégateur ouvre désormais le GeoTIFF une seule fois, valide ses métadonnées une fois, puis réutilise le même lecteur pour chaque fenêtre bornée. La fonction publique de lecture d'une fenêtre conserve son comportement et passe elle aussi par les fonctions internes partagées.
+- Correction de cohérence API : l'erreur de dépassement des compteurs et les types/fonctions de statistiques sont maintenant déclarés et exportés depuis le crate d'adaptateurs.
+- La couverture de test existante de l'agrégateur vérifie les statistiques sur plusieurs fenêtres et le comptage NoData ; elle n'a pas été exécutée dans cet environnement. Il reste nécessaire de lancer Cargo et la CI pour confirmer compilation et tests.
+- Commits : réutilisation du lecteur `5f3c7aa605aa06ce43741eebd2da727bde56d2cb`, déclaration de l'erreur `0a97b559ad245445f09d5cb5528bdbcb59897412`, export public `f35a93602b283f31fe7e14f430b07df531b0037c`.
+- Aucun jalon métier supplémentaire n'est validé : Green Tech **4/7 = 57,14 %** ; historique satellitaire **1/5 = 20,00 %** ; global pondéré **55,29 %**.
