@@ -137,7 +137,9 @@ impl Sentinel2RasterDecoder for Sentinel2Jp2RasterDecoder {
 
         let samples = decoded
             .data
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|bytes| {
                 let raw = f64::from(u16::from_le_bytes([bytes[0], bytes[1]]));
                 calibration.calibrate_sample(raw)
