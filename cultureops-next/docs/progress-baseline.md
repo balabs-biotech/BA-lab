@@ -481,3 +481,13 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - Limites : pas encore d'agrégation/statistiques NDVI, de persistance raster/tuile ni d'enregistrement de provenance du traitement. La validation d'une fenêtre n'est pas une preuve d'intégration complète du pipeline.
 - Commits : test de lecture `8c7830d419386a4bf20864df45b85d522bfaa0a6`, export `8fd62c893afddac0259f76f3fbb32b528fc83a80`, suppression du fichier temporaire `6fb8418d25d14ff39266f57b47eebfa0c7a245c1`.
 - Pourcentages officiels inchangés : Green Tech **4/7 = 57,14 %** ; données historiques **1/5 = 20,00 %** ; global pondéré **55,29 %**.
+
+
+## Sentinel Hub — agrégation NDVI en fenêtres bornées — 22 décembre 2026
+
+- Ajout de `summarize_sentinelhub_ndvi_geotiff` et `SentinelHubNdviStatistics` : calcul incrémental du nombre de pixels valides/NoData, minimum, maximum et moyenne, en parcourant des fenêtres dont le nombre d'échantillons ne dépasse pas le budget fourni.
+- Les métadonnées géospatiales validées (dimensions, CRS, affine, NoData) sont conservées dans le résultat. Un budget de fenêtre nul est refusé ; les contrôles de pixels existants continuent de rejeter les valeurs infinies et NDVI hors [-1, 1].
+- Tests ajoutés pour une image 3×2 répartie sur plusieurs fenêtres, avec deux NoData et quatre valeurs valides, et pour le rejet d'un budget nul.
+- Limite technique à traiter ensuite : le chemin actuel réouvre et revalide le GeoTIFF à chaque fenêtre. La mémoire décodée reste bornée, mais le coût CPU/I/O est inutilement élevé ; prochaine amélioration : garder un lecteur ouvert pendant toute l'agrégation. Pas de persistance ni de provenance d'acquisition/traitement.
+- Commits : agrégateur et tests `85bafd286a9077831ba91ac44b15d11ee0dd0a44`, export public `10bd0f2fc1904b25f8e3e6e7b31b29c3cd342127`.
+- Tests non exécutés localement ; aucun résultat CI n'est présumé. Aucun jalon officiel Green Tech n'est validé par cette seule tranche : **4/7 = 57,14 %** ; données historiques **1/5 = 20,00 %** ; global pondéré **55,29 %**.
