@@ -35,8 +35,8 @@ mod sentinelhub_transport;
 #[cfg(not(target_arch = "wasm32"))]
 pub use sentinelhub_geotiff::{
     inspect_sentinelhub_ndvi_geotiff, read_sentinelhub_ndvi_window,
-    summarize_sentinelhub_ndvi_geotiff, SentinelHubGeoTiffError,
-    SentinelHubNdviGeoTiffMetadata, SentinelHubNdviStatistics,
+    summarize_sentinelhub_ndvi_geotiff, SentinelHubGeoTiffError, SentinelHubNdviGeoTiffMetadata,
+    SentinelHubNdviStatistics,
 };
 pub use sentinelhub_process::{
     build_sentinelhub_ndvi_process_body, SentinelHubBbox, SentinelHubNdviRequest,

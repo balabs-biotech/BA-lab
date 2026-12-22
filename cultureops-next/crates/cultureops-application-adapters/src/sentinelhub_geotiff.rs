@@ -116,9 +116,9 @@ pub fn summarize_sentinelhub_ndvi_geotiff(
         let rows = window_height.min(metadata.height - row);
         for column in (0..metadata.width).step_by(window_width) {
             let columns = window_width.min(metadata.width - column);
-            for sample in read_open_sentinelhub_ndvi_window(
-                &file, &metadata, row, column, rows, columns,
-            )? {
+            for sample in
+                read_open_sentinelhub_ndvi_window(&file, &metadata, row, column, rows, columns)?
+            {
                 match sample {
                     Some(value) => {
                         valid_pixels = valid_pixels
