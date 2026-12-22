@@ -954,3 +954,85 @@ pub fn resolve_mcd43a4_bundle_layers(
         nir_quality: select(files, "BRDF_Albedo_Band_Quality_Band2", "nir_quality")?,
     })
 }
+
+
+#[cfg(test)]
+mod modis_bundle_series_tests {
+    use super::{
+        resolve_mcd43a4_bundle_series, AppeearsBundleFile, AppeearsModisSeriesError,
+    };
+
+    fn file(id: &str, name: &str) -> AppeearsBundleFile {
+        AppeearsBundleFile {
+            file_id: id.into(),
+            file_name: name.into(),
+        }
+    }
+
+    fn daily_files(day: &str, suffix: &str) -> Vec<AppeearsBundleFile> {
+        vec![
+            file("r1", &format!("MCD43A4.061_Nadir_Reflectance_Band1_{day}_{suffix}.tif")),
+            file("r2", &format!("MCD43A4.061_Nadir_Reflectance_Band2_{day}_{suffix}.tif")),
+            file("q1", &format!("MCD43A2.061_BRDF_Albedo_Band_Quality_Band1_{day}_{suffix}.tif")),
+            file("q2", &format!("MCD43A2.061_BRDF_Albedo_Band_Quality_Band2_{day}_{suffix}.tif")),
+        ]
+    }
+
+    #[test]
+    fn groups_each_four_layer_set_by_doy_and_calendar_filename_dates() {
+        let mut files = daily_files("doy2024001", "aid0001");
+        files.extend(daily_files("20240102T124530", "aid0001"));
+
+        let series = resolve_mcd43a4_bundle_series(&files).unwrap();
+
+        assert_eq!(series.len(), 2);
+        assert_eq!(series[0].date, "2024-01-01");
+        assert_eq!(series[1].date, "2024-01-02");
+        assert_eq!(series[0].layers.red.file_id, "r1");
+        assert_eq!(series[0].layers.nir.file_id, "r2");
+        assert_eq!(series[0].layers.red_quality.file_id, "q1");
+        assert_eq!(series[0].layers.nir_quality.file_id, "q2");
+    }
+
+    #[test]
+    fn reports_a_missing_layer_for_its_specific_date_without_hiding_other_dates() {
+        let mut files = daily_files("doy2024001", "aid0001");
+        let mut incomplete = daily_files("doy2024002", "aid0001");
+        incomplete.retain(|item| !item.file_name.contains("Nadir_Reflectance_Band2"));
+        files.extend(incomplete);
+
+        assert_eq!(
+            resolve_mcd43a4_bundle_series(&files),
+            Err(AppeearsModisSeriesError::MissingLayerForDate(
+                "2024-01-02".into(),
+                "nir"
+            ))
+        );
+    }
+
+    #[test]
+    fn rejects_duplicate_layer_for_one_date_as_ambiguous() {
+        let mut files = daily_files("doy2024001", "aid0001");
+        files.push(file(
+            "r1-duplicate",
+            "MCD43A4.061_Nadir_Reflectance_Band1_doy2024001_aid0001_copy.tif",
+        ));
+
+        assert_eq!(
+            resolve_mcd43a4_bundle_series(&files),
+            Err(AppeearsModisSeriesError::AmbiguousLayerForDate(
+                "2024-01-01".into(),
+                "red"
+            ))
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_doy_instead_of_normalizing_to_another_year() {
+        let files = daily_files("doy2024366", "aid0001");
+        assert_eq!(
+            resolve_mcd43a4_bundle_series(&files),
+            Err(AppeearsModisSeriesError::InvalidAcquisitionDate)
+        );
+    }
+}
