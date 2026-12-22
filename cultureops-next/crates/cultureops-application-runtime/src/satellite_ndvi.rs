@@ -1769,7 +1769,52 @@ mod tests {
 
         drop(store);
         let _ = std::fs::remove_file(path);
+    }\n
+    #[test]
+    fn appeears_series_processing_requires_each_acquisition_evidence_before_decode() {
+        use cultureops_application_adapters::StacDownloadedAsset;
+
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions {
+            context: context("appeears-series-owner"),
+        };
+        let credential = SessionCredential::new("verified-token");
+        let asset = |key: &str| StacDownloadedAsset {
+            scene_id: "appeears-2024-01-01".to_owned(),
+            key: key.to_owned(),
+            media_type: Some("image/tiff".to_owned()),
+            content_type: Some("image/tiff".to_owned()),
+            bytes: vec![1],
+        };
+        let red = asset("red");
+        let nir = asset("nir");
+        let red_quality = asset("red_quality");
+        let nir_quality = asset("nir_quality");
+        let acquisitions = [AuthenticatedAppeearsModisAcquisition {
+            date: "2024-01-01",
+            red: &red,
+            nir: &nir,
+            red_quality: &red_quality,
+            nir_quality: &nir_quality,
+        }];
+
+        assert!(matches!(
+            calculate_and_save_authenticated_appeears_modis_series(
+                &sessions,
+                &credential,
+                &store,
+                &acquisitions,
+                Mcd43a4RasterWindowDecodeLimits::default(),
+                Mcd43a2QualityPolicy::FullInversionsOnly,
+            ),
+            Err(ModisNdviRuntimeError::SceneNotInLocalScope)
+        ));
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
     }
+
 }
 
 /// Failures in the authenticated MODIS download-to-local-product use case.
