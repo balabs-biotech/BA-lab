@@ -22,7 +22,7 @@ pub enum AppeearsTaskRequestError {
 /// Dates are supplied as ISO-8601 calendar dates and converted to AppEEARS'
 /// required MM-DD-YYYY representation. The bounding box is WGS84 in
 /// [west, south, east, north] order. AppEEARS returns separate GeoTIFF assets
-/// for the four requested layers, in the native MODIS sinusoidal projection.
+/// for the four requested layers, reprojected to geographic WGS84 GeoTIFF.
 pub fn build_mcd43a4_area_task(
     task_name: &str,
     start_date: &str,
