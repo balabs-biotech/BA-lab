@@ -143,7 +143,7 @@ where
     let mut evidence = query_cached_satellite_scenes(sessions, credential, store, query)?;
     evidence.retain(|item| {
         item.scene().provider() == provider
-            && collection.map_or(true, |name| item.scene().collection() == name)
+            && collection.is_none_or(|name| item.scene().collection() == name)
     });
     Ok(evidence)
 }
