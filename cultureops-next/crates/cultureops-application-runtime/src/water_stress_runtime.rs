@@ -8,6 +8,14 @@ use cultureops_green_tech::{
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 
+#[derive(Clone, Copy)]
+pub struct AuthenticatedEnvironmentalRuntime<'a, S> {
+    pub sessions: &'a S,
+    pub credential: &'a SessionCredential,
+    pub store: &'a SqliteLocalStore,
+    pub sites: &'a EnvironmentalSiteRegister,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SoilMoistureTelemetrySelection<'a> {
     pub parameter_code: &'a str,
@@ -18,6 +26,13 @@ pub struct SoilMoistureTelemetrySelection<'a> {
 pub struct WaterStressEvidencePolicy {
     pub maximum_age_seconds: i64,
     pub sensor_tolerance_m3_m3: f64,
+}
+
+pub struct WaterStressEvidenceRequest<'a> {
+    pub site: &'a EnvironmentalSite,
+    pub root_zone: &'a NasaPowerRootZoneStressSeries,
+    pub telemetry_selection: SoilMoistureTelemetrySelection<'a>,
+    pub policy: WaterStressEvidencePolicy,
 }
 
 #[derive(Debug)]
@@ -33,18 +48,14 @@ pub enum WaterStressEvidenceRuntimeError<E> {
 /// soil telemetry and stored Sentinel-2 NDMI products. Sensor parameter and
 /// unit are explicit: arbitrary telemetry is never interpreted as soil water.
 pub fn load_authenticated_water_stress_evidence_timeline<S>(
-    sessions: &S,
-    credential: &SessionCredential,
-    store: &SqliteLocalStore,
-    sites: &EnvironmentalSiteRegister,
-    site: &EnvironmentalSite,
-    root_zone: &NasaPowerRootZoneStressSeries,
-    telemetry_selection: SoilMoistureTelemetrySelection<'_>,
-    policy: WaterStressEvidencePolicy,
+    runtime: AuthenticatedEnvironmentalRuntime<'_, S>,
+    request: WaterStressEvidenceRequest<'_>,
 ) -> Result<WaterStressEvidenceTimeline, WaterStressEvidenceRuntimeError<S::Error>>
 where
     S: SessionAuthenticationPort,
 {
+    let AuthenticatedEnvironmentalRuntime { sessions, credential, store, sites } = runtime;
+    let WaterStressEvidenceRequest { site, root_zone, telemetry_selection, policy } = request;
     if credential.is_empty() {
         return Err(WaterStressEvidenceRuntimeError::MissingCredential);
     }
@@ -241,19 +252,23 @@ mod tests {
         seed.commit().unwrap();
 
         let timeline = load_authenticated_water_stress_evidence_timeline(
-            &sessions,
-            &credential,
-            &store,
-            &sites,
-            &site,
-            &root_zone_series(),
-            SoilMoistureTelemetrySelection {
-                parameter_code: "soil_moisture_vwc",
-                unit_code: "m3/m3",
+            AuthenticatedEnvironmentalRuntime {
+                sessions: &sessions,
+                credential: &credential,
+                store: &store,
+                sites: &sites,
             },
-            WaterStressEvidencePolicy {
-                maximum_age_seconds: 86_400,
-                sensor_tolerance_m3_m3: 0.01,
+            WaterStressEvidenceRequest {
+                site: &site,
+                root_zone: &root_zone_series(),
+                telemetry_selection: SoilMoistureTelemetrySelection {
+                    parameter_code: "soil_moisture_vwc",
+                    unit_code: "m3/m3",
+                },
+                policy: WaterStressEvidencePolicy {
+                    maximum_age_seconds: 86_400,
+                    sensor_tolerance_m3_m3: 0.01,
+                },
             },
         )
         .unwrap();
@@ -290,19 +305,23 @@ mod tests {
         let (site, sites) = site_register();
 
         let timeline = load_authenticated_water_stress_evidence_timeline(
-            &sessions,
-            &credential,
-            &store,
-            &sites,
-            &site,
-            &root_zone_series(),
-            SoilMoistureTelemetrySelection {
-                parameter_code: "soil_moisture_vwc",
-                unit_code: "m3/m3",
+            AuthenticatedEnvironmentalRuntime {
+                sessions: &sessions,
+                credential: &credential,
+                store: &store,
+                sites: &sites,
             },
-            WaterStressEvidencePolicy {
-                maximum_age_seconds: 86_400,
-                sensor_tolerance_m3_m3: 0.01,
+            WaterStressEvidenceRequest {
+                site: &site,
+                root_zone: &root_zone_series(),
+                telemetry_selection: SoilMoistureTelemetrySelection {
+                    parameter_code: "soil_moisture_vwc",
+                    unit_code: "m3/m3",
+                },
+                policy: WaterStressEvidencePolicy {
+                    maximum_age_seconds: 86_400,
+                    sensor_tolerance_m3_m3: 0.01,
+                },
             },
         )
         .unwrap();
