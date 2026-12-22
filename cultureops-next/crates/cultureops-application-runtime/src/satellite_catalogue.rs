@@ -1,9 +1,11 @@
 //! Authenticated STAC scene discovery and scoped SQLite persistence.
 
 use cultureops_application_adapters::{
-    search_and_persist_satellite_evidence, SatelliteEvidenceIngestionError, StacHttpTransport,
-    StacItemSearchClient,
+    search_and_persist_satellite_evidence, SatelliteEvidenceIngestionError, StacClientError,
+    StacHttpTransport, StacItemSearchClient,
 };
+#[cfg(not(target_arch = "wasm32"))]
+use cultureops_application_adapters::UreqStacHttpTransport;
 use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
@@ -15,6 +17,7 @@ use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 pub enum SatelliteCatalogueRuntimeError<AuthenticationError> {
     MissingCredential,
     Authentication(AuthenticationError),
+    ClientConfiguration(StacClientError),
     Ingestion(SatelliteEvidenceIngestionError<SqliteStorageError>),
 }
 
@@ -50,6 +53,28 @@ where
         transaction.commit()
     })
     .map_err(SatelliteCatalogueRuntimeError::Ingestion)
+}
+
+/// Uses the native HTTP transport and maintained Copernicus Sentinel-2 L2A
+/// endpoint defaults, then persists results through the authenticated local cache.
+/// Available on native targets (Android/desktop); web callers inject a browser transport.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn search_copernicus_sentinel2_scenes<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    query: &SatelliteSceneQuery,
+    limit: u32,
+) -> Result<Vec<SatelliteSceneEvidence>, SatelliteCatalogueRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    let client = StacItemSearchClient::for_provider(
+        cultureops_green_tech::EnvironmentalProvider::CopernicusSentinel2,
+        UreqStacHttpTransport::default(),
+    )
+    .map_err(SatelliteCatalogueRuntimeError::ClientConfiguration)?;
+    search_satellite_scenes_and_persist(sessions, credential, store, &client, query, limit)
 }
 
 /// Queries persisted scene evidence without a provider request.
@@ -296,6 +321,29 @@ mod tests {
             Err(SatelliteCatalogueRuntimeError::MissingCredential)
         ));
 
+        drop(store);
+        let _ = std::fs::remove_file(database);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn native_copernicus_search_entrypoint_authenticates_before_any_provider_request() {
+        let database = database_path();
+        let store = SqliteLocalStore::open(&database).unwrap();
+        let query = SatelliteSceneQuery::new(None, None, None, None).unwrap();
+
+        let result = search_copernicus_sentinel2_scenes(
+            &TrustedSessions,
+            &SessionCredential::new(""),
+            &store,
+            &query,
+            10,
+        );
+
+        assert!(matches!(
+            result,
+            Err(SatelliteCatalogueRuntimeError::MissingCredential)
+        ));
         drop(store);
         let _ = std::fs::remove_file(database);
     }
