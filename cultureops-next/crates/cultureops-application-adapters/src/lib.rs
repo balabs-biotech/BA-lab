@@ -29,7 +29,13 @@ mod sentinel2_asset_pipeline;
 mod sentinel2_tile_topology;
 mod sentinelhub_process;
 #[cfg(not(target_arch = "wasm32"))]
+mod sentinelhub_geotiff;
+#[cfg(not(target_arch = "wasm32"))]
 mod sentinelhub_transport;
+#[cfg(not(target_arch = "wasm32"))]
+pub use sentinelhub_geotiff::{
+    inspect_sentinelhub_ndvi_geotiff, SentinelHubGeoTiffError, SentinelHubNdviGeoTiffMetadata,
+};
 pub use sentinelhub_process::{
     build_sentinelhub_ndvi_process_body, SentinelHubBbox, SentinelHubNdviRequest,
     SentinelHubRequestError,
