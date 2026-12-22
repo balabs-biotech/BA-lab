@@ -12,6 +12,9 @@
     radial-gradient(ellipse at 82% 8%,rgba(197,138,62,.055),transparent 34%),
     linear-gradient(180deg,#0b203b 0%,#071b36 100%);
 }
+#app.balabs-ui .experience-page[data-chapter="home"]{
+  background:linear-gradient(180deg,#0b203b 0%,#071b36 100%)!important;
+}
 #app.balabs-ui .experience-page-label{
   position:relative;z-index:3;width:max-content;max-width:100%;
   padding:7px 10px;border:1px solid rgba(209,208,197,.16);
@@ -563,7 +566,7 @@
   position:relative;isolation:isolate;overflow:hidden;
   background:
     radial-gradient(ellipse at 78% 22%,rgba(16,43,73,.64),transparent 42%),
-    linear-gradient(112deg,#101819 0%,#14211f 54%,#071b36 100%)!important;
+    linear-gradient(112deg,#0b203b 0%,#102b49 54%,#071b36 100%)!important;
 }
 #app.balabs-ui .experience-page[data-chapter="home"]>.hero:after{
   content:"BA / APPLIED BIOTECHNOLOGY";
