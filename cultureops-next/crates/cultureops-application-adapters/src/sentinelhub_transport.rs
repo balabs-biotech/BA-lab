@@ -193,11 +193,11 @@ mod tests {
 
     #[test]
     fn accepts_classic_and_bigtiff_signatures_only() {
-        assert!(has_tiff_signature(b"II*\\0payload"));
-        assert!(has_tiff_signature(b"MM\\0*payload"));
-        assert!(has_tiff_signature(b"II+\\0\\x08\\0\\0\\0payload"));
-        assert!(has_tiff_signature(b"MM\\0+\\0\\x08\\0\\0payload"));
-        assert!(!has_tiff_signature(b"{\\"error\\":\\"not a tiff\\"}"));
+        assert!(has_tiff_signature(b"II*\0payload"));
+        assert!(has_tiff_signature(b"MM\0*payload"));
+        assert!(has_tiff_signature(b"II+\0\x08\0\0\0payload"));
+        assert!(has_tiff_signature(b"MM\0+\0\x08\0\0\0payload"));
+        assert!(!has_tiff_signature(b"{\"error\":\"not a tiff\"}"));
         assert!(!has_tiff_signature(b""));
     }
 
