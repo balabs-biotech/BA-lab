@@ -16,6 +16,7 @@ cultureops-laboratory = { path = "../cultureops-laboratory" }
 cultureops-mycology = { path = "../cultureops-mycology" }
 cultureops-green-tech = { path = "../cultureops-green-tech" }
 serde_json = "1"
+base64 = "=0.22.1"
 url = "=2.5.0"
 
 [dev-dependencies]
