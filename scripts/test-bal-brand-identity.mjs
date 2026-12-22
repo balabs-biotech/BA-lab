@@ -114,3 +114,26 @@ for(const legacy of ['#1b2a28','#526a604d','#172522','#aebbb1','#a4b5a8']){
   assert.ok(!standaloneExplorer.includes(legacy),'Standalone explorer must not retain legacy green token '+legacy);
 }
 assert.ok(standaloneExplorer.includes('background:#102b49'),'Standalone explorer controls must use the BAL deep-blue surface');
+
+
+// Public graph integrity: every cross-page relation must resolve to a real node
+// in the same language manifest; stale layout seed IDs are not content targets.
+for (const language of ['fr','en','ar','pt']) {
+  const manifest=JSON.parse(readFileSync(new URL('../ecosystem/notion-tree.'+language+'.json',import.meta.url),'utf8'));
+  const ids=new Set();
+  const relations=[];
+  const collect=node=>{
+    ids.add(node.id);
+    for(const relation of node.relations||[])relations.push({source:node.id,...relation});
+    for(const child of node.children||[])collect(child);
+  };
+  collect(manifest.mycology);
+  manifest.domains.forEach(collect);
+  assert.deepEqual(manifest.domains.map(domain=>domain.id),
+    ['microbiology','plants','ecology','bioprocesses','biomaterials','instrumentation','digital','physical'],
+    language+' must retain the canonical eight-universe order');
+  assert.ok(relations.every(relation=>ids.has(relation.target)),
+    language+' contains a relation targeting a node absent from its public manifest: '+JSON.stringify(relations.filter(relation=>!ids.has(relation.target))));
+  assert.ok(relations.every(relation=>typeof relation.evidence==='string'&&relation.evidence.trim()),
+    language+' relations must retain their documentary evidence');
+}
