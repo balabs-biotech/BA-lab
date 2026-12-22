@@ -1772,6 +1772,17 @@ mod tests {
     }
 
     #[test]
+    fn appeears_date_bounds_require_canonical_valid_iso_calendar_dates() {
+        assert_eq!(
+            appeears_utc_day_bounds("2024-01-01"),
+            Some((1_704_067_200, 1_704_153_600))
+        );
+        assert_eq!(appeears_utc_day_bounds("2024-02-30"), None);
+        assert_eq!(appeears_utc_day_bounds("2024-2-01"), None);
+        assert_eq!(appeears_utc_day_bounds("2023-02-29"), None);
+    }
+
+    #[test]
     fn appeears_series_processing_requires_each_acquisition_evidence_before_decode() {
         use cultureops_application_adapters::{
             Mcd43a2QualityPolicy, Mcd43a4RasterWindowDecodeLimits, StacDownloadedAsset,
@@ -1961,7 +1972,7 @@ where
                 &cultureops_storage_sqlite::ModisNdviQualityProvenance {
                     scene_id: acquisition.red.scene_id.clone(),
                     quality_scene_id: acquisition.quality_scene_id.to_owned(),
-                    quality_asset_key: "red_quality+nir_quality".to_owned(),
+                    quality_asset_key: "data".to_owned(),
                     policy: match policy {
                         cultureops_application_adapters::Mcd43a2QualityPolicy::FullInversionsOnly => {
                             "full-inversions-only".to_owned()
@@ -1978,6 +1989,17 @@ where
 
 /// Returns inclusive UTC-day start and exclusive next-day start for an ISO date.
 fn appeears_utc_day_bounds(date: &str) -> Option<(i64, i64)> {
+    let bytes = date.as_bytes();
+    if bytes.len() != 10
+        || bytes[4] != b'-'
+        || bytes[7] != b'-'
+        || bytes
+            .iter()
+            .enumerate()
+            .any(|(index, byte)| !matches!(index, 4 | 7) && !byte.is_ascii_digit())
+    {
+        return None;
+    }
     let mut parts = date.split('-');
     let year: i64 = parts.next()?.parse().ok()?;
     let month: i64 = parts.next()?.parse().ok()?;
