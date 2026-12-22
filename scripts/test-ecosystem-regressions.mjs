@@ -136,3 +136,8 @@ for (const [key, expected] of [['workKicker','03 /'],['sceneKicker','04 /'],['un
   assert.ok(values.every(value => value.startsWith(expected)), key + ' must use the correct chapter number in all four site languages');
 }
 assert.ok(html.includes('data-cat-lang="en">05 / PRODUCTS & RESOURCES') && html.includes('data-cat-lang="ar">05 / المنتجات والموارد') && html.includes('data-cat-lang="pt">05 / PRODUTOS E RECURSOS'), 'The catalogue chapter kicker must be localized in all four languages');
+
+for (const [key, expected] of [['navWork',['Explorations','Research','الاستكشافات','Explorações']],['navExplore',['Les huit univers','The eight domains','العوالم الثمانية','Os oito universos']]]) {
+  const values = [...html.matchAll(new RegExp(key + ':\\s*[\'"]([^\'"]+)', 'g'))].map(match => match[1]);
+  assert.deepEqual(values, expected, key + ' must preserve the editorial chapter name in all four languages');
+}
