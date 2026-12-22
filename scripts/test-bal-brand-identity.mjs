@@ -53,7 +53,7 @@ assert.ok(css.includes('.product-catalogue-grid{'));
 assert.ok(css.includes('.product-catalogue-card .product-ref'));
 assert.ok(css.includes('.product-filter[aria-pressed="true"]'));
 assert.ok(css.includes('.foot-brand-logo'));
-assert.ok(css.includes('aspect-ratio:960/346'),'Header and footer lockups must preserve the horizontal master ratio');
+assert.ok(css.includes('aspect-ratio:1!important'),'Header and footer lockups must preserve the validated square mark ratio');
 assert.ok(!css.includes('Temporary official square mark lockup'),'Temporary square override must be removed');
 assert.ok(css.includes('.foot-nav'));
 assert.ok(css.includes('@media(max-width:560px)'));
