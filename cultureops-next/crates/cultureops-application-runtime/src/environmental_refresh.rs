@@ -1,6 +1,6 @@
 //! Scheduled, cache-aware ingestion of provider observations in an authenticated scope.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
@@ -129,9 +129,7 @@ where
         .load_environmental_observations(sites)
         .map_err(EnvironmentalRefreshError::Storage)?;
 
-    let mut cached_pairs = BTreeSet::new();
-    let mut last_success_at = None;
-    let mut cached_count = 0usize;
+    let mut cached_pairs = BTreeMap::new();
     for observation in cached.observations() {
         if observation.location_id() != query.location_id()
             || observation.provider() != provider_kind
@@ -147,17 +145,15 @@ where
             continue;
         }
         let pair = (day, observation.parameter_code());
-        if cached_pairs.insert(pair) {
-            cached_count += 1;
-            last_success_at = Some(
-                last_success_at.map_or(observation.retrieved_at(), |oldest: i64| {
-                    oldest.min(observation.retrieved_at())
-                }),
-            );
-        }
+        cached_pairs
+            .entry(pair)
+            .and_modify(|latest: &mut i64| *latest = (*latest).max(observation.retrieved_at()))
+            .or_insert(observation.retrieved_at());
     }
     read.commit().map_err(EnvironmentalRefreshError::Storage)?;
 
+    let cached_count = cached_pairs.len();
+    let last_success_at = cached_pairs.values().copied().min();
     let expected_count = days.len() * expected_parameters.len();
     let cache_complete = cached_pairs.len() == expected_count;
     if cache_complete {
