@@ -63,6 +63,7 @@ assert.ok(html.includes('Photographies documentaires des méthodes de culture'))
 assert.ok(html.includes('id="inlineExplorer"'),'The Vernpixi 2D explorer remains the active public domain map');
 assert.ok(!html.includes('#hint,.relation-legend,.inline-explorer-title p{display:none!important}'),'The relationship legend and its explanatory note must remain visible');
 assert.ok(html.includes('.inline-explorer-title p{font-size:9px;line-height:1.35'),'The graph explanation must remain compact and legible');
+assert.ok(!html.includes('\\n.inline-explorer-title p{'),'Explorer CSS must not contain an escaped newline artifact');
 assert.ok(engine.includes('filaments de continuité sont visuels'),'French explorer must distinguish visual filaments from documented relations');
 assert.ok(engine.includes('continuity filaments are visual'),'English explorer must distinguish visual filaments from documented relations');
 assert.ok(html.includes('<div class="view universe-closed" id="mainView" hidden aria-hidden="true">'),
