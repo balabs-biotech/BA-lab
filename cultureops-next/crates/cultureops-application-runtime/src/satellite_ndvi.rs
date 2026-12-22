@@ -736,11 +736,11 @@ mod tests {
             &store,
             AuthenticatedModisQualityRequest {
                 asset: &asset,
-                    quality_asset: &quality_asset,
-                    decoder: &ModisDecoder,
-                    quality_reader: &ModisQualityReader,
-                    limits,
-                    policy,
+                quality_asset: &quality_asset,
+                decoder: &ModisDecoder,
+                quality_reader: &ModisQualityReader,
+                limits,
+                policy,
             },
         )
         .unwrap();
