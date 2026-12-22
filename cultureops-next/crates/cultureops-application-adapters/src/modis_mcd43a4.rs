@@ -1463,17 +1463,13 @@ mod paired_quality_window_tests {
     }
 }
 
-
 #[cfg(test)]
 mod reflectance_window_constructor_tests {
     use super::{Mcd43a4AssetPipelineError, Mcd43a4RasterWindow};
     use crate::Sentinel2RasterGrid;
 
     fn grid() -> Sentinel2RasterGrid {
-        Sentinel2RasterGrid::new(
-            "SR-ORG:6974",
-            [500.0, 0.0, 1000.0, 0.0, -500.0, 2000.0],
-        )
+        Sentinel2RasterGrid::new("SR-ORG:6974", [500.0, 0.0, 1000.0, 0.0, -500.0, 2000.0])
     }
 
     #[test]
@@ -1490,13 +1486,8 @@ mod reflectance_window_constructor_tests {
 
     #[test]
     fn reflectance_window_accepts_exactly_one_sample_per_pixel_per_band() {
-        assert!(Mcd43a4RasterWindow::new(
-            2,
-            1,
-            vec![2000, 2100],
-            vec![6000, 6100],
-            grid(),
-        )
-        .is_ok());
+        assert!(
+            Mcd43a4RasterWindow::new(2, 1, vec![2000, 2100], vec![6000, 6100], grid(),).is_ok()
+        );
     }
 }
