@@ -19,11 +19,14 @@ mod mycology_composition;
 mod mycology_relationships;
 mod nasa_power;
 mod sentinel2_ndmi;
+mod sentinel2_geotiff_decoder;
 mod sentinel2_ndvi;
 pub(crate) use sentinel2_ndvi::build_sentinel2_ndvi_product_from_statistics;
 mod sentinel2_asset_pipeline;
 mod sentinel2_tile_topology;
 mod stac_catalogue;
+pub use sentinel2_geotiff_decoder::Sentinel2GeoTiffWindowDecoder;
+
 pub use sentinel2_asset_pipeline::{
     calculate_sentinel2_ndvi_from_assets, calculate_sentinel2_ndvi_from_assets_with_limits,
     calculate_sentinel2_ndvi_from_assets_with_stac_metadata,
