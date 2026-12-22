@@ -139,7 +139,6 @@ fn parse_iso_date(value: &str) -> Option<(u32, String)> {
     ))
 }
 
-
 /// Bounded HTTP response returned by an AppEEARS transport.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AppeearsHttpResponse {
@@ -249,7 +248,10 @@ impl<T: AppeearsHttpTransport> AppeearsAuthenticatedClient<T> {
         }
     }
 
-    pub fn submit_area_task(&self, task_body: &str) -> Result<AppeearsTaskId, AppeearsTaskClientError> {
+    pub fn submit_area_task(
+        &self,
+        task_body: &str,
+    ) -> Result<AppeearsTaskId, AppeearsTaskClientError> {
         let _: Value = serde_json::from_str(task_body)
             .map_err(|_| AppeearsTaskClientError::InvalidTaskResponse)?;
         let token = self.access_token()?;
@@ -258,7 +260,9 @@ impl<T: AppeearsHttpTransport> AppeearsAuthenticatedClient<T> {
             .post_task(&token, task_body)
             .map_err(|_| AppeearsTaskClientError::Transport)?;
         if !(200..300).contains(&response.status) {
-            return Err(AppeearsTaskClientError::TaskSubmissionRejected(response.status));
+            return Err(AppeearsTaskClientError::TaskSubmissionRejected(
+                response.status,
+            ));
         }
         let document: Value = serde_json::from_slice(&response.body)
             .map_err(|_| AppeearsTaskClientError::InvalidTaskResponse)?;
@@ -312,7 +316,9 @@ impl<T: AppeearsHttpTransport> AppeearsAuthenticatedClient<T> {
             .login(&self.credentials.username, &self.credentials.password)
             .map_err(|_| AppeearsTaskClientError::Transport)?;
         if !(200..300).contains(&response.status) {
-            return Err(AppeearsTaskClientError::AuthenticationRejected(response.status));
+            return Err(AppeearsTaskClientError::AuthenticationRejected(
+                response.status,
+            ));
         }
         let document: Value = serde_json::from_slice(&response.body)
             .map_err(|_| AppeearsTaskClientError::InvalidTokenResponse)?;
@@ -324,8 +330,7 @@ impl<T: AppeearsHttpTransport> AppeearsAuthenticatedClient<T> {
             .to_owned();
         *cached = Some(CachedAppeearsToken {
             value: value.clone(),
-            refresh_at: std::time::Instant::now()
-                + std::time::Duration::from_secs(47 * 60 * 60),
+            refresh_at: std::time::Instant::now() + std::time::Duration::from_secs(47 * 60 * 60),
         });
         Ok(value)
     }
@@ -381,7 +386,10 @@ impl AppeearsHttpTransport for UreqAppeearsHttpTransport {
             self.agent
                 .post("https://appeears.earthdatacloud.nasa.gov/api/login")
                 .auth(username, password)
-                .set("Content-Type", "application/x-www-form-urlencoded;charset=UTF-8")
+                .set(
+                    "Content-Type",
+                    "application/x-www-form-urlencoded;charset=UTF-8",
+                )
                 .send_string("grant_type=client_credentials"),
         )
     }
@@ -515,7 +523,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod client_contract_tests {
     use super::{
@@ -530,11 +537,7 @@ mod client_contract_tests {
     }
 
     impl AppeearsHttpTransport for FakeTransport {
-        fn login(
-            &self,
-            username: &str,
-            password: &str,
-        ) -> Result<AppeearsHttpResponse, String> {
+        fn login(&self, username: &str, password: &str) -> Result<AppeearsHttpResponse, String> {
             self.calls
                 .lock()
                 .unwrap()
@@ -545,11 +548,7 @@ mod client_contract_tests {
             ))
         }
 
-        fn post_task(
-            &self,
-            token: &str,
-            body: &str,
-        ) -> Result<AppeearsHttpResponse, String> {
+        fn post_task(&self, token: &str, body: &str) -> Result<AppeearsHttpResponse, String> {
             self.calls
                 .lock()
                 .unwrap()
@@ -560,11 +559,7 @@ mod client_contract_tests {
             ))
         }
 
-        fn get_task(
-            &self,
-            token: &str,
-            task_id: &str,
-        ) -> Result<AppeearsHttpResponse, String> {
+        fn get_task(&self, token: &str, task_id: &str) -> Result<AppeearsHttpResponse, String> {
             self.calls
                 .lock()
                 .unwrap()
