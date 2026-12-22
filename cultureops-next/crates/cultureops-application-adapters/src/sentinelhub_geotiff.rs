@@ -89,7 +89,9 @@ pub fn summarize_sentinelhub_ndvi_geotiff(
     let metadata = inspect_sentinelhub_ndvi_geotiff(bytes)?;
     let window_width = (max_window_pixels as f64).sqrt().floor() as usize;
     let window_width = window_width.max(1).min(metadata.width);
-    let window_height = (max_window_pixels / window_width).max(1).min(metadata.height);
+    let window_height = (max_window_pixels / window_width)
+        .max(1)
+        .min(metadata.height);
     let mut valid_pixels = 0usize;
     let mut no_data_pixels = 0usize;
     let mut sum = 0.0_f64;
@@ -103,14 +105,16 @@ pub fn summarize_sentinelhub_ndvi_geotiff(
             for sample in read_sentinelhub_ndvi_window(bytes, row, column, rows, columns)? {
                 match sample {
                     Some(value) => {
-                        valid_pixels = valid_pixels.checked_add(1)
+                        valid_pixels = valid_pixels
+                            .checked_add(1)
                             .ok_or(SentinelHubGeoTiffError::StatisticsOverflow)?;
                         sum += f64::from(value);
                         minimum = Some(minimum.map_or(value, |current| current.min(value)));
                         maximum = Some(maximum.map_or(value, |current| current.max(value)));
                     }
                     None => {
-                        no_data_pixels = no_data_pixels.checked_add(1)
+                        no_data_pixels = no_data_pixels
+                            .checked_add(1)
                             .ok_or(SentinelHubGeoTiffError::StatisticsOverflow)?;
                     }
                 }
