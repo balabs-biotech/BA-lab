@@ -791,6 +791,79 @@ mod client_contract_tests {
     }
 
     #[test]
+    fn authenticated_client_downloads_every_layer_for_each_sorted_acquisition() {
+        let transport = FakeTransport::default();
+        let client = AppeearsAuthenticatedClient::new(
+            transport.clone(),
+            AppeearsCredentials::new("earthdata-user", "earthdata-password").unwrap(),
+        );
+        let task_id = super::AppeearsTaskId::parse("task-123").unwrap();
+        let files = vec![
+            super::AppeearsBundleFile {
+                file_id: "d2-q2".into(),
+                file_name: "MCD43A2_BRDF_Albedo_Band_Quality_Band2_doy2024002.tif".into(),
+            },
+            super::AppeearsBundleFile {
+                file_id: "d1-r1".into(),
+                file_name: "MCD43A4_Nadir_Reflectance_Band1_doy2024001.tif".into(),
+            },
+            super::AppeearsBundleFile {
+                file_id: "d2-r1".into(),
+                file_name: "MCD43A4_Nadir_Reflectance_Band1_doy2024002.tif".into(),
+            },
+            super::AppeearsBundleFile {
+                file_id: "d1-q1".into(),
+                file_name: "MCD43A2_BRDF_Albedo_Band_Quality_Band1_doy2024001.tif".into(),
+            },
+            super::AppeearsBundleFile {
+                file_id: "d2-r2".into(),
+                file_name: "MCD43A4_Nadir_Reflectance_Band2_doy2024002.tif".into(),
+            },
+            super::AppeearsBundleFile {
+                file_id: "d1-q2".into(),
+                file_name: "MCD43A2_BRDF_Albedo_Band_Quality_Band2_doy2024001.tif".into(),
+            },
+            super::AppeearsBundleFile {
+                file_id: "d2-q1".into(),
+                file_name: "MCD43A2_BRDF_Albedo_Band_Quality_Band1_doy2024002.tif".into(),
+            },
+            super::AppeearsBundleFile {
+                file_id: "d1-r2".into(),
+                file_name: "MCD43A4_Nadir_Reflectance_Band2_doy2024001.tif".into(),
+            },
+        ];
+        let scene_ids = std::collections::BTreeMap::from([
+            ("2024-01-01".to_owned(), "modis-2024-01-01".to_owned()),
+            ("2024-01-02".to_owned(), "modis-2024-01-02".to_owned()),
+        ]);
+
+        let series = client
+            .download_mcd43a4_bundle_series(&task_id, &files, &scene_ids)
+            .unwrap();
+
+        assert_eq!(series.len(), 2);
+        assert_eq!(series[0].date, "2024-01-01");
+        assert_eq!(series[1].date, "2024-01-02");
+        assert_eq!(series[0].scene_id, "modis-2024-01-01");
+        assert_eq!(series[1].scene_id, "modis-2024-01-02");
+        for acquisition in series {
+            assert_eq!(acquisition.red.scene_id, acquisition.scene_id);
+            assert_eq!(acquisition.nir.scene_id, acquisition.scene_id);
+            assert_eq!(acquisition.red_quality.scene_id, acquisition.scene_id);
+            assert_eq!(acquisition.nir_quality.scene_id, acquisition.scene_id);
+            assert!(!acquisition.red.bytes.is_empty());
+            assert!(!acquisition.nir.bytes.is_empty());
+            assert!(!acquisition.red_quality.bytes.is_empty());
+            assert!(!acquisition.nir_quality.bytes.is_empty());
+        }
+        let calls = transport.calls.lock().unwrap();
+        assert_eq!(
+            calls.iter().filter(|call| call.starts_with("download:")).count(),
+            8
+        );
+    }
+
+    #[test]
     fn bundle_file_ids_reject_path_injection() {
         let transport = FakeTransport::default();
         let client = AppeearsAuthenticatedClient::new(
