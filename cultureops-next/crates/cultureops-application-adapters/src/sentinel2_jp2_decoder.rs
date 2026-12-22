@@ -100,10 +100,12 @@ impl Sentinel2RasterDecoder for Sentinel2Jp2RasterDecoder {
                 }) {
                     return Err("STAC raster band is not declared as uint16".into());
                 }
-                Some(band)
+                band
             }
             Some(_) => return Err("STAC raster metadata must describe exactly one band".into()),
-            None => None,
+            None => {
+                return Err("STAC raster band calibration metadata is missing".into());
+            }
         };
 
         let decoded = image
@@ -132,7 +134,7 @@ impl Sentinel2RasterDecoder for Sentinel2Jp2RasterDecoder {
             .chunks_exact(2)
             .map(|bytes| {
                 let raw = f64::from(u16::from_le_bytes([bytes[0], bytes[1]]));
-                calibration.map_or(Some(raw), |band| band.calibrate_sample(raw))
+                calibration.calibrate_sample(raw)
             })
             .collect();
 
