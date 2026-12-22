@@ -133,17 +133,41 @@ pub fn build_sentinelhub_ndvi_process_body(
 
 fn is_utc_timestamp(value: &str) -> bool {
     let bytes = value.as_bytes();
-    bytes.len() == 20
-        && bytes[4] == b'-'
-        && bytes[7] == b'-'
-        && bytes[10] == b'T'
-        && bytes[13] == b':'
-        && bytes[16] == b':'
-        && bytes[19] == b'Z'
-        && bytes
-            .iter()
-            .enumerate()
-            .all(|(index, byte)| matches!(index, 4 | 7 | 10 | 13 | 16 | 19) || byte.is_ascii_digit())
+    if bytes.len() != 20
+        || bytes[4] != b'-'
+        || bytes[7] != b'-'
+        || bytes[10] != b'T'
+        || bytes[13] != b':'
+        || bytes[16] != b':'
+        || bytes[19] != b'Z'
+        || !bytes.iter().enumerate().all(|(index, byte)| {
+            matches!(index, 4 | 7 | 10 | 13 | 16 | 19) || byte.is_ascii_digit()
+        })
+    {
+        return false;
+    }
+    let number = |range: std::ops::Range<usize>| {
+        value.get(range).and_then(|part| part.parse::<u32>().ok())
+    };
+    let (Some(year), Some(month), Some(day), Some(hour), Some(minute), Some(second)) = (
+        number(0..4),
+        number(5..7),
+        number(8..10),
+        number(11..13),
+        number(14..16),
+        number(17..19),
+    ) else {
+        return false;
+    };
+    let leap_year = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days_in_month = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap_year => 29,
+        2 => 28,
+        _ => return false,
+    };
+    day >= 1 && day <= days_in_month && hour <= 23 && minute <= 59 && second <= 59
 }
 
 #[cfg(test)]
@@ -223,6 +247,31 @@ mod tests {
             build_sentinelhub_ndvi_process_body(&input),
             Err(SentinelHubRequestError::InvalidTimeRange)
         );
+    }
+
+
+    #[test]
+    fn rejects_invalid_calendar_dates_and_clock_values() {
+        let mut input = request();
+        input.from = "2026-06-31T00:00:00Z".into();
+        assert_eq!(
+            build_sentinelhub_ndvi_process_body(&input),
+            Err(SentinelHubRequestError::InvalidTimeRange)
+        );
+        let mut input = request();
+        input.to = "2026-06-30T25:00:00Z".into();
+        assert_eq!(
+            build_sentinelhub_ndvi_process_body(&input),
+            Err(SentinelHubRequestError::InvalidTimeRange)
+        );
+    }
+
+    #[test]
+    fn accepts_leap_day_in_gregorian_leap_year() {
+        let mut input = request();
+        input.from = "2024-02-29T00:00:00Z".into();
+        input.to = "2024-02-29T23:59:59Z".into();
+        assert!(build_sentinelhub_ndvi_process_body(&input).is_ok());
     }
 
     #[test]
