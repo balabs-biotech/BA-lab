@@ -365,7 +365,7 @@ fn validate_window_pixel_budget(
     if band
         .width()
         .checked_mul(band.height())
-        .map_or(true, |pixels| pixels > limits.max_window_pixels())
+        .is_none_or(|pixels| pixels > limits.max_window_pixels())
     {
         return Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key });
     }
@@ -610,7 +610,7 @@ fn validate_raster_decode_budget(
         let pixels = usize::try_from(rows)
             .ok()
             .and_then(|r| usize::try_from(columns).ok().and_then(|c| r.checked_mul(c)));
-        if pixels.map_or(true, |pixels| pixels > limits.max_pixels()) {
+        if pixels.is_none_or(|pixels| pixels > limits.max_pixels()) {
             return Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key });
         }
     }
@@ -625,7 +625,7 @@ fn validate_decoded_pixel_budget(
     if band
         .width()
         .checked_mul(band.height())
-        .map_or(true, |pixels| pixels > limits.max_pixels())
+        .is_none_or(|pixels| pixels > limits.max_pixels())
     {
         return Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key });
     }
