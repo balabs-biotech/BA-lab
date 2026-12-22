@@ -24,6 +24,7 @@ pub enum EnvironmentalObservationRuntimeError<E> {
 }
 
 /// Shared dependencies for authenticated environmental queries.
+/// Each query authenticates the credential before opening the local storage scope.
 pub struct AuthenticatedEnvironmentalContext<'a, S> {
     pub sessions: &'a S,
     pub credential: &'a SessionCredential,
