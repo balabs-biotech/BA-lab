@@ -1,7 +1,7 @@
 //! Time-aware correlation of root-zone, in-situ and canopy-moisture evidence.
 
 use crate::{
-    compare_ndmi_products, DatedRootZoneStressAssessment, NasaPowerRootZoneStressSeries,
+    compare_ndmi_products, NasaPowerRootZoneStressSeries,
     SatelliteNdmiProduct, SoilWaterStressAssessment, SoilWaterStressLevel,
 };
 
@@ -355,16 +355,16 @@ impl WaterStressEvidenceAssessment {
 
 /// One daily root-zone assessment enriched with the latest independently dated
 /// sensor and canopy evidence available by the end of that UTC day.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct DailyWaterStressEvidence {
-    date: [u8; 8],
+    date: String,
     reference_time: i64,
     root_zone: SoilWaterStressAssessment,
     evidence: WaterStressEvidenceAssessment,
 }
 impl DailyWaterStressEvidence {
     pub fn date(&self) -> &str {
-        std::str::from_utf8(&self.date).expect("validated YYYYMMDD")
+        &self.date
     }
     pub fn reference_time(&self) -> i64 {
         self.reference_time
@@ -402,10 +402,8 @@ impl WaterStressEvidenceTimeline {
                 maximum_age_seconds,
                 sensor_tolerance_m3_m3,
             )?;
-            let mut date = [0_u8; 8];
-            date.copy_from_slice(dated.date().as_bytes());
             days.push(DailyWaterStressEvidence {
-                date,
+                date: dated.date().to_owned(),
                 reference_time,
                 root_zone: *dated.assessment(),
                 evidence,
