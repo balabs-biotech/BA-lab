@@ -25,25 +25,45 @@ pub enum SentinelHubGeoTiffError {
     InvalidPixelValue,
 }
 
-
 /// Reads a bounded NDVI window. NaN/NoData become None; invalid values are rejected.
-pub fn read_sentinelhub_ndvi_window(bytes: &[u8], row: usize, column: usize, rows: usize, columns: usize) -> Result<Vec<Option<f32>>, SentinelHubGeoTiffError> {
+pub fn read_sentinelhub_ndvi_window(
+    bytes: &[u8],
+    row: usize,
+    column: usize,
+    rows: usize,
+    columns: usize,
+) -> Result<Vec<Option<f32>>, SentinelHubGeoTiffError> {
     let metadata = inspect_sentinelhub_ndvi_geotiff(bytes)?;
-    let row_end = row.checked_add(rows).ok_or(SentinelHubGeoTiffError::InvalidWindow)?;
-    let column_end = column.checked_add(columns).ok_or(SentinelHubGeoTiffError::InvalidWindow)?;
+    let row_end = row
+        .checked_add(rows)
+        .ok_or(SentinelHubGeoTiffError::InvalidWindow)?;
+    let column_end = column
+        .checked_add(columns)
+        .ok_or(SentinelHubGeoTiffError::InvalidWindow)?;
     if rows == 0 || columns == 0 || row_end > metadata.height || column_end > metadata.width {
         return Err(SentinelHubGeoTiffError::InvalidWindow);
     }
-    let file = GeoTiffFile::from_bytes(bytes.to_vec()).map_err(|e| SentinelHubGeoTiffError::InvalidTiff(e.to_string()))?;
-    let samples = file.read_band_window::<f32>(0, row, column, rows, columns)
+    let file = GeoTiffFile::from_bytes(bytes.to_vec())
         .map_err(|e| SentinelHubGeoTiffError::InvalidTiff(e.to_string()))?;
-    if samples.len() != rows.saturating_mul(columns) { return Err(SentinelHubGeoTiffError::InvalidWindow); }
-    samples.into_iter().map(|sample| {
-        let value = f64::from(sample);
-        if sample.is_nan() || metadata.nodata.is_some_and(|nodata| value == nodata) { Ok(None) }
-        else if !sample.is_finite() || !(-1.0..=1.0).contains(&value) { Err(SentinelHubGeoTiffError::InvalidPixelValue) }
-        else { Ok(Some(sample)) }
-    }).collect()
+    let samples = file
+        .read_band_window::<f32>(0, row, column, rows, columns)
+        .map_err(|e| SentinelHubGeoTiffError::InvalidTiff(e.to_string()))?;
+    if samples.len() != rows.saturating_mul(columns) {
+        return Err(SentinelHubGeoTiffError::InvalidWindow);
+    }
+    samples
+        .into_iter()
+        .map(|sample| {
+            let value = f64::from(sample);
+            if sample.is_nan() || metadata.nodata.is_some_and(|nodata| value == nodata) {
+                Ok(None)
+            } else if !sample.is_finite() || !(-1.0..=1.0).contains(&value) {
+                Err(SentinelHubGeoTiffError::InvalidPixelValue)
+            } else {
+                Ok(Some(sample))
+            }
+        })
+        .collect()
 }
 
 /// Validates the TIFF directory, IEEE FLOAT32 band type, CRS and affine grid.
@@ -129,16 +149,47 @@ mod tests {
         );
     }
 
-
     #[test]
     fn reads_bounded_ndvi_window_and_maps_nan_to_nodata() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("ndvi-window.tif");
-        let data = Array2::from_shape_vec((4, 4), vec![f32::NAN, -0.5, 0.0, 0.25, 0.5, 0.75, 1.0, -1.0, 0.1, 0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9]).unwrap();
-        GeoTiffBuilder::new(4, 4).epsg(32631).pixel_scale(10.0, 10.0).origin(500_000.0, 4_500_000.0).write_2d(&path, data.view()).unwrap();
+        let data = Array2::from_shape_vec(
+            (4, 4),
+            vec![
+                f32::NAN,
+                -0.5,
+                0.0,
+                0.25,
+                0.5,
+                0.75,
+                1.0,
+                -1.0,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+                0.6,
+                0.7,
+                0.8,
+                0.9,
+            ],
+        )
+        .unwrap();
+        GeoTiffBuilder::new(4, 4)
+            .epsg(32631)
+            .pixel_scale(10.0, 10.0)
+            .origin(500_000.0, 4_500_000.0)
+            .write_2d(&path, data.view())
+            .unwrap();
         let bytes = std::fs::read(path).unwrap();
-        assert_eq!(read_sentinelhub_ndvi_window(&bytes, 0, 1, 2, 2).unwrap(), vec![Some(-0.5), Some(0.0), Some(0.75), Some(1.0)]);
-        assert!(matches!(read_sentinelhub_ndvi_window(&bytes, 3, 3, 2, 2), Err(SentinelHubGeoTiffError::InvalidWindow)));
+        assert_eq!(
+            read_sentinelhub_ndvi_window(&bytes, 0, 1, 2, 2).unwrap(),
+            vec![Some(-0.5), Some(0.0), Some(0.75), Some(1.0)]
+        );
+        assert!(matches!(
+            read_sentinelhub_ndvi_window(&bytes, 3, 3, 2, 2),
+            Err(SentinelHubGeoTiffError::InvalidWindow)
+        ));
     }
 
     #[test]
@@ -146,9 +197,17 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("invalid-ndvi.tif");
         let data = Array2::from_elem((2, 2), 1.25_f32);
-        GeoTiffBuilder::new(2, 2).epsg(32631).pixel_scale(10.0, 10.0).origin(500_000.0, 4_500_000.0).write_2d(&path, data.view()).unwrap();
+        GeoTiffBuilder::new(2, 2)
+            .epsg(32631)
+            .pixel_scale(10.0, 10.0)
+            .origin(500_000.0, 4_500_000.0)
+            .write_2d(&path, data.view())
+            .unwrap();
         let bytes = std::fs::read(path).unwrap();
-        assert!(matches!(read_sentinelhub_ndvi_window(&bytes, 0, 0, 2, 2), Err(SentinelHubGeoTiffError::InvalidPixelValue)));
+        assert!(matches!(
+            read_sentinelhub_ndvi_window(&bytes, 0, 0, 2, 2),
+            Err(SentinelHubGeoTiffError::InvalidPixelValue)
+        ));
     }
 
     #[test]
