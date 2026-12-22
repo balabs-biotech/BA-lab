@@ -8,8 +8,6 @@ mod appeears;
 #[cfg(not(target_arch = "wasm32"))]
 mod appeears_modis_geotiff;
 #[cfg(not(target_arch = "wasm32"))]
-pub use appeears_modis_geotiff::AppeearsModisGeoTiffWindowDecoder;
-#[cfg(not(target_arch = "wasm32"))]
 pub use appeears::UreqAppeearsHttpTransport;
 pub use appeears::{
     build_mcd43a4_area_task, resolve_mcd43a4_bundle_layers, AppeearsAuthenticatedClient,
@@ -17,6 +15,8 @@ pub use appeears::{
     AppeearsModisBundleError, AppeearsModisBundleLayers, AppeearsTaskClientError, AppeearsTaskId,
     AppeearsTaskRequestError, AppeearsTaskStatus,
 };
+#[cfg(not(target_arch = "wasm32"))]
+pub use appeears_modis_geotiff::AppeearsModisGeoTiffWindowDecoder;
 mod biological_reference;
 mod composed_relationships;
 mod culture_composition;

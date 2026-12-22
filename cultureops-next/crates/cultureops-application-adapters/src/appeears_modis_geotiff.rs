@@ -22,20 +22,39 @@ struct OpenLayer {
 impl OpenLayer {
     fn open(asset: &StacDownloadedAsset, expected_key: &str) -> Result<Self, String> {
         if asset.key != expected_key || asset.bytes.is_empty() {
-            return Err(format!("{expected_key} asset is empty or has the wrong identity"));
+            return Err(format!(
+                "{expected_key} asset is empty or has the wrong identity"
+            ));
         }
         let file = GeoTiffFile::from_bytes(asset.bytes.clone())
             .map_err(|error| format!("cannot open {expected_key} GeoTIFF: {error}"))?;
         if file.band_count() != 1 || file.width() == 0 || file.height() == 0 {
-            return Err(format!("{expected_key} must be a non-empty single-band raster"));
+            return Err(format!(
+                "{expected_key} must be a non-empty single-band raster"
+            ));
         }
-        let ifd = file.tiff().ifd(file.base_ifd_index())
+        let ifd = file
+            .tiff()
+            .ifd(file.base_ifd_index())
             .map_err(|error| format!("cannot inspect {expected_key} IFD: {error}"))?;
-        let epsg = file.epsg().ok_or_else(|| format!("{expected_key} has no EPSG code"))?;
-        let geo = file.transform().ok_or_else(|| format!("{expected_key} has no affine transform"))?;
-        let transform = [geo.pixel_width, geo.skew_x, geo.origin_x, geo.skew_y, geo.pixel_height, geo.origin_y];
+        let epsg = file
+            .epsg()
+            .ok_or_else(|| format!("{expected_key} has no EPSG code"))?;
+        let geo = file
+            .transform()
+            .ok_or_else(|| format!("{expected_key} has no affine transform"))?;
+        let transform = [
+            geo.pixel_width,
+            geo.skew_x,
+            geo.origin_x,
+            geo.skew_y,
+            geo.pixel_height,
+            geo.origin_y,
+        ];
         if transform.iter().any(|value| !value.is_finite())
-            || transform[0] == 0.0 || transform[4] == 0.0 {
+            || transform[0] == 0.0
+            || transform[4] == 0.0
+        {
             return Err(format!("{expected_key} has an invalid affine transform"));
         }
         Ok(Self {
@@ -50,9 +69,14 @@ impl OpenLayer {
     }
 
     fn validate_grid(&self, other: &Self, key: &str) -> Result<(), String> {
-        if self.width != other.width || self.height != other.height || self.crs != other.crs
-            || !same_transform(self.transform, other.transform) {
-            return Err(format!("{key} GeoTIFF grid does not align with the other AppEEARS layers"));
+        if self.width != other.width
+            || self.height != other.height
+            || self.crs != other.crs
+            || !same_transform(self.transform, other.transform)
+        {
+            return Err(format!(
+                "{key} GeoTIFF grid does not align with the other AppEEARS layers"
+            ));
         }
         Ok(())
     }
@@ -81,8 +105,10 @@ impl AppeearsModisGeoTiffWindowDecoder {
     where
         F: FnMut(Mcd43a4RasterWindow, Mcd43a2QualityRasterWindow) -> Result<(), String>,
     {
-        if red.scene_id != nir.scene_id || red.scene_id != red_quality.scene_id
-            || red.scene_id != nir_quality.scene_id {
+        if red.scene_id != nir.scene_id
+            || red.scene_id != red_quality.scene_id
+            || red.scene_id != nir_quality.scene_id
+        {
             return Err("AppEEARS layer assets do not belong to the same scene".into());
         }
         let red = OpenLayer::open(red, "red")?;
@@ -90,7 +116,11 @@ impl AppeearsModisGeoTiffWindowDecoder {
         let red_quality = OpenLayer::open(red_quality, "red_quality")?;
         let nir_quality = OpenLayer::open(nir_quality, "nir_quality")?;
 
-        if red.bits != [16] || red.sample_format != [2] || nir.bits != [16] || nir.sample_format != [2] {
+        if red.bits != [16]
+            || red.sample_format != [2]
+            || nir.bits != [16]
+            || nir.sample_format != [2]
+        {
             return Err("MCD43A4 reflectance layers must use signed 16-bit samples".into());
         }
         for (layer, key) in [(&red_quality, "red_quality"), (&nir_quality, "nir_quality")] {
@@ -104,34 +134,51 @@ impl AppeearsModisGeoTiffWindowDecoder {
 
         let max_pixels = limits.max_window_pixels();
         let window_width = (max_pixels as f64).sqrt().floor() as usize;
-        if window_width == 0 { return Err("window pixel budget is zero".into()); }
+        if window_width == 0 {
+            return Err("window pixel budget is zero".into());
+        }
         let window_width = window_width.min(red.width);
         let window_height = (max_pixels / window_width).max(1).min(red.height);
-        let count = red.width.div_ceil(window_width)
+        let count = red
+            .width
+            .div_ceil(window_width)
             .checked_mul(red.height.div_ceil(window_height))
             .ok_or_else(|| "window count overflow".to_owned())?;
         if count > limits.max_window_count() {
-            return Err(format!("scene requires {count} windows, limit is {}", limits.max_window_count()));
+            return Err(format!(
+                "scene requires {count} windows, limit is {}",
+                limits.max_window_count()
+            ));
         }
 
         for row in (0..red.height).step_by(window_height) {
             let rows = window_height.min(red.height - row);
             for column in (0..red.width).step_by(window_width) {
                 let columns = window_width.min(red.width - column);
-                let red_samples = red.file.read_band_window::<i16>(0, row, column, rows, columns)
+                let red_samples = red
+                    .file
+                    .read_band_window::<i16>(0, row, column, rows, columns)
                     .map_err(|error| format!("red reflectance decode failed: {error}"))?;
-                let nir_samples = nir.file.read_band_window::<i16>(0, row, column, rows, columns)
+                let nir_samples = nir
+                    .file
+                    .read_band_window::<i16>(0, row, column, rows, columns)
                     .map_err(|error| format!("NIR reflectance decode failed: {error}"))?;
-                let red_qa = red_quality.file.read_band_window::<u8>(0, row, column, rows, columns)
+                let red_qa = red_quality
+                    .file
+                    .read_band_window::<u8>(0, row, column, rows, columns)
                     .map_err(|error| format!("red quality decode failed: {error}"))?;
-                let nir_qa = nir_quality.file.read_band_window::<u8>(0, row, column, rows, columns)
+                let nir_qa = nir_quality
+                    .file
+                    .read_band_window::<u8>(0, row, column, rows, columns)
                     .map_err(|error| format!("NIR quality decode failed: {error}"))?;
                 let grid = red.window_grid(row, column);
-                let reflectance = Mcd43a4RasterWindow::new(columns, rows, red_samples, nir_samples, grid.clone())
-                    .map_err(|error| format!("invalid reflectance window: {error:?}"))?;
+                let reflectance =
+                    Mcd43a4RasterWindow::new(columns, rows, red_samples, nir_samples, grid.clone())
+                        .map_err(|error| format!("invalid reflectance window: {error:?}"))?;
                 let quality = Mcd43a2QualityRasterWindow::new(columns, rows, red_qa, nir_qa, grid)
                     .map_err(|error| format!("invalid quality window: {error:?}"))?;
-                quality.validate_alignment(&reflectance)
+                quality
+                    .validate_alignment(&reflectance)
                     .map_err(|error| format!("reflectance/quality window mismatch: {error:?}"))?;
                 consume(reflectance, quality)?;
             }
@@ -152,9 +199,13 @@ mod tests {
 
     #[test]
     fn affine_grid_comparison_accepts_rounding_noise_but_rejects_shifted_pixels() {
-        assert!(same_transform([0.0001, 0.0, -1.0, 0.0, -0.0001, 37.0],
-            [0.0001, 0.0, -1.0 + 1e-12, 0.0, -0.0001, 37.0]));
-        assert!(!same_transform([0.0001, 0.0, -1.0, 0.0, -0.0001, 37.0],
-            [0.0001, 0.0, -0.999, 0.0, -0.0001, 37.0]));
+        assert!(same_transform(
+            [0.0001, 0.0, -1.0, 0.0, -0.0001, 37.0],
+            [0.0001, 0.0, -1.0 + 1e-12, 0.0, -0.0001, 37.0]
+        ));
+        assert!(!same_transform(
+            [0.0001, 0.0, -1.0, 0.0, -0.0001, 37.0],
+            [0.0001, 0.0, -0.999, 0.0, -0.0001, 37.0]
+        ));
     }
 }
