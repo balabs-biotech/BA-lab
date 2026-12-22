@@ -8,7 +8,7 @@
   <title>CultureOps GreenTech</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="stylesheet" href="../shared/product-shell.css">
-  <style>:root { --product-accent: #83a9bb; }</style>
+  <style>:root { --product-accent: #83a9bb; } .workspace-panel { margin-block: 2rem; scroll-margin-top: 5rem; } .workspace-panel [role=status] { border-left: 2px solid var(--product-accent); padding-left: 1rem; }</style>
 </head>
 <body>
   <div class="shell">
@@ -31,13 +31,49 @@
       <section id="operations" aria-labelledby="operations-title">
         <div class="section-head"><h2 id="operations-title">Espaces de travail</h2><span class="section-note">Domaine GreenTech · application autonome</span></div>
         <div class="workspace-grid">
-          <a class="workspace-item" id="sites" href="#sites"><span class="workspace-index">01 / TERRAIN</span><h3>Sites & parcelles</h3><p>Organiser les unités géographiques et leurs contextes.</p></a>
-          <a class="workspace-item" id="observations" href="#observations"><span class="workspace-index">02 / MESURES</span><h3>Observations environnementales</h3><p>Suivre température, humidité, pH et autres variables terrain.</p></a>
-          <a class="workspace-item" id="satellite" href="#satellite"><span class="workspace-index">03 / TÉLÉDÉTECTION</span><h3>Imagerie & indices</h3><p>Préparer l'analyse des séries satellitaires et indices de végétation.</p></a>
-          <a class="workspace-item" id="osint" href="#osint"><span class="workspace-index">04 / VEILLE</span><h3>OSINT & sources</h3><p>Relier les informations externes à leur provenance.</p></a>
+          <a class="workspace-item" href="#sites"><span class="workspace-index">01 / TERRAIN</span><h3>Sites & parcelles</h3><p>Organiser les unités géographiques et leurs contextes.</p></a>
+          <a class="workspace-item" href="#observations"><span class="workspace-index">02 / MESURES</span><h3>Observations environnementales</h3><p>Suivre température, humidité, pH et autres variables terrain.</p></a>
+          <a class="workspace-item" href="#satellite"><span class="workspace-index">03 / TÉLÉDÉTECTION</span><h3>Imagerie & indices</h3><p>Préparer l'analyse des séries satellitaires et indices de végétation.</p></a>
+          <a class="workspace-item" href="#osint"><span class="workspace-index">04 / VEILLE</span><h3>OSINT & sources</h3><p>Relier les informations externes à leur provenance.</p></a>
           <a class="workspace-item" href="#devices"><span class="workspace-index">05 / INSTRUMENTATION</span><h3>Capteurs & appareils</h3><p>Référencer les équipements et leurs relevés.</p></a>
           <a class="workspace-item" href="#history"><span class="workspace-index">06 / HISTORIQUE</span><h3>Archives environnementales</h3><p>Construire un historique exploitable et traçable.</p></a>
         </div>
+      </section>
+      <section id="sites" aria-labelledby="sites-title" class="workspace-panel">
+        <div class="section-head"><h2 id="sites-title">Sites & parcelles</h2></div>
+        <p>Unités géographiques et contexte des sites.</p>
+        <p role="status">Aucun site chargé. La connexion aux données n’est pas encore disponible dans cette interface.</p>
+        <a href="#operations">Retour aux espaces de travail</a>
+      </section>
+      <section id="observations" aria-labelledby="observations-title" class="workspace-panel">
+        <div class="section-head"><h2 id="observations-title">Observations environnementales</h2></div>
+        <p>Mesures terrain et estimations environnementales.</p>
+        <p role="status">Aucune observation chargée. La connexion aux données n’est pas encore disponible dans cette interface.</p>
+        <a href="#operations">Retour aux espaces de travail</a>
+      </section>
+      <section id="satellite" aria-labelledby="satellite-title" class="workspace-panel">
+        <div class="section-head"><h2 id="satellite-title">Imagerie & indices</h2></div>
+        <p>Produits NDVI et NDMI, dates et provenance.</p>
+        <p role="status">Aucun produit satellitaire chargé. La connexion aux données n’est pas encore disponible dans cette interface.</p>
+        <a href="#operations">Retour aux espaces de travail</a>
+      </section>
+      <section id="osint" aria-labelledby="osint-title" class="workspace-panel">
+        <div class="section-head"><h2 id="osint-title">OSINT & sources</h2></div>
+        <p>Veille et provenance des sources externes.</p>
+        <p role="status">Aucune source chargée. La connexion aux données n’est pas encore disponible dans cette interface.</p>
+        <a href="#operations">Retour aux espaces de travail</a>
+      </section>
+      <section id="devices" aria-labelledby="devices-title" class="workspace-panel">
+        <div class="section-head"><h2 id="devices-title">Capteurs & appareils</h2></div>
+        <p>Équipements et relevés associés.</p>
+        <p role="status">Aucun appareil chargé. La connexion aux données n’est pas encore disponible dans cette interface.</p>
+        <a href="#operations">Retour aux espaces de travail</a>
+      </section>
+      <section id="history" aria-labelledby="history-title" class="workspace-panel">
+        <div class="section-head"><h2 id="history-title">Archives environnementales</h2></div>
+        <p>Chronologie des observations et produits satellitaires.</p>
+        <p role="status">Aucun historique chargé. La connexion aux données n’est pas encore disponible dans cette interface.</p>
+        <a href="#operations">Retour aux espaces de travail</a>
       </section>
     </main>
     <footer class="footer"><span>BA Labs · CultureOps GreenTech</span><span>Socle Rust partagé · domaine isolé</span></footer>

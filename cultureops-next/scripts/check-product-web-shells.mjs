@@ -33,3 +33,6 @@ for (const token of ["--ink:", "--graphite:", "--copper:", "--patinated-gold:", 
   assert.ok(css.includes(token), `missing brand token ${token}`);
 }
 console.log("CultureOps: three independent Web shells and shared visual foundation verified.");
+
+// GreenTech workspace navigation contract.
+await import("./check-greentech-workspaces.mjs");
