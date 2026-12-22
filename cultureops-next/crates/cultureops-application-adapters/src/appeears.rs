@@ -227,9 +227,17 @@ pub struct AppeearsBundleFile {
 
 /// One AppEEARS acquisition with all four downloaded GeoTIFF payloads.
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AppeearsModisSceneEvidenceIds {
+    pub reflectance_scene_id: String,
+    pub quality_scene_id: String,
+}
+
+/// One AppEEARS acquisition with all four downloaded GeoTIFF payloads.
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AppeearsModisDownloadedAcquisition {
     pub date: String,
     pub scene_id: String,
+    pub quality_scene_id: String,
     pub red: crate::StacDownloadedAsset,
     pub nir: crate::StacDownloadedAsset,
     pub red_quality: crate::StacDownloadedAsset,
@@ -416,24 +424,32 @@ impl<T: AppeearsHttpTransport> AppeearsAuthenticatedClient<T> {
         &self,
         task_id: &AppeearsTaskId,
         files: &[AppeearsBundleFile],
-        scene_ids_by_date: &std::collections::BTreeMap<String, String>,
+        scene_ids_by_date: &std::collections::BTreeMap<String, AppeearsModisSceneEvidenceIds>,
     ) -> Result<Vec<AppeearsModisDownloadedAcquisition>, AppeearsModisBundleDownloadError> {
         use std::collections::BTreeSet;
 
         let dated_layers = resolve_mcd43a4_bundle_series(files)
             .map_err(AppeearsModisBundleDownloadError::InvalidBundle)?;
         let mut seen_scene_ids = BTreeSet::new();
+        let mut seen_quality_scene_ids = BTreeSet::new();
         let mut acquisitions = Vec::with_capacity(dated_layers.len());
 
         for dated in dated_layers {
-            let scene_id = scene_ids_by_date
+            let evidence_ids = scene_ids_by_date
                 .get(&dated.date)
-                .filter(|value| !value.trim().is_empty())
+                .filter(|ids| {
+                    !ids.reflectance_scene_id.trim().is_empty()
+                        && !ids.quality_scene_id.trim().is_empty()
+                })
                 .ok_or_else(|| {
                     AppeearsModisBundleDownloadError::MissingSceneId(dated.date.clone())
-                })?
-                .clone();
-            if !seen_scene_ids.insert(scene_id.clone()) {
+                })?;
+            let scene_id = evidence_ids.reflectance_scene_id.clone();
+            let quality_scene_id = evidence_ids.quality_scene_id.clone();
+            if !seen_scene_ids.insert(scene_id.clone())
+                || !seen_quality_scene_ids.insert(quality_scene_id.clone())
+                || scene_id == quality_scene_id
+            {
                 return Err(AppeearsModisBundleDownloadError::DuplicateSceneId);
             }
 
@@ -452,6 +468,7 @@ impl<T: AppeearsHttpTransport> AppeearsAuthenticatedClient<T> {
             acquisitions.push(AppeearsModisDownloadedAcquisition {
                 date: dated.date,
                 scene_id: scene_id.clone(),
+                quality_scene_id,
                 red: download(&dated.layers.red, "red")?,
                 nir: download(&dated.layers.nir, "nir")?,
                 red_quality: download(&dated.layers.red_quality, "red_quality")?,
@@ -905,8 +922,20 @@ mod client_contract_tests {
             },
         ];
         let scene_ids = std::collections::BTreeMap::from([
-            ("2024-01-01".to_owned(), "modis-2024-01-01".to_owned()),
-            ("2024-01-02".to_owned(), "modis-2024-01-02".to_owned()),
+            (
+                "2024-01-01".to_owned(),
+                super::AppeearsModisSceneEvidenceIds {
+                    reflectance_scene_id: "modis-2024-01-01".into(),
+                    quality_scene_id: "modis-qa-2024-01-01".into(),
+                },
+            ),
+            (
+                "2024-01-02".to_owned(),
+                super::AppeearsModisSceneEvidenceIds {
+                    reflectance_scene_id: "modis-2024-01-02".into(),
+                    quality_scene_id: "modis-qa-2024-01-02".into(),
+                },
+            ),
         ]);
 
         let series = client
@@ -918,6 +947,8 @@ mod client_contract_tests {
         assert_eq!(series[1].date, "2024-01-02");
         assert_eq!(series[0].scene_id, "modis-2024-01-01");
         assert_eq!(series[1].scene_id, "modis-2024-01-02");
+        assert_eq!(series[0].quality_scene_id, "modis-qa-2024-01-01");
+        assert_eq!(series[1].quality_scene_id, "modis-qa-2024-01-02");
         for acquisition in series {
             assert_eq!(acquisition.red.scene_id, acquisition.scene_id);
             assert_eq!(acquisition.nir.scene_id, acquisition.scene_id);
