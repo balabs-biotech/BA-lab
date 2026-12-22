@@ -869,6 +869,68 @@ mod tests {
     }
 
     #[test]
+    fn authenticated_ndvi_product_history_is_chronological_and_scope_bound() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions {
+            context: context("ndvi-history-owner"),
+        };
+        let credential = SessionCredential::new("verified-token");
+        let scope = LocalStorageScope::from_context(&context("ndvi-history-owner"));
+        let make_evidence = |id: &str, acquired_at: i64| {
+            let scene = SatelliteScene::new(
+                id,
+                EnvironmentalProvider::NasaModis,
+                "MCD43A4.v061",
+                acquired_at,
+                None,
+                [-1.0, 35.0, 2.0, 37.0],
+                format!("https://catalogue.example/items/{id}"),
+            )
+            .unwrap();
+            SatelliteSceneEvidence::new(
+                scene,
+                vec![SatelliteAssetDescriptor::new("data", None, vec!["data".to_owned()]).unwrap()],
+            )
+            .unwrap()
+        };
+        let older = make_evidence("ndvi-history-older", 1_700_000_000);
+        let newer = make_evidence("ndvi-history-newer", 1_800_000_000);
+        let mut seed = store.begin_local(&scope).unwrap();
+        seed.put_satellite_scene_evidence(&newer).unwrap();
+        seed.put_satellite_scene_evidence(&older).unwrap();
+        seed.put_satellite_ndvi_product(
+            &SatelliteNdviProduct::new_from_shared_asset(
+                &newer, "data", "red", "nir", 8, 1, 0, 0.1, 0.8, 0.5,
+            ).unwrap()
+        ).unwrap();
+        seed.put_satellite_ndvi_product(
+            &SatelliteNdviProduct::new_from_shared_asset(
+                &older, "data", "red", "nir", 8, 1, 0, 0.0, 0.7, 0.3,
+            ).unwrap()
+        ).unwrap();
+        seed.commit().unwrap();
+
+        let history = list_authenticated_satellite_ndvi_products_chronological(
+            &sessions, &credential, &store,
+        ).unwrap();
+
+        assert_eq!(
+            history.iter().map(SatelliteNdviProduct::scene_id).collect::<Vec<_>>(),
+            vec!["ndvi-history-older", "ndvi-history-newer"]
+        );
+        assert!(matches!(
+            list_authenticated_satellite_ndvi_products_chronological(
+                &sessions, &SessionCredential::new(""), &store,
+            ),
+            Err(SatelliteNdviRuntimeError::MissingCredential)
+        ));
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn authenticated_ndvi_trend_is_absent_until_two_acquisitions_exist() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
