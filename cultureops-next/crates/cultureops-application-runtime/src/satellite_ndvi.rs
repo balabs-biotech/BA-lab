@@ -205,10 +205,12 @@ where
             asset_transport,
             max_asset_bytes,
         )
-        .map_err(|source| Sentinel2NdviProcessingRuntimeError::AssetDownload {
-            asset_key: "B04",
-            source,
-        })?;
+        .map_err(
+            |source| Sentinel2NdviProcessingRuntimeError::AssetDownload {
+                asset_key: "B04",
+                source,
+            },
+        )?;
     let nir = client
         .download_scene_asset_with_metadata(
             evidence.scene(),
@@ -216,15 +218,16 @@ where
             asset_transport,
             max_asset_bytes,
         )
-        .map_err(|source| Sentinel2NdviProcessingRuntimeError::AssetDownload {
-            asset_key: "B08",
-            source,
-        })?;
-    let product =
-        cultureops_application_adapters::calculate_sentinel2_ndvi_from_downloaded_assets(
-            &evidence, &red, &nir, decoder,
-        )
-        .map_err(Sentinel2NdviProcessingRuntimeError::Pipeline)?;
+        .map_err(
+            |source| Sentinel2NdviProcessingRuntimeError::AssetDownload {
+                asset_key: "B08",
+                source,
+            },
+        )?;
+    let product = cultureops_application_adapters::calculate_sentinel2_ndvi_from_downloaded_assets(
+        &evidence, &red, &nir, decoder,
+    )
+    .map_err(Sentinel2NdviProcessingRuntimeError::Pipeline)?;
 
     let mut write = store
         .begin_local(&scope)
