@@ -221,7 +221,7 @@ try {
     await page.waitForFunction(() => {
       const chapter = document.querySelector('#chapter-catalogue');
       return document.querySelectorAll('body>.chapter-rail .neural-node.is-active').length === 1 &&
-        document.querySelector('body>.chapter-rail .neural-node:nth-child(4)')?.getAttribute('aria-current') === 'step' &&
+        document.querySelector('body>.chapter-rail .neural-node:nth-child(5)')?.getAttribute('aria-current') === 'step' &&
         chapter?.getAttribute('aria-current') === 'page';
     }, undefined, { timeout: 10000 });
     const allChapterImageAudits = chapterImageAudits.flatMap(audit => audit.images);
