@@ -59,9 +59,6 @@ pub use stac_catalogue::{
     StacItemSearchClient, StacProviderConfig, StacProviderConfigError, StacRasterBandMetadata,
     StacResolvedAsset, StacSceneRecord, StacSearchError,
 };
-#[cfg(not(target_arch = "wasm32"))]
-pub use stac_catalogue::{UreqStacAssetHttpTransport, UreqStacHttpTransport};
-
 pub use biological_reference::MycologyBiologicalReferenceResolver;
 pub use composed_relationships::{
     CompositeCrossDomainReferenceResolver, ResolvedCrossDomainLinkValidator,
