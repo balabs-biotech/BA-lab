@@ -285,9 +285,13 @@ impl<T: AppeearsHttpTransport> AppeearsAuthenticatedClient<T> {
         }
         let document: Value = serde_json::from_slice(&response.body)
             .map_err(|_| AppeearsTaskClientError::InvalidTaskResponse)?;
+        // AppEEARS returns a one-element JSON array containing the task id.
+        // Accept the object form as a compatibility fallback for API gateways.
         let task_id = document
-            .get("task_id")
+            .as_array()
+            .and_then(|items| items.first())
             .and_then(Value::as_str)
+            .or_else(|| document.get("task_id").and_then(Value::as_str))
             .ok_or(AppeearsTaskClientError::InvalidTaskResponse)?;
         AppeearsTaskId::parse(task_id)
     }
