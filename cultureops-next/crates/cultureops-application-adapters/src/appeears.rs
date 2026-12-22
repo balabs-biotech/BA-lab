@@ -154,20 +154,16 @@ mod tests {
         let layers = json["params"]["layers"].as_array().unwrap();
         assert_eq!(layers.len(), 4);
         assert!(layers.iter().any(|layer| {
-            layer["product"] == "MCD43A4.061"
-                && layer["layer"] == "Nadir_Reflectance_Band1"
+            layer["product"] == "MCD43A4.061" && layer["layer"] == "Nadir_Reflectance_Band1"
         }));
         assert!(layers.iter().any(|layer| {
-            layer["product"] == "MCD43A4.061"
-                && layer["layer"] == "Nadir_Reflectance_Band2"
+            layer["product"] == "MCD43A4.061" && layer["layer"] == "Nadir_Reflectance_Band2"
         }));
         assert!(layers.iter().any(|layer| {
-            layer["product"] == "MCD43A2.061"
-                && layer["layer"] == "BRDF_Albedo_Band_Quality_Band1"
+            layer["product"] == "MCD43A2.061" && layer["layer"] == "BRDF_Albedo_Band_Quality_Band1"
         }));
         assert!(layers.iter().any(|layer| {
-            layer["product"] == "MCD43A2.061"
-                && layer["layer"] == "BRDF_Albedo_Band_Quality_Band2"
+            layer["product"] == "MCD43A2.061" && layer["layer"] == "BRDF_Albedo_Band_Quality_Band2"
         }));
         let ring = json["params"]["geo"]["features"][0]["geometry"]["coordinates"][0]
             .as_array()
