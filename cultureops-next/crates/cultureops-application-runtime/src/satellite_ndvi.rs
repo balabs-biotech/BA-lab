@@ -713,7 +713,6 @@ mod tests {
                 &credential,
                 &store,
                 AuthenticatedModisQualityRequest {
-
                     asset: &asset,
 
                     quality_asset: &quality_asset,
@@ -725,7 +724,6 @@ mod tests {
                     limits,
 
                     policy,
-
                 },
             ),
             Err(ModisNdviRuntimeError::SceneNotInLocalScope)
@@ -742,7 +740,6 @@ mod tests {
             &credential,
             &store,
             AuthenticatedModisQualityRequest {
-
                 asset: &asset,
 
                 quality_asset: &quality_asset,
@@ -754,7 +751,6 @@ mod tests {
                 limits,
 
                 policy,
-
             },
         )
         .unwrap();
@@ -1555,7 +1551,11 @@ where
         request.policy,
     );
     let result = cultureops_application_adapters::calculate_mcd43a4_ndvi_with_quality(
-        &evidence, request.asset, request.decoder, request.limits, quality,
+        &evidence,
+        request.asset,
+        request.decoder,
+        request.limits,
+        quality,
     )
     .map_err(ModisNdviRuntimeError::Pipeline)?;
     let mut write = store
