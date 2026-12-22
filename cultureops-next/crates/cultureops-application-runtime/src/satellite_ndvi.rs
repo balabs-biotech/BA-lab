@@ -902,26 +902,38 @@ mod tests {
         seed.put_satellite_ndvi_product(
             &SatelliteNdviProduct::new_from_shared_asset(
                 &newer, "data", "red", "nir", 8, 1, 0, 0.1, 0.8, 0.5,
-            ).unwrap()
-        ).unwrap();
+            )
+            .unwrap(),
+        )
+        .unwrap();
         seed.put_satellite_ndvi_product(
             &SatelliteNdviProduct::new_from_shared_asset(
                 &older, "data", "red", "nir", 8, 1, 0, 0.0, 0.7, 0.3,
-            ).unwrap()
-        ).unwrap();
+            )
+            .unwrap(),
+        )
+        .unwrap();
         seed.commit().unwrap();
 
         let history = list_authenticated_satellite_ndvi_products_chronological(
-            &sessions, &credential, &store,
-        ).unwrap();
+            &sessions,
+            &credential,
+            &store,
+        )
+        .unwrap();
 
         assert_eq!(
-            history.iter().map(SatelliteNdviProduct::scene_id).collect::<Vec<_>>(),
+            history
+                .iter()
+                .map(SatelliteNdviProduct::scene_id)
+                .collect::<Vec<_>>(),
             vec!["ndvi-history-older", "ndvi-history-newer"]
         );
         assert!(matches!(
             list_authenticated_satellite_ndvi_products_chronological(
-                &sessions, &SessionCredential::new(""), &store,
+                &sessions,
+                &SessionCredential::new(""),
+                &store,
             ),
             Err(SatelliteNdviRuntimeError::MissingCredential)
         ));
