@@ -137,6 +137,107 @@ where
     Ok(record)
 }
 
+/// Failures while downloading, decoding and persisting one authenticated Sentinel-2 NDVI product.
+#[derive(Debug)]
+pub enum Sentinel2NdviProcessingRuntimeError<AuthenticationError> {
+    MissingCredential,
+    Authentication(AuthenticationError),
+    SceneNotInLocalScope,
+    UnsupportedProvider,
+    Storage(SqliteStorageError),
+    Provider(cultureops_application_adapters::StacClientError),
+    AssetDownload {
+        asset_key: &'static str,
+        source: cultureops_application_adapters::StacAssetDownloadError,
+    },
+    Pipeline(cultureops_application_adapters::Sentinel2AssetPipelineError),
+}
+
+/// Resolves fresh B04/B08 links, downloads both assets under a caller-supplied
+/// byte cap, calculates NDVI with the injected platform decoder, and persists
+/// only a validated result in the authenticated user's SQLite scope.
+///
+/// Authentication and local scene lookup happen before any provider request.
+/// Provider URLs remain transient and are never written to local storage.
+pub fn calculate_and_save_authenticated_sentinel2_ndvi<S, T, A, D>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    client: &cultureops_application_adapters::StacItemSearchClient<T>,
+    asset_transport: &A,
+    decoder: &D,
+    scene_id: &str,
+    max_asset_bytes: usize,
+) -> Result<SatelliteNdviProduct, Sentinel2NdviProcessingRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+    T: cultureops_application_adapters::StacHttpTransport,
+    A: cultureops_application_adapters::StacAssetHttpTransport,
+    D: cultureops_application_adapters::Sentinel2RasterDecoder,
+{
+    if credential.is_empty() {
+        return Err(Sentinel2NdviProcessingRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(Sentinel2NdviProcessingRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+
+    let read = store
+        .begin_local(&scope)
+        .map_err(Sentinel2NdviProcessingRuntimeError::Storage)?;
+    let evidence = read
+        .load_satellite_scene_evidence(scene_id)
+        .map_err(Sentinel2NdviProcessingRuntimeError::Storage)?;
+    read.commit()
+        .map_err(Sentinel2NdviProcessingRuntimeError::Storage)?;
+    let evidence = evidence.ok_or(Sentinel2NdviProcessingRuntimeError::SceneNotInLocalScope)?;
+    if evidence.scene().provider()
+        != cultureops_green_tech::EnvironmentalProvider::CopernicusSentinel2
+    {
+        return Err(Sentinel2NdviProcessingRuntimeError::UnsupportedProvider);
+    }
+
+    let red = client
+        .download_scene_asset_with_metadata(
+            evidence.scene(),
+            "B04",
+            asset_transport,
+            max_asset_bytes,
+        )
+        .map_err(|source| Sentinel2NdviProcessingRuntimeError::AssetDownload {
+            asset_key: "B04",
+            source,
+        })?;
+    let nir = client
+        .download_scene_asset_with_metadata(
+            evidence.scene(),
+            "B08",
+            asset_transport,
+            max_asset_bytes,
+        )
+        .map_err(|source| Sentinel2NdviProcessingRuntimeError::AssetDownload {
+            asset_key: "B08",
+            source,
+        })?;
+    let product =
+        cultureops_application_adapters::calculate_sentinel2_ndvi_from_downloaded_assets(
+            &evidence, &red, &nir, decoder,
+        )
+        .map_err(Sentinel2NdviProcessingRuntimeError::Pipeline)?;
+
+    let mut write = store
+        .begin_local(&scope)
+        .map_err(Sentinel2NdviProcessingRuntimeError::Storage)?;
+    write
+        .put_satellite_ndvi_product(&product)
+        .map_err(Sentinel2NdviProcessingRuntimeError::Storage)?;
+    write
+        .commit()
+        .map_err(Sentinel2NdviProcessingRuntimeError::Storage)?;
+    Ok(product)
+}
+
 /// Failures while comparing and persisting two authenticated NDVI rasters.
 #[derive(Debug)]
 pub enum SatelliteNdviPersistRuntimeError<AuthenticationError> {
