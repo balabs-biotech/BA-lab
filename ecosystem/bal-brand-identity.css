@@ -894,33 +894,45 @@ body{
 }
 
 
-/* Final mineral-palette normalization — overrides retained legacy component sheets. */
+/* Final mineral-palette normalization — retained public components. */
 #app.balabs-ui .experience-page-label,
 #app.balabs-ui .scenehead small,
 #app.balabs-ui .relation-legend span,
 #app.balabs-ui .universe-rail button,
-#app.balabs-ui .chapter-rail .chapter-rail-name,
-#app.balabs-ui .filament-base,
-#app.balabs-ui .neural-network .dendrites,
-#app.balabs-ui .neural-network .neuron-nodes circle{
+#app.balabs-ui .chapter-rail .chapter-rail-name{
   color:#a8b8c6;
 }
 #app.balabs-ui .experience-controls,
-#app.balabs-ui .chapter-rail-name,
-#app.balabs-ui .universe-rail button[aria-current="true"]{
+#app.balabs-ui .chapter-rail-name{
   background:#102b49;
 }
 #app.balabs-ui .experience-controls{border-color:rgba(197,138,62,.42)}
 #app.balabs-ui .chapter-rail-dot{border-color:#a8b8c6;background:#102b49}
-#app.balabs-ui .chapter-rail-dot[aria-current="true"]{border-color:#c58a3e;background:#c58a3e}
+#app.balabs-ui .chapter-rail-dot[aria-current="step"]{border-color:#c58a3e;background:#c58a3e}
+#app.balabs-ui .universe-rail{
+  background:#071b36e8!important;
+  border-color:rgba(197,138,62,.28)!important;
+}
+#app.balabs-ui .universe-rail button[aria-current="location"]{
+  color:#f3eee3!important;
+  background:rgba(22,166,198,.16)!important;
+}
 #app.balabs-ui .universe-rail button:hover,
-#app.balabs-ui .universe-rail button:focus-visible{color:#f3eee3;background:rgba(22,166,198,.14)}
+#app.balabs-ui .universe-rail button:focus-visible{
+  color:#f3eee3!important;
+  background:rgba(22,166,198,.14)!important;
+}
+#app.balabs-ui .universe-rail-filament .universe-filament-base{
+  stroke:#48627e!important;
+  opacity:.8;
+}
+#app.balabs-ui .universe-rail-filament .universe-filament-glow{
+  stroke:#16a6c6!important;
+}
 #app.balabs-ui .editorial-feature,
 #app.balabs-ui .editorial-about,
 #app.balabs-ui .editorial-method,
-#app.balabs-ui .value-item,
-#app.balabs-ui .product-catalogue-card:hover,
-#app.balabs-ui .product-catalogue-card:focus-visible{
+#app.balabs-ui .value-item{
   background-color:#102b49;
 }
 #app.balabs-ui .editorial-feature,
