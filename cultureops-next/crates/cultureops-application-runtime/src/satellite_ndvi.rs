@@ -786,11 +786,14 @@ mod tests {
             F: FnMut(
                 cultureops_application_adapters::Sentinel2RasterBand,
                 cultureops_application_adapters::Sentinel2RasterBand,
-            ) -> Result<(), cultureops_application_adapters::Sentinel2AssetPipelineError>,
+            )
+                -> Result<(), cultureops_application_adapters::Sentinel2AssetPipelineError>,
         {
-            Err(cultureops_application_adapters::Sentinel2RasterWindowStreamError::Decode(
-                "decoder must not be called".to_owned(),
-            ))
+            Err(
+                cultureops_application_adapters::Sentinel2RasterWindowStreamError::Decode(
+                    "decoder must not be called".to_owned(),
+                ),
+            )
         }
     }
 
