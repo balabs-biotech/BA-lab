@@ -23,8 +23,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install the workspace Rust toolchain (${{ matrix.rust }})
-        uses: dtolnay/rust-toolchain@${{ matrix.rust }}
+        uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
+          toolchain: ${{ matrix.rust }}
           components: rustfmt, clippy
       - name: Cache Cargo dependencies and build artifacts
         uses: Swatinem/rust-cache@v2
