@@ -1,6 +1,9 @@
 //! Native OAuth2 + Process API transport for Copernicus Data Space Sentinel Hub.
 
-use crate::{build_sentinelhub_ndvi_process_body, inspect_sentinelhub_ndvi_geotiff, SentinelHubNdviGeoTiffMetadata, SentinelHubNdviRequest};
+use crate::{
+    build_sentinelhub_ndvi_process_body, inspect_sentinelhub_ndvi_geotiff,
+    SentinelHubNdviGeoTiffMetadata, SentinelHubNdviRequest,
+};
 use serde_json::Value;
 use std::io::Read;
 use std::sync::Mutex;

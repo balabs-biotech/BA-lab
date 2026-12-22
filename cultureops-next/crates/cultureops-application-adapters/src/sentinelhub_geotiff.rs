@@ -38,16 +38,24 @@ pub fn inspect_sentinelhub_ndvi_geotiff(
     if file.band_count() != 1 {
         return Err(SentinelHubGeoTiffError::UnsupportedRasterLayout);
     }
-    let ifd = file.tiff().ifd(file.base_ifd_index())
+    let ifd = file
+        .tiff()
+        .ifd(file.base_ifd_index())
         .map_err(|error| SentinelHubGeoTiffError::InvalidTiff(error.to_string()))?;
     if ifd.bits_per_sample() != [32] || ifd.sample_format() != [3] {
         return Err(SentinelHubGeoTiffError::UnsupportedRasterLayout);
     }
     let epsg = file.epsg().ok_or(SentinelHubGeoTiffError::MissingCrs)?;
-    let geo = file.transform().ok_or(SentinelHubGeoTiffError::MissingTransform)?;
+    let geo = file
+        .transform()
+        .ok_or(SentinelHubGeoTiffError::MissingTransform)?;
     let transform = [
-        geo.pixel_width, geo.skew_x, geo.origin_x,
-        geo.skew_y, geo.pixel_height, geo.origin_y,
+        geo.pixel_width,
+        geo.skew_x,
+        geo.origin_x,
+        geo.skew_y,
+        geo.pixel_height,
+        geo.origin_y,
     ];
     if transform.iter().any(|value| !value.is_finite()) {
         return Err(SentinelHubGeoTiffError::InvalidTransform);
@@ -56,7 +64,10 @@ pub fn inspect_sentinelhub_ndvi_geotiff(
     if !determinant.is_finite() || determinant.abs() <= f64::EPSILON {
         return Err(SentinelHubGeoTiffError::InvalidTransform);
     }
-    let nodata = file.nodata().map(str::parse::<f64>).transpose()
+    let nodata = file
+        .nodata()
+        .map(str::parse::<f64>)
+        .transpose()
         .map_err(|_| SentinelHubGeoTiffError::InvalidTiff("NoData tag is not numeric".into()))?;
     Ok(SentinelHubNdviGeoTiffMetadata {
         width,
@@ -89,7 +100,10 @@ mod tests {
         let metadata = inspect_sentinelhub_ndvi_geotiff(&bytes).unwrap();
         assert_eq!((metadata.width, metadata.height), (4, 4));
         assert_eq!(metadata.crs, "EPSG:32631");
-        assert_eq!(metadata.transform, [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_500_000.0]);
+        assert_eq!(
+            metadata.transform,
+            [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_500_000.0]
+        );
     }
 
     #[test]

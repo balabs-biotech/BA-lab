@@ -27,9 +27,9 @@ mod sentinel2_ndvi;
 pub(crate) use sentinel2_ndvi::build_sentinel2_ndvi_product_from_statistics;
 mod sentinel2_asset_pipeline;
 mod sentinel2_tile_topology;
-mod sentinelhub_process;
 #[cfg(not(target_arch = "wasm32"))]
 mod sentinelhub_geotiff;
+mod sentinelhub_process;
 #[cfg(not(target_arch = "wasm32"))]
 mod sentinelhub_transport;
 #[cfg(not(target_arch = "wasm32"))]
