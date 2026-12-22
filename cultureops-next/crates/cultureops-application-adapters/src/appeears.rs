@@ -1029,7 +1029,7 @@ mod modis_bundle_series_tests {
 
     #[test]
     fn rejects_invalid_doy_instead_of_normalizing_to_another_year() {
-        let files = daily_files("doy2024366", "aid0001");
+        let files = daily_files("doy2023366", "aid0001");
         assert_eq!(
             resolve_mcd43a4_bundle_series(&files),
             Err(AppeearsModisSeriesError::InvalidAcquisitionDate)
