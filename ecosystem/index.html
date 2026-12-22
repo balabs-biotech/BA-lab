@@ -306,7 +306,8 @@ html[dir="rtl"] body > .chapter-rail{left:auto!important;right:max(0px,env(safe-
   <select id="language" hidden aria-hidden="true" tabindex="-1"><option value="fr">fr</option><option value="en">en</option><option value="ar">ar</option><option value="pt">pt</option></select>
  </div>
 </div>
-<div class="view universe-closed" id="mainView">
+<!-- Legacy 3D orbit prototype is retained for reference, but is not part of the public journey. The Vernpixi 2D explorer above is the single active domain map. -->
+<div class="view universe-closed" id="mainView" hidden aria-hidden="true">
 <svg class="network" id="sphereNetwork" aria-hidden="true" viewBox="0 0 1000 650" preserveAspectRatio="none"><g id="networkEdges"></g></svg><div class="galaxy"></div><div class="galaxy g2"></div><button class="hub" id="openUniverse" type="button" aria-label="Ouvrir les sphères BAL"><div><strong>BA</strong><small data-i18n="coreLabel">NOYAU BALABS</small><span class="hubhint" data-i18n="hubHint">Cliquer pour explorer ↓</span></div></button>
 <button class="sphere sp-bio active" data-sphere="plants" style="--c:var(--bio)"><span class="idx">01</span><b data-sphere-title="plants">Biotechnologies</b><small data-sphere-sub="plants">Microorganismes · bioprocédés</small></button>
 <button class="sphere sp-myco" data-sphere="microbiology" style="--c:var(--myco)"><span class="idx">02</span><b data-sphere-title="microbiology">Mycologie & cultures</b><small data-sphere-sub="microbiology">Souches · mycélium · substrats</small></button>
