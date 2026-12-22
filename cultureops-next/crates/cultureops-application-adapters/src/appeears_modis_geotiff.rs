@@ -172,11 +172,22 @@ impl AppeearsModisGeoTiffWindowDecoder {
                     .read_band_window::<u8>(0, row, column, rows, columns)
                     .map_err(|error| format!("NIR quality decode failed: {error}"))?;
                 let grid = red.window_grid(row, column);
-                let reflectance =
-                    Mcd43a4RasterWindow::new(columns, rows, into_window_samples(red_samples), into_window_samples(nir_samples), grid.clone())
-                        .map_err(|error| format!("invalid reflectance window: {error:?}"))?;
-                let quality = Mcd43a2QualityRasterWindow::new(columns, rows, into_window_samples(red_qa), into_window_samples(nir_qa), grid)
-                    .map_err(|error| format!("invalid quality window: {error:?}"))?;
+                let reflectance = Mcd43a4RasterWindow::new(
+                    columns,
+                    rows,
+                    into_window_samples(red_samples),
+                    into_window_samples(nir_samples),
+                    grid.clone(),
+                )
+                .map_err(|error| format!("invalid reflectance window: {error:?}"))?;
+                let quality = Mcd43a2QualityRasterWindow::new(
+                    columns,
+                    rows,
+                    into_window_samples(red_qa),
+                    into_window_samples(nir_qa),
+                    grid,
+                )
+                .map_err(|error| format!("invalid quality window: {error:?}"))?;
                 quality
                     .validate_alignment(&reflectance)
                     .map_err(|error| format!("reflectance/quality window mismatch: {error:?}"))?;
@@ -291,7 +302,6 @@ pub fn calculate_mcd43a4_ndvi_from_appeears_assets(
         quality_rejected_pixels,
     })
 }
-
 
 #[cfg(test)]
 mod window_sample_conversion_tests {
