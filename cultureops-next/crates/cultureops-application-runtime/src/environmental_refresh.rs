@@ -439,8 +439,8 @@ mod tests {
     #[test]
     fn refresh_uses_oldest_cached_observation_to_detect_partially_stale_cache() {
         let (sessions, credential, store, sites, query, mut provider, parameter, path) = fixture();
-        let now = 1_800_057_900_i64;
         let day = query.observed_from();
+        let now = day + SECONDS_PER_DAY + 10_000;
         let location = query.location_id().clone();
         provider.observations = vec![
             ExternalEnvironmentalObservation::new(
@@ -453,7 +453,7 @@ mod tests {
                 "mm/day",
                 day,
                 day + SECONDS_PER_DAY,
-                now - 7_200,
+                day + SECONDS_PER_DAY + 1_000,
                 Some(25_000.0),
                 EnvironmentalObservationKind::GriddedEstimate,
                 EnvironmentalQuality::Accepted,
@@ -470,7 +470,7 @@ mod tests {
                 "C",
                 day,
                 day + SECONDS_PER_DAY,
-                now - 100,
+                day + SECONDS_PER_DAY + 9_000,
                 Some(25_000.0),
                 EnvironmentalObservationKind::GriddedEstimate,
                 EnvironmentalQuality::Accepted,
