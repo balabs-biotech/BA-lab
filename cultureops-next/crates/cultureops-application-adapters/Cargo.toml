@@ -16,7 +16,6 @@ cultureops-laboratory = { path = "../cultureops-laboratory" }
 cultureops-mycology = { path = "../cultureops-mycology" }
 cultureops-green-tech = { path = "../cultureops-green-tech" }
 serde_json = "1"
-geotiff-reader = { version = "=0.5.0", default-features = false, features = ["local"] }
 url = "=2.5.0"
 
 [dev-dependencies]
@@ -25,6 +24,7 @@ ndarray = "0.17"
 tempfile = "3"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+geotiff-reader = { version = "=0.5.0", default-features = false, features = ["local"] }
 ureq = { version = "=2.12.1", default-features = false, features = ["tls"] }
 # Keep ureq's Rustls crypto dependency compatible with Rust 1.77.
 zeroize = "=1.8.1"
