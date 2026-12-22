@@ -10,6 +10,7 @@ pub use appeears::UreqAppeearsHttpTransport;
 pub use appeears::{
     build_mcd43a4_area_task, AppeearsAuthenticatedClient, AppeearsBundleFile, AppeearsCredentials,
     AppeearsHttpResponse, AppeearsHttpTransport, AppeearsTaskClientError, AppeearsTaskId,
+    resolve_mcd43a4_bundle_layers, AppeearsModisBundleError, AppeearsModisBundleLayers,
     AppeearsTaskRequestError, AppeearsTaskStatus,
 };
 mod biological_reference;
