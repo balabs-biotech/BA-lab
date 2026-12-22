@@ -6,11 +6,11 @@
 //! Full 10 m Sentinel-2 scenes normally exceed the default budget and must use
 //! a future region/window-capable decode path rather than bypassing this limit.
 
-use dicom_toolkit_jpeg2000::{DecodeSettings, Image};
 use crate::{
-    Sentinel2RasterBand, Sentinel2RasterDecodeLimits, Sentinel2RasterDecoder,
-    Sentinel2RasterGrid, StacAssetMetadata, StacDownloadedAsset,
+    Sentinel2RasterBand, Sentinel2RasterDecodeLimits, Sentinel2RasterDecoder, Sentinel2RasterGrid,
+    StacAssetMetadata, StacDownloadedAsset,
 };
+use dicom_toolkit_jpeg2000::{DecodeSettings, Image};
 
 /// Pure-Rust JPEG 2000 decoder preserving unsigned 16-bit reflectance samples.
 #[derive(Clone, Copy, Debug, Default)]
@@ -48,15 +48,20 @@ impl Sentinel2RasterDecoder for Sentinel2Jp2RasterDecoder {
                     "image/jp2" | "image/jpx" | "application/octet-stream"
                 )
             {
-                return Err(format!("unsupported Sentinel-2 JP2 media type: {media_type}"));
+                return Err(format!(
+                    "unsupported Sentinel-2 JP2 media type: {media_type}"
+                ));
             }
         }
 
-        let image = Image::new(&asset.bytes, &DecodeSettings {
-            resolve_palette_indices: false,
-            strict: true,
-            target_resolution: None,
-        })
+        let image = Image::new(
+            &asset.bytes,
+            &DecodeSettings {
+                resolve_palette_indices: false,
+                strict: true,
+                target_resolution: None,
+            },
+        )
         .map_err(|error| format!("cannot parse {} JPEG 2000 asset: {error}", asset.key))?;
         let width = usize::try_from(image.width())
             .map_err(|_| "JPEG 2000 width is not representable".to_owned())?;
@@ -83,14 +88,15 @@ impl Sentinel2RasterDecoder for Sentinel2Jp2RasterDecoder {
             .projection
             .as_ref()
             .ok_or_else(|| "STAC projection metadata is missing".to_owned())?;
-        if projection.shape.is_some_and(|shape| {
-            shape != [image.height(), image.width()]
-        }) {
+        if projection
+            .shape
+            .is_some_and(|shape| shape != [image.height(), image.width()])
+        {
             return Err("JPEG 2000 dimensions disagree with STAC projection shape".into());
         }
-        let grid = projection
-            .to_sentinel2_raster_grid()
-            .ok_or_else(|| "STAC projection must contain CRS and six-term affine transform".to_owned())?;
+        let grid = projection.to_sentinel2_raster_grid().ok_or_else(|| {
+            "STAC projection must contain CRS and six-term affine transform".to_owned()
+        })?;
         validate_grid(&grid)?;
 
         let calibration = match metadata.raster_bands.as_deref() {
@@ -149,9 +155,7 @@ impl Sentinel2RasterDecoder for Sentinel2Jp2RasterDecoder {
 }
 
 fn validate_grid(grid: &Sentinel2RasterGrid) -> Result<(), String> {
-    if grid.crs().trim().is_empty()
-        || grid.transform().iter().any(|value| !value.is_finite())
-    {
+    if grid.crs().trim().is_empty() || grid.transform().iter().any(|value| !value.is_finite()) {
         return Err("STAC raster grid contains invalid CRS or transform".into());
     }
     let transform = grid.transform();
@@ -169,7 +173,10 @@ mod tests {
     use dicom_toolkit_jpeg2000::{encode, EncodeOptions};
 
     fn jp2_asset(key: &str, values: &[u16]) -> StacDownloadedAsset {
-        let pixels: Vec<u8> = values.iter().flat_map(|value| value.to_le_bytes()).collect();
+        let pixels: Vec<u8> = values
+            .iter()
+            .flat_map(|value| value.to_le_bytes())
+            .collect();
         let codestream = encode(
             &pixels,
             8,
@@ -246,7 +253,9 @@ mod tests {
 
     #[test]
     fn decodes_jp2_without_losing_unsigned_sixteen_bit_reflectance_or_stac_calibration() {
-        let values: Vec<u16> = (0..64).map(|index| if index == 0 { 0 } else { 1_000 + index }).collect();
+        let values: Vec<u16> = (0..64)
+            .map(|index| if index == 0 { 0 } else { 1_000 + index })
+            .collect();
         let asset = jp2_asset("B04", &values);
         let decoded = Sentinel2Jp2RasterDecoder
             .decode_reflectance_band_with_metadata(
