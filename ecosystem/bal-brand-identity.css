@@ -892,3 +892,50 @@ body{
  #app.balabs-ui .product-catalogue-head .eyebrow:before,
  #app.balabs-ui .method-detail-index:before{width:11px!important;height:11px!important;flex-basis:11px!important}
 }
+
+
+/* Final mineral-palette normalization — overrides retained legacy component sheets. */
+#app.balabs-ui .experience-page-label,
+#app.balabs-ui .scenehead small,
+#app.balabs-ui .relation-legend span,
+#app.balabs-ui .universe-rail button,
+#app.balabs-ui .chapter-rail .chapter-rail-name,
+#app.balabs-ui .filament-base,
+#app.balabs-ui .neural-network .dendrites,
+#app.balabs-ui .neural-network .neuron-nodes circle{
+  color:#a8b8c6;
+}
+#app.balabs-ui .experience-controls,
+#app.balabs-ui .chapter-rail-name,
+#app.balabs-ui .universe-rail button[aria-current="true"]{
+  background:#102b49;
+}
+#app.balabs-ui .experience-controls{border-color:rgba(197,138,62,.42)}
+#app.balabs-ui .chapter-rail-dot{border-color:#a8b8c6;background:#102b49}
+#app.balabs-ui .chapter-rail-dot[aria-current="true"]{border-color:#c58a3e;background:#c58a3e}
+#app.balabs-ui .universe-rail button:hover,
+#app.balabs-ui .universe-rail button:focus-visible{color:#f3eee3;background:rgba(22,166,198,.14)}
+#app.balabs-ui .editorial-feature,
+#app.balabs-ui .editorial-about,
+#app.balabs-ui .editorial-method,
+#app.balabs-ui .value-item,
+#app.balabs-ui .product-catalogue-card:hover,
+#app.balabs-ui .product-catalogue-card:focus-visible{
+  background-color:#102b49;
+}
+#app.balabs-ui .editorial-feature,
+#app.balabs-ui .editorial-about,
+#app.balabs-ui .editorial-method{border-color:rgba(197,138,62,.24)}
+#app.balabs-ui .value-item p,
+#app.balabs-ui .editorial-about p,
+#app.balabs-ui .editorial-method p{color:#c3cfda}
+#app.balabs-ui .scene,
+#app.balabs-ui #miniView.mini{
+  background:radial-gradient(ellipse at 50% 38%,#173b59 0%,#102b49 48%,#071b36 100%)!important;
+  border-color:rgba(197,138,62,.34)!important;
+}
+#app.balabs-ui .experience-progress{background:rgba(168,184,198,.14)}
+#app.balabs-ui .experience-progress span{background:#c58a3e}
+@media(prefers-reduced-motion:reduce){
+  #app.balabs-ui .experience-progress span{transition:none!important}
+}
