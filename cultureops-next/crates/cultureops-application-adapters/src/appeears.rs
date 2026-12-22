@@ -955,12 +955,9 @@ pub fn resolve_mcd43a4_bundle_layers(
     })
 }
 
-
 #[cfg(test)]
 mod modis_bundle_series_tests {
-    use super::{
-        resolve_mcd43a4_bundle_series, AppeearsBundleFile, AppeearsModisSeriesError,
-    };
+    use super::{resolve_mcd43a4_bundle_series, AppeearsBundleFile, AppeearsModisSeriesError};
 
     fn file(id: &str, name: &str) -> AppeearsBundleFile {
         AppeearsBundleFile {
@@ -971,10 +968,22 @@ mod modis_bundle_series_tests {
 
     fn daily_files(day: &str, suffix: &str) -> Vec<AppeearsBundleFile> {
         vec![
-            file("r1", &format!("MCD43A4.061_Nadir_Reflectance_Band1_{day}_{suffix}.tif")),
-            file("r2", &format!("MCD43A4.061_Nadir_Reflectance_Band2_{day}_{suffix}.tif")),
-            file("q1", &format!("MCD43A2.061_BRDF_Albedo_Band_Quality_Band1_{day}_{suffix}.tif")),
-            file("q2", &format!("MCD43A2.061_BRDF_Albedo_Band_Quality_Band2_{day}_{suffix}.tif")),
+            file(
+                "r1",
+                &format!("MCD43A4.061_Nadir_Reflectance_Band1_{day}_{suffix}.tif"),
+            ),
+            file(
+                "r2",
+                &format!("MCD43A4.061_Nadir_Reflectance_Band2_{day}_{suffix}.tif"),
+            ),
+            file(
+                "q1",
+                &format!("MCD43A2.061_BRDF_Albedo_Band_Quality_Band1_{day}_{suffix}.tif"),
+            ),
+            file(
+                "q2",
+                &format!("MCD43A2.061_BRDF_Albedo_Band_Quality_Band2_{day}_{suffix}.tif"),
+            ),
         ]
     }
 
@@ -1036,7 +1045,6 @@ mod modis_bundle_series_tests {
         );
     }
 }
-
 
 /// One complete four-layer MODIS acquisition in an AppEEARS time series.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1132,9 +1140,7 @@ pub fn resolve_mcd43a4_bundle_series(
     Ok(series)
 }
 
-fn parse_appeears_filename_date(
-    file_name: &str,
-) -> Result<String, AppeearsModisSeriesError> {
+fn parse_appeears_filename_date(file_name: &str) -> Result<String, AppeearsModisSeriesError> {
     let lower = file_name.to_ascii_lowercase();
     if let Some(index) = lower.find("doy") {
         let digits: String = lower[index + 3..]

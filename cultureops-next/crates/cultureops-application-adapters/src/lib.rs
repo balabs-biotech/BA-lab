@@ -10,9 +10,9 @@ mod appeears_modis_geotiff;
 #[cfg(not(target_arch = "wasm32"))]
 pub use appeears::UreqAppeearsHttpTransport;
 pub use appeears::{
-    build_mcd43a4_area_task, resolve_mcd43a4_bundle_layers, AppeearsAuthenticatedClient,
-    AppeearsBundleFile, AppeearsCredentials, AppeearsHttpResponse, AppeearsHttpTransport,
-    resolve_mcd43a4_bundle_series, AppeearsModisBundleError, AppeearsModisBundleLayers,
+    build_mcd43a4_area_task, resolve_mcd43a4_bundle_layers, resolve_mcd43a4_bundle_series,
+    AppeearsAuthenticatedClient, AppeearsBundleFile, AppeearsCredentials, AppeearsHttpResponse,
+    AppeearsHttpTransport, AppeearsModisBundleError, AppeearsModisBundleLayers,
     AppeearsModisDatedLayers, AppeearsModisSeriesError, AppeearsTaskClientError, AppeearsTaskId,
     AppeearsTaskRequestError, AppeearsTaskStatus,
 };
