@@ -415,6 +415,15 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - Recalcul correctif du 22 décembre 2026, après vérification de la branche : le jalon 1/5 « lecture historique NASA POWER » est également validé, car le test d'intégration prouve l'ingestion, la persistance SQLite et la relecture. Les jalons 2 à 5 restent ouverts. Données satellitaires et environnementales historiques : **1/5 = 20,0 %**, contribution **1,20/6**. Green Tech reste **4/7 = 57,1 %**, contribution **5,14/9**. Global recalculé à poids constants : **55,29 %** (55,292857 % non arrondi). Aucun schéma ou donnée Supabase modifié ; aucune fusion ni aucun déploiement.
 
 
+## Sentinel Hub Process API — requête NDVI bornée — 22 décembre 2026
+
+- Ajout de `build_sentinelhub_ndvi_process_body` dans `crates/cultureops-application-adapters/src/sentinelhub_process.rs`, exporté par le crate adapters.
+- Le builder construit une requête Copernicus Data Space Sentinel Hub Process API pour Sentinel-2 L2A : emprise CRS84 explicite, intervalle UTC, filtre de couverture nuageuse, sélection `leastCC`, dimensions de sortie bornées à 2500 × 2500 et NDVI calculé en `FLOAT32` dans un GeoTIFF.
+- Validation des bornes géographiques, dates UTC (calendrier grégorien, années bissextiles et heures), dimensions et couverture nuageuse. Tests ajoutés pour le contrat JSON et les cas invalides.
+- Limites actuelles : il s'agit d'un constructeur de requête pur, pas encore d'un client HTTP/OAuth ; aucun secret Copernicus n'est requis ni stocké. La réponse GeoTIFF n'est pas encore téléchargée, décodée, contrôlée (CRS/transform/NoData), ni raccordée à la persistance. Le filtre `maxCloudCoverage` est un filtre de scène, pas un masque nuage pixel par pixel. La sélection `leastCC` peut produire un résultat mosaïqué sur la période, elle ne garantit pas une scène STAC unique.
+- Commits : builder `c638e983cf3d7fdf0773de8b538397a6ca1efb94`, validation calendrier `3c21871ea83695553806b3299820c43442f55d36`, export `3bacaa112613ec6a639592a7fd4e85877f1fe5c3`.
+- Cette tranche prépare une voie de traitement AOI, mais ne valide aucun jalon Green Tech ni aucune donnée satellite historique. Les pourcentages officiels restent inchangés : Green Tech **4/7 = 57,14 %** ; données historiques **1/5 = 20,00 %** ; global pondéré **55,29 %**. Tests ajoutés mais non exécutés localement ; CI à vérifier sur la tête courante.
+
 ## Décodeur Sentinel-2 JP2 — 22 décembre 2026
 
 - Ajout de `Sentinel2Jp2RasterDecoder` dans `crates/cultureops-application-adapters/src/sentinel2_jp2_decoder.rs`, adossé à `dicom-toolkit-jpeg2000 0.5.0`.
