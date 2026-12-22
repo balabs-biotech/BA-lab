@@ -846,21 +846,29 @@ mod client_contract_tests {
     }
 }
 
-
 #[cfg(test)]
 mod modis_bundle_selection_tests {
     use super::{resolve_mcd43a4_bundle_layers, AppeearsBundleFile, AppeearsModisBundleError};
 
     fn file(id: &str, name: &str) -> AppeearsBundleFile {
-        AppeearsBundleFile { file_id: id.into(), file_name: name.into() }
+        AppeearsBundleFile {
+            file_id: id.into(),
+            file_name: name.into(),
+        }
     }
 
     #[test]
     fn selects_the_four_required_layers_independently_of_filename_case_and_order() {
         let files = vec![
-            file("q2", "MCD43A2.061_BRDF_Albedo_Band_Quality_Band2_20240101.tif"),
+            file(
+                "q2",
+                "MCD43A2.061_BRDF_Albedo_Band_Quality_Band2_20240101.tif",
+            ),
             file("r1", "MCD43A4.061_Nadir_Reflectance_Band1_20240101.tif"),
-            file("q1", "MCD43A2.061_BRDF_Albedo_Band_Quality_Band1_20240101.TIF"),
+            file(
+                "q1",
+                "MCD43A2.061_BRDF_Albedo_Band_Quality_Band1_20240101.TIF",
+            ),
             file("r2", "MCD43A4.061_Nadir_Reflectance_Band2_20240101.tif"),
         ];
         let layers = resolve_mcd43a4_bundle_layers(&files).unwrap();
@@ -898,7 +906,6 @@ mod modis_bundle_selection_tests {
         );
     }
 }
-
 
 /// Four distinct AppEEARS GeoTIFF outputs required for quality-filtered MCD43A4 NDVI.
 #[derive(Clone, Debug, Eq, PartialEq)]
