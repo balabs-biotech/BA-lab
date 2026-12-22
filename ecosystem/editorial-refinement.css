@@ -263,7 +263,7 @@
   padding:24px 18px 28px;border-inline-end:1px solid rgba(17,27,29,.18);
 }
 #app.balabs-ui .experience-page[data-chapter="about"]>.under .value-item h3{margin:18px 0 10px;color:#071b36;font:400 clamp(20px,2vw,26px)/1.15 Georgia,serif}
-#app.balabs-ui .experience-page[data-chapter="about"]>.under .value-item p{color:#3e4b44;font-size:12px;line-height:1.75}
+#app.balabs-ui .experience-page[data-chapter="about"]>.under .value-item p{color:#102b49;font-size:12px;line-height:1.75}
 #app.balabs-ui .experience-page[data-chapter="about"]>.under .value-no{color:#8a4d38;font:700 8px/1.4 ui-monospace,monospace;letter-spacing:.14em}
 #app.balabs-ui .experience-page[data-chapter="about"]>.foot{
   position:relative;margin-top:0!important;
