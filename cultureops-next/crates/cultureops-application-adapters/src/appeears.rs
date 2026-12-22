@@ -1,4 +1,136 @@
 //! NASA AppEEARS request construction for bounded MODIS area extraction.
+//!
+//! AppEEARS performs the HDF4 extraction and reprojection server-side and can
+//! return GeoTIFF layers. This keeps the mobile Rust runtime independent from
+//! the legacy native HDF4 library while preserving the MODIS science products.
+
+use serde_json::{json, Value};
+
+/// Invalid inputs while constructing an AppEEARS MODIS area task.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AppeearsTaskRequestError {
+    InvalidTaskName,
+    InvalidDate,
+    ReversedDateRange,
+    InvalidBoundingBox,
+    Serialization,
+}
+
+/// Builds an AppEEARS area task for the MCD43A4 red/NIR reflectance bands and
+/// the matching MCD43A2 per-band BRDF inversion quality layers.
+///
+/// Dates are supplied as ISO-8601 calendar dates and converted to AppEEARS'
+/// required MM-DD-YYYY representation. The bounding box is WGS84 in
+/// [west, south, east, north] order. AppEEARS returns separate GeoTIFF assets
+/// for the four requested layers, in the native MODIS sinusoidal projection.
+pub fn build_mcd43a4_area_task(
+    task_name: &str,
+    start_date: &str,
+    end_date: &str,
+    bbox_wgs84: [f64; 4],
+) -> Result<String, AppeearsTaskRequestError> {
+    if task_name.is_empty()
+        || task_name.len() > 64
+        || !task_name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+    {
+        return Err(AppeearsTaskRequestError::InvalidTaskName);
+    }
+
+    let start = parse_iso_date(start_date).ok_or(AppeearsTaskRequestError::InvalidDate)?;
+    let end = parse_iso_date(end_date).ok_or(AppeearsTaskRequestError::InvalidDate)?;
+    if end.0 > start.0 && end.1 > start.1 {
+        // The tuple is (YYYYMMDD, formatted date); lexical order is calendar order.
+    }
+    if start.0 > end.0 {
+        return Err(AppeearsTaskRequestError::ReversedDateRange);
+    }
+
+    let [west, south, east, north] = bbox_wgs84;
+    if bbox_wgs84.iter().any(|value| !value.is_finite())
+        || !(-180.0..=180.0).contains(&west)
+        || !(-180.0..=180.0).contains(&east)
+        || !(-90.0..=90.0).contains(&south)
+        || !(-90.0..=90.0).contains(&north)
+        || west >= east
+        || south >= north
+    {
+        return Err(AppeearsTaskRequestError::InvalidBoundingBox);
+    }
+
+    let ring = json!([[
+        [west, south],
+        [east, south],
+        [east, north],
+        [west, north],
+        [west, south]
+    ]]);
+    let layers = [
+        ("MCD43A4.061", "Nadir_Reflectance_Band1"),
+        ("MCD43A4.061", "Nadir_Reflectance_Band2"),
+        ("MCD43A2.061", "BRDF_Albedo_Band_Quality_Band1"),
+        ("MCD43A2.061", "BRDF_Albedo_Band_Quality_Band2"),
+    ]
+    .into_iter()
+    .map(|(product, layer)| json!({"product": product, "layer": layer}))
+    .collect::<Vec<Value>>();
+
+    let request = json!({
+        "params": {
+            "dates": [{
+                "startDate": start.1,
+                "endDate": end.1
+            }],
+            "layers": layers,
+            "output": {
+                "format": {"type": "geotiff"},
+                "projection": "native"
+            },
+            "geo": {
+                "type": "FeatureCollection",
+                "features": [{
+                    "type": "Feature",
+                    "properties": {},
+                    "geometry": {
+                        "type": "Polygon",
+                        "coordinates": ring
+                    }
+                }]
+            }
+        },
+        "task_name": task_name,
+        "task_type": "area"
+    });
+
+    serde_json::to_string(&request).map_err(|_| AppeearsTaskRequestError::Serialization)
+}
+
+/// Returns (YYYYMMDD, MM-DD-YYYY) after strict Gregorian calendar validation.
+fn parse_iso_date(value: &str) -> Option<(u32, String)> {
+    let mut parts = value.split('-');
+    let year = parts.next()?.parse::<u32>().ok()?;
+    let month = parts.next()?.parse::<u32>().ok()?;
+    let day = parts.next()?.parse::<u32>().ok()?;
+    if parts.next().is_some() || !(1..=9999).contains(&year) || !(1..=12).contains(&month) {
+        return None;
+    }
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days_in_month = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return None,
+    };
+    if day == 0 || day > days_in_month {
+        return None;
+    }
+    Some((
+        year * 10_000 + month * 100 + day,
+        format!("{month:02}-{day:02}-{year:04}"),
+    ))
+}
 
 #[cfg(test)]
 mod tests {
