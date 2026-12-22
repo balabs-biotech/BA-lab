@@ -54,8 +54,18 @@ pub fn load_authenticated_water_stress_evidence_timeline<S>(
 where
     S: SessionAuthenticationPort,
 {
-    let AuthenticatedEnvironmentalRuntime { sessions, credential, store, sites } = runtime;
-    let WaterStressEvidenceRequest { site, root_zone, telemetry_selection, policy } = request;
+    let AuthenticatedEnvironmentalRuntime {
+        sessions,
+        credential,
+        store,
+        sites,
+    } = runtime;
+    let WaterStressEvidenceRequest {
+        site,
+        root_zone,
+        telemetry_selection,
+        policy,
+    } = request;
     if credential.is_empty() {
         return Err(WaterStressEvidenceRuntimeError::MissingCredential);
     }
