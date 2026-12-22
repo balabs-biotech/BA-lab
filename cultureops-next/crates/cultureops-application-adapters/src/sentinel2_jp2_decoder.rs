@@ -244,7 +244,7 @@ mod tests {
 
     #[test]
     fn decodes_jp2_without_losing_unsigned_sixteen_bit_reflectance_or_stac_calibration() {
-        let values: Vec<u16> = (0..64).map(|index| 1_000 + index).collect();
+        let values: Vec<u16> = (0..64).map(|index| if index == 0 { 0 } else { 1_000 + index }).collect();
         let asset = jp2_asset("B04", &values);
         let decoded = Sentinel2Jp2RasterDecoder
             .decode_reflectance_band_with_metadata(
@@ -255,7 +255,7 @@ mod tests {
             .unwrap();
 
         assert_eq!((decoded.width(), decoded.height()), (8, 8));
-        assert!((decoded.samples()[0].unwrap() - 0.1).abs() < 1e-12);
+        assert_eq!(decoded.samples()[0], None);
         assert!((decoded.samples()[1].unwrap() - 0.1001).abs() < 1e-12);
         assert_eq!(decoded.grid().unwrap().crs(), "EPSG:32631");
         assert_eq!(decoded.grid().unwrap().transform()[2], 500_000.0);
