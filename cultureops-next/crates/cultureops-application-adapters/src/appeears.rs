@@ -714,10 +714,7 @@ mod client_contract_tests {
                 .lock()
                 .unwrap()
                 .push(format!("submit:{token}:{body}"));
-            Ok(AppeearsHttpResponse::new(
-                202,
-                br#"["task-123"]"#.to_vec(),
-            ))
+            Ok(AppeearsHttpResponse::new(202, br#"["task-123"]"#.to_vec()))
         }
 
         fn get_task(&self, token: &str, task_id: &str) -> Result<AppeearsHttpResponse, String> {
