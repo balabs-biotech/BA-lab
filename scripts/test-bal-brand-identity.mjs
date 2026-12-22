@@ -66,6 +66,10 @@ assert.ok(html.includes('.inline-explorer-title p{font-size:9px;line-height:1.35
 assert.ok(!html.includes('\\n.inline-explorer-title p{'),'Explorer CSS must not contain an escaped newline artifact');
 assert.ok(engine.includes('filaments de continuité sont visuels'),'French explorer must distinguish visual filaments from documented relations');
 assert.ok(engine.includes('continuity filaments are visual'),'English explorer must distinguish visual filaments from documented relations');
+assert.ok(engine.includes('تتبع الفروع الصفحات الموثقة'),'Arabic explorer must distinguish visual filaments from documented relations');
+assert.ok(engine.includes('Os ramos seguem as páginas documentadas'),'Portuguese explorer must distinguish visual filaments from documented relations');
+assert.ok(engine.includes('التسلسل الهرمي للصفحات'),'Arabic page hierarchy legend must be localized');
+assert.ok(engine.includes('Hierarquia de páginas'),'Portuguese page hierarchy legend must be localized');
 assert.ok(html.includes('<div class="view universe-closed" id="mainView" hidden aria-hidden="true">'),
   'The retired 3D orbit prototype must remain hidden from the public journey');
 
