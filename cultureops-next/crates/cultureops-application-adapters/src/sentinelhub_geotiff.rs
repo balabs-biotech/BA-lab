@@ -12,6 +12,17 @@ pub struct SentinelHubNdviGeoTiffMetadata {
     pub nodata: Option<f64>,
 }
 
+/// Streaming summary of NDVI values; no raster-sized sample buffer is retained.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SentinelHubNdviStatistics {
+    pub metadata: SentinelHubNdviGeoTiffMetadata,
+    pub valid_pixels: usize,
+    pub no_data_pixels: usize,
+    pub minimum: Option<f32>,
+    pub maximum: Option<f32>,
+    pub mean: Option<f64>,
+}
+
 /// Errors that distinguish malformed data from unsupported raster layouts.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SentinelHubGeoTiffError {
@@ -64,6 +75,57 @@ pub fn read_sentinelhub_ndvi_window(
             }
         })
         .collect()
+}
+
+/// Aggregates NDVI in bounded windows. A zero budget is rejected; the
+/// configured budget is the maximum number of decoded samples per window.
+pub fn summarize_sentinelhub_ndvi_geotiff(
+    bytes: &[u8],
+    max_window_pixels: usize,
+) -> Result<SentinelHubNdviStatistics, SentinelHubGeoTiffError> {
+    if max_window_pixels == 0 {
+        return Err(SentinelHubGeoTiffError::InvalidWindow);
+    }
+    let metadata = inspect_sentinelhub_ndvi_geotiff(bytes)?;
+    let window_width = (max_window_pixels as f64).sqrt().floor() as usize;
+    let window_width = window_width.max(1).min(metadata.width);
+    let window_height = (max_window_pixels / window_width).max(1).min(metadata.height);
+    let mut valid_pixels = 0usize;
+    let mut no_data_pixels = 0usize;
+    let mut sum = 0.0_f64;
+    let mut minimum: Option<f32> = None;
+    let mut maximum: Option<f32> = None;
+
+    for row in (0..metadata.height).step_by(window_height) {
+        let rows = window_height.min(metadata.height - row);
+        for column in (0..metadata.width).step_by(window_width) {
+            let columns = window_width.min(metadata.width - column);
+            for sample in read_sentinelhub_ndvi_window(bytes, row, column, rows, columns)? {
+                match sample {
+                    Some(value) => {
+                        valid_pixels = valid_pixels.checked_add(1)
+                            .ok_or(SentinelHubGeoTiffError::StatisticsOverflow)?;
+                        sum += f64::from(value);
+                        minimum = Some(minimum.map_or(value, |current| current.min(value)));
+                        maximum = Some(maximum.map_or(value, |current| current.max(value)));
+                    }
+                    None => {
+                        no_data_pixels = no_data_pixels.checked_add(1)
+                            .ok_or(SentinelHubGeoTiffError::StatisticsOverflow)?;
+                    }
+                }
+            }
+        }
+    }
+    let mean = (valid_pixels > 0).then(|| sum / valid_pixels as f64);
+    Ok(SentinelHubNdviStatistics {
+        metadata,
+        valid_pixels,
+        no_data_pixels,
+        minimum,
+        maximum,
+        mean,
+    })
 }
 
 /// Validates the TIFF directory, IEEE FLOAT32 band type, CRS and affine grid.
