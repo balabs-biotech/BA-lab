@@ -12,7 +12,8 @@ pub use appeears::UreqAppeearsHttpTransport;
 pub use appeears::{
     build_mcd43a4_area_task, resolve_mcd43a4_bundle_layers, AppeearsAuthenticatedClient,
     AppeearsBundleFile, AppeearsCredentials, AppeearsHttpResponse, AppeearsHttpTransport,
-    AppeearsModisBundleError, AppeearsModisBundleLayers, AppeearsTaskClientError, AppeearsTaskId,
+    resolve_mcd43a4_bundle_series, AppeearsModisBundleError, AppeearsModisBundleLayers,
+    AppeearsModisDatedLayers, AppeearsModisSeriesError, AppeearsTaskClientError, AppeearsTaskId,
     AppeearsTaskRequestError, AppeearsTaskStatus,
 };
 #[cfg(not(target_arch = "wasm32"))]
