@@ -46,12 +46,12 @@ function fitOverview(){
  const extentY=Math.max(...bounds.map(n=>Math.abs(n.y-origin.y)));
  const mobile=w<600;
  const pad=mobile?18:Math.min(88,Math.max(28,Math.min(w,h)*.075));
- const labelSafeEnvelope=mobile?88:280;
+ const labelSafeEnvelope=mobile?160:280;
  const scaleX=(w-pad*2)/(extentX*2+labelSafeEnvelope);
  const scaleY=(h-pad*2)/(extentY*2+labelSafeEnvelope);
  // The previous fit left the biological network undersized in wide desktop fields.
  // Increase occupancy modestly while keeping the tighter portrait safety margin.
- const overviewScaleBoost=mobile?1.18:1.26;
+ const overviewScaleBoost=mobile?1.08:1.26;
  targetScale=clamp(Math.min(scaleX,scaleY)*overviewScaleBoost,.08,1.02);
  // On portrait tablets the title spans the canvas; reserve a top-safe band
  // by shifting the centred biological field down without changing its geometry.

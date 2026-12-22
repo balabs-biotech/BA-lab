@@ -120,7 +120,10 @@ try {
     assert.ok(JSON.parse(overviewEdgeDepths).every(depth => depth <= 1), 'The initial overview must limit itself to primary hierarchy conduits');
     assert.ok(JSON.parse(overviewEdgeDepths).includes(1), 'The initial overview must retain the first real Notion hierarchy links');
     await page.screenshot({ path: `artifacts/explorer-2d-${viewport.name}-overview.png`, fullPage: false });
-    await page.locator('#zoomIn').click(); await page.locator('#zoomIn').click(); await page.locator('#zoomIn').click(); await page.locator('#zoomIn').click(); await page.locator('#zoomIn').click();
+    for (let zoomStep = 0; zoomStep < 6; zoomStep++) {
+      await page.locator('#zoomIn').click();
+      await page.waitForTimeout(180);
+    }
     await page.waitForTimeout(600);
     const zoomDebug = await page.locator('#field').evaluate(el => ({ scale:el.dataset.scale,targetScale:el.dataset.targetScale,width:el.dataset.viewportWidth,height:el.dataset.viewportHeight,candidates:el.dataset.labelCandidateCount,live:el.dataset.labelLiveCount,roots:el.dataset.rootCandidateCount,visible:JSON.parse(el.dataset.visibleNodeIds||'[]').length,labels:JSON.parse(el.dataset.visibleNodeIds||'[]').slice(0,20) }));
     console.log('progressive zoom diagnostic', JSON.stringify({overviewVisibleCount,zoomDebug}));
