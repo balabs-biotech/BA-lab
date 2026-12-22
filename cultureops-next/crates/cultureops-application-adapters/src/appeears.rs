@@ -195,6 +195,28 @@ mod tests {
     }
 
     #[test]
+    fn mcd43a4_area_task_requires_zero_padded_iso_calendar_dates() {
+        assert_eq!(
+            build_mcd43a4_area_task(
+                "plot-1",
+                "2024-1-01",
+                "2024-01-02",
+                [-1.9, 35.0, -1.7, 35.2]
+            ),
+            Err(AppeearsTaskRequestError::InvalidDate)
+        );
+        assert_eq!(
+            build_mcd43a4_area_task(
+                "plot-1",
+                "2024-01-01",
+                "2024-1-2",
+                [-1.9, 35.0, -1.7, 35.2]
+            ),
+            Err(AppeearsTaskRequestError::InvalidDate)
+        );
+    }
+
+    #[test]
     fn mcd43a4_area_task_rejects_invalid_bounds_and_task_names() {
         assert_eq!(
             build_mcd43a4_area_task(
