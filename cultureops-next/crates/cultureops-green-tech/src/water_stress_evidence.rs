@@ -1,7 +1,8 @@
 //! Time-aware correlation of root-zone, in-situ and canopy-moisture evidence.
 
 use crate::{
-    compare_ndmi_products, SatelliteNdmiProduct, SoilWaterStressAssessment, SoilWaterStressLevel,
+    compare_ndmi_products, DatedRootZoneStressAssessment, NasaPowerRootZoneStressSeries,
+    SatelliteNdmiProduct, SoilWaterStressAssessment, SoilWaterStressLevel,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -225,6 +226,7 @@ pub enum WaterEvidenceError {
     EmptySensorSeries,
     NonChronologicalSensorSeries,
     InvalidSatelliteSeries,
+    InvalidRootZoneDate,
 }
 
 /// Correlates independent evidence without treating NDMI as a soil sensor.
@@ -349,6 +351,84 @@ impl WaterStressEvidenceAssessment {
     pub fn satellite_trend(&self) -> Option<WaterEvidenceAgreement> {
         self.satellite_trend
     }
+}
+
+
+/// One daily root-zone assessment enriched with the latest independently dated
+/// sensor and canopy evidence available by the end of that UTC day.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DailyWaterStressEvidence {
+    date: [u8; 8],
+    reference_time: i64,
+    root_zone: SoilWaterStressAssessment,
+    evidence: WaterStressEvidenceAssessment,
+}
+impl DailyWaterStressEvidence {
+    pub fn date(&self) -> &str { std::str::from_utf8(&self.date).expect("validated YYYYMMDD") }
+    pub fn reference_time(&self) -> i64 { self.reference_time }
+    pub fn root_zone(&self) -> &SoilWaterStressAssessment { &self.root_zone }
+    pub fn evidence(&self) -> &WaterStressEvidenceAssessment { &self.evidence }
+}
+
+/// Daily join of modelled root-zone stress and independent in-situ / Sentinel-2
+/// evidence. Missing streams remain absent, never zero-filled.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WaterStressEvidenceTimeline { days: Vec<DailyWaterStressEvidence> }
+impl WaterStressEvidenceTimeline {
+    pub fn from_root_zone_series(
+        root_zone: &NasaPowerRootZoneStressSeries,
+        sensors: Option<&SoilSensorEvidenceSeries>,
+        canopy: Option<&CanopyMoistureEvidenceSeries>,
+        maximum_age_seconds: i64,
+        sensor_tolerance_m3_m3: f64,
+    ) -> Result<Self, WaterEvidenceError> {
+        let mut days = Vec::with_capacity(root_zone.day_count());
+        for dated in root_zone.assessments() {
+            let reference_time = utc_day_end(dated.date())?;
+            let evidence = WaterStressEvidenceAssessment::correlate_evidence_series(
+                dated.assessment(), sensors, canopy, reference_time,
+                maximum_age_seconds, sensor_tolerance_m3_m3,
+            )?;
+            let mut date = [0_u8; 8];
+            date.copy_from_slice(dated.date().as_bytes());
+            days.push(DailyWaterStressEvidence {
+                date, reference_time, root_zone: *dated.assessment(), evidence,
+            });
+        }
+        Ok(Self { days })
+    }
+    pub fn days(&self) -> &[DailyWaterStressEvidence] { &self.days }
+    pub fn day_count(&self) -> usize { self.days.len() }
+}
+
+fn utc_day_end(date: &str) -> Result<i64, WaterEvidenceError> {
+    if date.len() != 8 || !date.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(WaterEvidenceError::InvalidRootZoneDate);
+    }
+    let year = date[0..4].parse::<i64>().map_err(|_| WaterEvidenceError::InvalidRootZoneDate)?;
+    let month = date[4..6].parse::<i64>().map_err(|_| WaterEvidenceError::InvalidRootZoneDate)?;
+    let day = date[6..8].parse::<i64>().map_err(|_| WaterEvidenceError::InvalidRootZoneDate)?;
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let month_days = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return Err(WaterEvidenceError::InvalidRootZoneDate),
+    };
+    if year == 0 || !(1..=month_days).contains(&day) {
+        return Err(WaterEvidenceError::InvalidRootZoneDate);
+    }
+    let adjusted_year = year - i64::from(month <= 2);
+    let era = adjusted_year.div_euclid(400);
+    let year_of_era = adjusted_year - era * 400;
+    let adjusted_month = month + if month > 2 { -3 } else { 9 };
+    let day_of_year = (153 * adjusted_month + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let days_since_epoch = era * 146_097 + day_of_era - 719_468;
+    days_since_epoch.checked_mul(86_400)
+        .and_then(|seconds| seconds.checked_add(86_399))
+        .ok_or(WaterEvidenceError::InvalidRootZoneDate)
 }
 
 fn freshness(
