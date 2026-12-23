@@ -81,6 +81,7 @@ assert.match(androidGreenTechActivity, /GreenTechAssistantImport\.prompt\(langua
 assert.match(androidGreenTechActivity, /GreenTechAssistantImport\.parse\(jsonInput\.text\.toString\(\)\)/, "Android validates pasted assistant JSON before review");
 assert.match(androidGreenTechActivity, /siteReader\.create\([\s\S]*?JSONObject\(draft\.metadata\)/, "Android persists imported metadata through the existing site writer");
 assert.match(androidAssistantImport, /cultureops\.greentech\.assistant-import/, "Android uses the shared versioned assistant import schema");
+assert.match(androidAssistantImport, /import org\.json\.JSONArray/, "Android assistant parser imports the JSON array type used by version-two field notes");
 assert.match(androidAssistantImport, /hasLatitude == hasLongitude/, "Android rejects incomplete coordinate pairs");
 assert.match(androidAssistantImportTests, /parsesSiteAndPreservesKnownContext/, "Android assistant JSON parser has a context-preservation test");
 assert.match(androidAssistantImportTests, /rejectsInvalidCoordinatesAndUnknownTypes/, "Android assistant JSON parser rejects invalid coordinates and types");
