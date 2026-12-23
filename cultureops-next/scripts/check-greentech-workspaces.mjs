@@ -24,6 +24,9 @@ assert.match(androidGreenTechReader, /coordinate_source", "user_confirmed"/, "An
 assert.match(androidGreenTechActivity, /renderSitesSection\(container\)/, "Android home and Sites workspace share the site management flow");
 assert.match(androidGreenTechActivity, /siteReader\.create\(/, "Android site form persists new sites");
 assert.match(androidGreenTechActivity, /siteReader\.updateCoordinates\(/, "Android site form persists confirmed coordinates");
+assert.match(androidGreenTechActivity, /coordinateEditorState\.isExpanded\(site\.id\)/, "coordinate fields are collapsed until the user requests them");
+assert.match(androidGreenTechActivity, /coordinateEditorState\.toggle\(site\.id\)/, "site coordinate editor can be expanded and collapsed");
+assert.match(androidGreenTechActivity, /if \(coordinateEditorState\.isExpanded\(site\.id\)\)/, "coordinate inputs are rendered only in the expanded editor");
 assert.match(androidGreenTechActivity, /Enregistrer l’exploitation/, "Android site creation has a clear user action");
 assert.match(androidGreenTechActivity, /Confirmer la position/, "Android coordinate entry has an explicit confirmation action");
 assert.match(androidGreenTechSiteTests, /createsSiteWithoutCoordinatesAndReturnsSavedSite/, "Android site creation without coordinates has a unit test");
