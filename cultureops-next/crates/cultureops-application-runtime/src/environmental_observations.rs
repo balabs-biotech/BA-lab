@@ -71,6 +71,7 @@ where
         "T2M_MAX",
         "RH2M",
         "WS10M",
+        "WS2M",
         "ALLSKY_SFC_SW_DWN",
     ];
     let mut values = Vec::new();
@@ -179,6 +180,7 @@ where
         "T2M_MAX",
         "RH2M",
         "WS10M",
+        "WS2M",
         "ALLSKY_SFC_SW_DWN",
     ];
     let mut weather_values = Vec::new();
