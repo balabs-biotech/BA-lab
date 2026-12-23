@@ -94,6 +94,7 @@
     <string name="ndvi_ready">Aperçu NDVI calculé · source Earth Search / AWS Open Data.</string>
     <string name="ndvi_failed">Le calcul NDVI est indisponible pour cette date ou ce site.</string>
     <string name="weather_heading">NASA POWER · HISTORIQUE QUOTIDIEN · DONNÉES ESTIMÉES SUR GRILLE</string>
+    <string name="weather_provenance_hint">Estimations quotidiennes sur grille régionale, pas des mesures d’un capteur local. Les déclarations humaines restent dans le journal ; les images satellite et les capteurs ont leurs propres sources.</string>
     <string name="weather_no_sites">Aucun site géoréférencé n’est disponible. Confirmez les coordonnées dans le registre Web avant de charger les séries météo.</string>
     <string name="weather_load_30">Charger les 30 derniers jours</string>
     <string name="weather_refreshing">Vérification du cache et actualisation NASA POWER…</string>
