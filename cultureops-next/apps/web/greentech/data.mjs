@@ -55,6 +55,22 @@ function validateSite(input) {
   };
 }
 
+
+function validateConfirmedCoordinates(input) {
+  const hasLatitude = input.latitude !== undefined && input.latitude !== null && input.latitude !== "";
+  const hasLongitude = input.longitude !== undefined && input.longitude !== null && input.longitude !== "";
+  if (!hasLatitude || !hasLongitude) {
+    throw new TypeError("La latitude et la longitude doivent être renseignées ensemble.");
+  }
+  const latitude = Number(input.latitude);
+  const longitude = Number(input.longitude);
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+      !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+    throw new TypeError("Les coordonnées géographiques sont invalides.");
+  }
+  return { latitude, longitude, coordinate_source: "user_confirmed" };
+}
+
 export function buildSatelliteWindow(now = new Date(), dayCount = 90) {
   if (!(now instanceof Date) || !Number.isFinite(now.getTime()) || !Number.isInteger(dayCount) || dayCount < 1 || dayCount > 180) {
     throw new TypeError("Période Sentinel-2 invalide.");
@@ -97,6 +113,26 @@ export function createGreenTechData(client, options = {}) {
       .single();
     if (error || !data) {
       throw new Error("Le site n’a pas pu être enregistré. Vérifiez les droits et le code du site.");
+    }
+    return data;
+  }
+
+
+  async function updateSiteCoordinates(organizationId, locationId, coordinates) {
+    if (typeof organizationId !== "string" || !organizationId.trim() ||
+        typeof locationId !== "string" || !locationId.trim()) {
+      throw new TypeError("Organisation ou site actif manquant.");
+    }
+    const payload = validateConfirmedCoordinates(coordinates);
+    const { data, error } = await client
+      .from("locations")
+      .update(payload)
+      .eq("organization_id", organizationId)
+      .eq("id", locationId)
+      .select(LOCATION_COLUMNS)
+      .single();
+    if (error || !data) {
+      throw new Error("Les coordonnées du site n’ont pas pu être enregistrées.");
     }
     return data;
   }
@@ -232,5 +268,5 @@ export function createGreenTechData(client, options = {}) {
     };
   }
 
-  return { loadSites, createSite, loadWeather, searchSatellite, previewNdvi };
+  return { loadSites, createSite, updateSiteCoordinates, loadWeather, searchSatellite, previewNdvi };
 }
