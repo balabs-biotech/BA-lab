@@ -26,6 +26,24 @@ abstract class ProductShellActivity : Activity() {
     protected abstract val sections: List<ProductSection>
     private var selectedSection: Int? = null
 
+    /** Product modules can replace the generic shell with a domain-specific native workspace. */
+    protected open fun renderProductHome(container: LinearLayout): Boolean = false
+
+    /** Product modules can provide a connected native destination for a section. */
+    protected open fun renderProductSection(container: LinearLayout, section: ProductSection): Boolean = false
+
+    protected fun openSection(index: Int) {
+        if (index in sections.indices) {
+            selectedSection = index
+            showPage()
+        }
+    }
+
+    protected fun returnHome() {
+        selectedSection = null
+        showPage()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(11, 17, 27)
@@ -49,7 +67,7 @@ abstract class ProductShellActivity : Activity() {
         } else super.onBackPressed()
     }
 
-    private fun showPage() {
+    protected fun showPage() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(28), dp(36), dp(28), dp(28))
@@ -63,6 +81,10 @@ abstract class ProductShellActivity : Activity() {
         val section = selectedSection?.let { sections.getOrNull(it) }
         if (section != null) {
             page.addView(button("←  Retour") { selectedSection = null; showPage() })
+            if (renderProductSection(page, section)) {
+                setContentView(ScrollView(this).apply { addView(page) })
+                return
+            }
             page.addView(text(section.title, 30, Color.rgb(238, 233, 223), true).apply {
                 setPadding(0, dp(20), 0, dp(12))
             })
@@ -75,6 +97,10 @@ abstract class ProductShellActivity : Activity() {
             return
         }
         selectedSection = null
+        if (renderProductHome(page)) {
+            setContentView(ScrollView(this).apply { addView(page) })
+            return
+        }
         page.addView(text("BA LABS  /  CULTUREOPS", 12, Color.rgb(188, 163, 107), true))
         page.addView(text(productName, 32, Color.rgb(238, 233, 223), true).apply {
             setPadding(0, dp(18), 0, dp(8))
