@@ -57,6 +57,7 @@ const restoredI18n = createGreenTechI18n({
 assert.equal(restoredI18n.locale, "ar", "a saved language is restored");
 assert.equal(restored.selector.value, "ar", "the selector reflects the restored language");
 
+i18n.setLocale("fr");
 assert.equal(i18n.t("sites.loading"), "Chargement des exploitations…", "dynamic site loading has a French translation");
 assert.equal(i18n.t("weather.loading"), "Checking weather data…", "dynamic weather loading has an English translation");
 assert.equal(i18n.t("satellite.empty"), "لا توجد صور تطابق هذه الفترة.", "dynamic empty states have an Arabic translation");
