@@ -81,6 +81,39 @@ class GreenTechSiteReaderTest {
     }
 
     @Test
+    fun createsAssistantImportedSiteWithConfirmedCoordinatesAndMetadata() {
+        val transport = RecordingTransport(
+            GreenTechRestResponse(
+                201,
+                """[{"id":"site-imported","name":"Verger","code":"V-01","location_type":"farm","latitude":36.75,"longitude":5.08}]""",
+            ),
+        )
+        val reader = GreenTechSiteReader("https://example.supabase.co", "publishable", transport)
+
+        reader.create(
+            "access-private", "org-1", "V-01", "Verger", "farm",
+            latitude = 36.75,
+            longitude = 5.08,
+            metadata = org.json.JSONObject().put("crop", "olivier").put("area_ha", 2.5),
+        )
+
+        assertTrue(transport.postBody?.contains("\"coordinate_source\":\"user_confirmed\"") == true)
+        assertTrue(transport.postBody?.contains("\"crop\":\"olivier\"") == true)
+        assertTrue(transport.postBody?.contains("\"area_ha\":2.5") == true)
+    }
+
+    @Test
+    fun rejectsPartialCoordinatesWhenCreatingSite() {
+        val transport = RecordingTransport(GreenTechRestResponse(201, "[]"))
+        val reader = GreenTechSiteReader("https://example.supabase.co", "publishable", transport)
+        val failure = runCatching {
+            reader.create("access-private", "org-1", "F-02", "Ferme", latitude = 36.75)
+        }.exceptionOrNull()
+        assertEquals(true, failure is IllegalArgumentException)
+        assertNull(transport.postBody)
+    }
+
+    @Test
     fun confirmsCoordinatesOnlyAsAPairAndScopesUpdateToOrganizationAndSite() {
         val transport = RecordingTransport(
             GreenTechRestResponse(
