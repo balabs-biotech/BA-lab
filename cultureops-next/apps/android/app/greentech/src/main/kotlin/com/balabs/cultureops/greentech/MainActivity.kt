@@ -42,7 +42,10 @@ class MainActivity : ProductShellActivity() {
     private val callbackExecutor = Executor { command ->
         Handler(Looper.getMainLooper()).post(command)
     }
-    private val siteReader by lazy {\n        GreenTechSiteReader(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY)\n    }\n    private val passwordClient by lazy {
+    private val siteReader by lazy {
+        GreenTechSiteReader(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+    }
+    private val passwordClient by lazy {
         SupabasePasswordAuthClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY)
     }
     private val sessionRunner: SupabaseSessionOperationRunner by lazy {
@@ -61,7 +64,10 @@ class MainActivity : ProductShellActivity() {
     private var emailInput: EditText? = null
     private var passwordInput: EditText? = null
     private var signInButton: Button? = null
-    private var signOutButton: Button? = null\n    private var sites: List<GreenTechSite> = emptyList()\n    private var sitesStatus = "Connexion requise pour consulter les sites."\n    private var siteLoadStartedForOrganization: String? = null
+    private var signOutButton: Button? = null
+    private var sites: List<GreenTechSite> = emptyList()
+    private var sitesStatus = "Connexion requise pour consulter les sites."
+    private var siteLoadStartedForOrganization: String? = null
 
     override fun renderProductHome(container: LinearLayout): Boolean {
         container.addView(nativeText("BA LABS  /  CULTUREOPS NEXT", 11, COPPER, true))
@@ -223,7 +229,13 @@ class MainActivity : ProductShellActivity() {
         }
     }
 
-    private fun siteLine(site: GreenTechSite): String {\n        val coordinates = if (site.latitude != null && site.longitude != null)\n            "${"%.5f".format(site.latitude)}, ${"%.5f".format(site.longitude)}" else "Coordonnées non renseignées"\n        return "${site.name}  ·  ${site.code}  ·  $coordinates"\n    }\n\n    private fun sessionDescription(state: SessionState): String = when (state) {
+    private fun siteLine(site: GreenTechSite): String {
+        val coordinates = if (site.latitude != null && site.longitude != null)
+            "${"%.5f".format(site.latitude)}, ${"%.5f".format(site.longitude)}" else "Coordonnées non renseignées"
+        return "${site.name}  ·  ${site.code}  ·  $coordinates"
+    }
+
+    private fun sessionDescription(state: SessionState): String = when (state) {
         is SessionState.Authenticated -> "SESSION VALIDÉE PAR RUST  ·  ORGANISATION AUTORISÉE"
         SessionState.SignedOut -> "CONNEXION REQUISE"
         SessionState.Offline -> "RÉSEAU INDISPONIBLE  ·  SESSION À RESTAURER"
