@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { createGreenTechAuth } from "./auth.mjs";
-import { buildWeatherWindow, createGreenTechData } from "./data.mjs";
+import { buildSatelliteWindow, buildWeatherWindow, createGreenTechData } from "./data.mjs";
 
 const SUPABASE_URL = "https://axcouwiodqsauwnsiotn.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_8H4XRh8V07Hlo0WwdfOXwg_2RXRX992";
@@ -12,7 +12,7 @@ const nodes = {
   siteStatus: $("#sites-status"), siteList: $("#sites-list"), siteSummary: $("#site-summary"),
   siteForm: $("#site-form"), weatherSite: $("#weather-site"), weatherLoad: $("#weather-load"),
   weatherStatus: $("#weather-status"), weatherResults: $("#weather-results"),
-  siteMetric: $("#metric-sites"), observationMetric: $("#metric-observations"),
+  siteMetric: $("#metric-sites"), observationMetric: $("#metric-observations"),\n  satelliteSite: $("#satellite-site"), satelliteStart: $("#satellite-start"), satelliteEnd: $("#satellite-end"),\n  satelliteCloud: $("#satellite-cloud"), satelliteSearch: $("#satellite-search"), satelliteStatus: $("#satellite-status"),\n  satelliteScenes: $("#satellite-scenes"), ndviStatus: $("#ndvi-status"), ndviOutput: $("#ndvi-output"),
 };
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -200,6 +200,99 @@ async function loadWeather(siteId) {
   }
 }
 
+
+function initSatelliteDates() {
+  const window = buildSatelliteWindow();
+  nodes.satelliteStart.value = window.startDate;
+  nodes.satelliteEnd.value = window.endDate;
+}
+
+async function loadSatelliteScenes() {
+  const siteId = nodes.satelliteSite.value;
+  if (!siteId) return;
+  const request = ++satelliteRequest;
+  nodes.satelliteSearch.disabled = true;
+  nodes.satelliteStatus.textContent = "Recherche dans le catalogue Copernicus Sentinel-2 L2A…";
+  nodes.satelliteScenes.replaceChildren();
+  try {
+    const catalogue = await data.searchSatellite(siteId, {
+      startDate: nodes.satelliteStart.value,
+      endDate: nodes.satelliteEnd.value,
+      maxCloudCover: Number(nodes.satelliteCloud.value),
+      limit: 10,
+    });
+    if (request !== satelliteRequest || siteId !== nodes.satelliteSite.value) return;
+    nodes.satelliteStatus.textContent = `${catalogue.scenes_found} scène(s) Sentinel-2 L2A · ${catalogue.provider} · couverture nuageuse maximale ${catalogue.max_cloud_cover_percent}%.`;
+    if (!catalogue.scenes.length) {
+      nodes.satelliteScenes.append(el("p", "", "Aucune acquisition ne correspond à cette fenêtre et à ce seuil nuageux."));
+      return;
+    }
+    for (const scene of catalogue.scenes) {
+      const date = scene.acquired_at ? scene.acquired_at.slice(0, 10) : "";
+      const card = el("article", "scene-record");
+      const details = el("div");
+      const cloud = Number.isFinite(Number(scene.cloud_cover_percent))
+        ? `${Number(scene.cloud_cover_percent).toFixed(1)} % de couverture nuageuse`
+        : "Couverture nuageuse non renseignée";
+      details.append(el("strong", "", date || scene.id || "Acquisition Sentinel-2"));
+      details.append(el("small", "", `${scene.platform || scene.constellation || "Sentinel-2"} · ${cloud} · ${scene.id || "identifiant indisponible"}`));
+      const actions = el("div", "scene-actions");
+      if (scene.browser_url && scene.browser_url.startsWith("https://browser.dataspace.copernicus.eu/")) {
+        const link = el("a", "", "Ouvrir dans Copernicus");
+        link.href = scene.browser_url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        actions.append(link);
+      }
+      const preview = el("button", "", "Calculer NDVI pour cette date");
+      preview.type = "button";
+      preview.disabled = !date;
+      preview.addEventListener("click", () => void loadNdviPreview(siteId, date, preview));
+      actions.append(preview);
+      card.append(details, actions);
+      nodes.satelliteScenes.append(card);
+    }
+  } catch (error) {
+    if (request !== satelliteRequest) return;
+    nodes.satelliteStatus.textContent = error instanceof TypeError
+      ? error.message
+      : "Le catalogue Sentinel-2 est indisponible ou la période demandée n’est pas valide.";
+  } finally {
+    if (request === satelliteRequest) nodes.satelliteSearch.disabled = !nodes.satelliteSite.value;
+  }
+}
+
+async function loadNdviPreview(siteId, date, trigger) {
+  const request = ++ndviRequest;
+  trigger.disabled = true;
+  nodes.ndviStatus.textContent = `Calcul du NDVI pour le ${date} via Earth Search / AWS Open Data…`;
+  nodes.ndviOutput.replaceChildren();
+  try {
+    const result = await data.previewNdvi(siteId, date, "ndvi");
+    if (request !== ndviRequest || siteId !== nodes.satelliteSite.value) return;
+    if (ndviObjectUrl) URL.revokeObjectURL(ndviObjectUrl);
+    ndviObjectUrl = URL.createObjectURL(result.blob);
+    const image = document.createElement("img");
+    image.src = ndviObjectUrl;
+    image.alt = `Aperçu NDVI Sentinel-2 pour le ${date}`;
+    const stats = el("div", "ndvi-stats");
+    stats.append(el("span", "", "NDVI moyen"));
+    stats.append(el("strong", "", Number.isFinite(result.stats.mean_ndvi)
+      ? Number(result.stats.mean_ndvi).toFixed(3) : "—"));
+    stats.append(el("span", "", `Pixels valides : ${Number.isFinite(result.stats.valid_pixel_percent) ? result.stats.valid_pixel_percent + " %" : "—"}`));
+    stats.append(el("span", "", `Nuages scène : ${Number.isFinite(result.stats.cloud_cover_scene_percent) ? result.stats.cloud_cover_scene_percent + " %" : "—"}`));
+    stats.append(el("span", "", `Masque nuages SCL : ${result.stats.cloud_mask_applied ? "appliqué" : "non disponible"}`));
+    stats.append(el("small", "", result.source || "Sentinel-2 L2A · Earth Search"));
+    nodes.ndviOutput.append(image, stats);
+    nodes.ndviStatus.textContent = `Aperçu calculé · acquisition ${result.acquiredAt || date}. Fenêtre de contexte autour du point du site, non parcellaire.`;
+  } catch (error) {
+    if (request !== ndviRequest) return;
+    nodes.ndviStatus.textContent = `Aperçu indisponible : ${error.message || "erreur de traitement Sentinel-2"}.`;
+  } finally {
+    trigger.disabled = false;
+  }
+}
+
 if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
   nodes.message.textContent = "Ce navigateur ne permet pas d’établir une session sécurisée.";
   nodes.message.dataset.state = "error";
@@ -207,7 +300,7 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
   const client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false },
   });
-  data = createGreenTechData(client);
+  data = createGreenTechData(client, { supabaseUrl: SUPABASE_URL, publishableKey: SUPABASE_PUBLISHABLE_KEY });\n  initSatelliteDates();
   auth = createGreenTechAuth(client, renderAuth);
 
   nodes.form.addEventListener("submit", async (event) => {
