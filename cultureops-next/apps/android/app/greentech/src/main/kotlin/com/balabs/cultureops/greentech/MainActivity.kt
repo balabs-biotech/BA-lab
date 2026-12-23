@@ -46,7 +46,10 @@ class MainActivity : ProductShellActivity() {
     private val callbackExecutor = Executor { command ->
         Handler(Looper.getMainLooper()).post(command)
     }
-    private val weatherReader by lazy {\n        GreenTechWeatherReader(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY)\n    }\n    private val siteReader by lazy {
+    private val weatherReader by lazy {
+        GreenTechWeatherReader(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+    }
+    private val siteReader by lazy {
         GreenTechSiteReader(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY)
     }
     private val passwordClient by lazy {
@@ -71,7 +74,11 @@ class MainActivity : ProductShellActivity() {
     private var signOutButton: Button? = null
     private var sites: List<GreenTechSite> = emptyList()
     private var sitesStatus = "Connexion requise pour consulter les sites."
-    private var siteLoadStartedForOrganization: String? = null\n    private var weatherStatus = "Choisissez un site géoréférencé pour charger NASA POWER."\n    private var weatherObservations: List<GreenTechWeatherObservation> = emptyList()\n    private var weatherSelectedSiteId: String? = null
+    private var siteLoadStartedForOrganization: String? = null
+    private var weatherStatus = "Choisissez un site géoréférencé pour charger NASA POWER."
+    private var weatherLoading = false
+    private var weatherObservations: List<GreenTechWeatherObservation> = emptyList()
+    private var weatherSelectedSiteId: String? = null
 
     override fun renderProductHome(container: LinearLayout): Boolean {
         container.addView(nativeText("BA LABS  /  CULTUREOPS NEXT", 11, COPPER, true))
@@ -281,6 +288,7 @@ class MainActivity : ProductShellActivity() {
                     weatherReader.load(token, site.id, start.toString(), end.toString())
                 },
             ) { result ->
+                weatherLoading = false
                 when (result) {
                     is ProtectedOperationResult.Success -> {
                         weatherObservations = result.value
@@ -296,6 +304,7 @@ class MainActivity : ProductShellActivity() {
                 showPage()
             }
         }
+        loadButton.isEnabled = !weatherLoading
         container.addView(loadButton)
         weatherObservations.forEach { observation ->
             val value = observation.value?.let { String.format(java.util.Locale.FRANCE, "%.2f", it) }
