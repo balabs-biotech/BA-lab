@@ -20,6 +20,7 @@ const androidGreenTechSiteTests = readFileSync(new URL("../apps/android/app/gree
 const androidCoordinateEditorTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechCoordinateEditorStateTest.kt", import.meta.url), "utf8");
 const androidCoordinateEditorState = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechCoordinateEditorState.kt", import.meta.url), "utf8");
 const androidGreenTechManifest = readFileSync(new URL("../apps/android/app/greentech/src/main/AndroidManifest.xml", import.meta.url), "utf8");
+const androidLocaleConfig = readFileSync(new URL("../apps/android/app/greentech/src/main/res/xml/locales_config.xml", import.meta.url), "utf8");
 const androidStringsFr = readFileSync(new URL("../apps/android/app/greentech/src/main/res/values/strings.xml", import.meta.url), "utf8");
 const androidStringsEn = readFileSync(new URL("../apps/android/app/greentech/src/main/res/values-en/strings.xml", import.meta.url), "utf8");
 const androidStringsAr = readFileSync(new URL("../apps/android/app/greentech/src/main/res/values-ar/strings.xml", import.meta.url), "utf8");
@@ -45,6 +46,10 @@ assert.match(androidCoordinateEditorTests, /closingOneEditorDoesNotCloseAnother/
 assert.deepEqual(stringNames(androidStringsEn), stringNames(androidStringsFr), "English Android resources contain every French string key");
 assert.deepEqual(stringNames(androidStringsAr), stringNames(androidStringsFr), "Arabic Android resources contain every French string key");
 assert.match(androidGreenTechManifest, /android:supportsRtl="true"/, "Android GreenTech opts into native RTL layout support");
+assert.match(androidGreenTechManifest, /android:localeConfig="@xml\/locales_config"/, "Android exposes per-app language settings");
+assert.match(androidLocaleConfig, /android:name="fr"/, "French is declared as an Android app language");
+assert.match(androidLocaleConfig, /android:name="en"/, "English is declared as an Android app language");
+assert.match(androidLocaleConfig, /android:name="ar"/, "Arabic is declared as an Android app language");
 assert.match(androidGreenTechActivity, /getString\(R\.string\.site_name\)/, "Android farm form reads localized labels from resources");
 
 
