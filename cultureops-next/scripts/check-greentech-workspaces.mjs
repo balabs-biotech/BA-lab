@@ -66,7 +66,7 @@ console.log("GreenTech console structure and truthful disconnected-data states v
 await import("./check-greentech-i18n.mjs");
 await import("./check-greentech-auth.mjs");
 await import("./check-greentech-data.mjs");
-for (const modulePath of ["../apps/web/greentech/app.mjs", "../apps/web/greentech/auth.mjs", "../apps/web/greentech/data.mjs"]) {
+for (const modulePath of ["../apps/web/greentech/app.mjs", "../apps/web/greentech/auth.mjs", "../apps/web/greentech/data.mjs", "../apps/web/greentech/i18n.mjs"]) {
   const checked = spawnSync(process.execPath, ["--check", fileURLToPath(new URL(modulePath, import.meta.url))], { encoding: "utf8" });
   assert.equal(checked.status, 0, checked.stderr || `${modulePath} must parse`);
 }
