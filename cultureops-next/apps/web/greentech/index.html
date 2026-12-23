@@ -12,6 +12,19 @@
   <style>
     :root { --product-accent: #91ad79; --product-accent-strong: #b0c891; --product-copper: #bd8a62; }
 
+
+    .assistant-import { display:grid; gap:12px; margin:18px 0; padding:16px; border:1px solid rgba(145,173,121,.3); background:rgba(8,15,17,.42); }
+    .assistant-import h3 { margin:0; color:var(--ivory); font-size:13px; font-weight:600; }
+    .assistant-import p,.assistant-import small { margin:0; color:var(--muted); font-size:10px; line-height:1.6; }
+    .assistant-import textarea { width:100%; min-height:116px; resize:vertical; border:1px solid var(--line); border-radius:0; padding:10px; background:#0e1719; color:var(--ivory); font:inherit; font-size:11px; line-height:1.5; }
+    .assistant-import .assistant-json { min-height:170px; direction:ltr; text-align:left; unicode-bidi:plaintext; }
+    .assistant-import .assistant-prompt { min-height:140px; }
+    .assistant-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .assistant-actions button { min-height:34px; border:1px solid rgba(145,173,121,.42); padding:0 12px; background:rgba(145,173,121,.09); color:var(--product-accent-strong); font:inherit; font-size:10px; cursor:pointer; }
+    .assistant-actions button:disabled { opacity:.45; cursor:not-allowed; }
+    .assistant-preview { display:grid; gap:6px; padding:10px; border-inline-start:2px solid var(--product-accent); background:rgba(145,173,121,.05); color:var(--muted); font-size:10px; line-height:1.6; }
+    .assistant-preview strong { color:var(--ivory); }
+
     .plain-guide { display:grid; grid-template-columns:minmax(220px,.75fr) minmax(0,1.6fr); gap:18px 28px; margin:24px 0 20px; padding:20px; border:1px solid rgba(145,173,121,.28); background:linear-gradient(110deg,rgba(145,173,121,.08),rgba(20,29,32,.75)); }
     .plain-guide-heading h2 { margin:7px 0; font-size:17px; font-weight:560; }
     .plain-guide-heading p,.plain-guide-steps p,.plain-guide-note,.technical-details p { color:var(--muted); font-size:11px; line-height:1.65; }
@@ -227,6 +240,25 @@
             <label>Longitude<input name="longitude" type="number" min="-180" max="180" step="any" placeholder="Facultatif"></label>
             <button type="submit" class="auth-submit">Enregistrer le site</button>
           </form>
+          <div class="assistant-import" aria-labelledby="assistant-import-title">
+            <h3 id="assistant-import-title" data-i18n="assistant.title">Décrire mes exploitations avec un assistant IA</h3>
+            <p data-i18n="assistant.intro">Vous pouvez parler normalement à ChatGPT, Gemini ou un autre assistant. Copiez le prompt, décrivez votre ferme, puis collez ici le JSON qu’il vous donnera.</p>
+            <div class="assistant-actions">
+              <button id="assistant-copy-prompt" type="button" data-i18n="assistant.copyPrompt">Copier le prompt</button>
+            </div>
+            <label class="auth-field"><span data-i18n="assistant.promptLabel">Prompt à copier si le bouton ne fonctionne pas</span>
+              <textarea id="assistant-prompt" class="assistant-prompt" readonly spellcheck="false"></textarea>
+            </label>
+            <label class="auth-field"><span data-i18n="assistant.jsonLabel">Coller ici la réponse JSON de votre assistant</span>
+              <textarea id="assistant-json" class="assistant-json" spellcheck="false" autocomplete="off" placeholder='{"schema":"cultureops.greentech.assistant-import","version":1,"sites":[]}'></textarea>
+            </label>
+            <div class="assistant-actions">
+              <button id="assistant-validate" type="button" data-i18n="assistant.validate">Vérifier le JSON</button>
+              <button id="assistant-import" type="button" disabled data-i18n="assistant.import">Importer les exploitations</button>
+            </div>
+            <div id="assistant-preview" class="assistant-preview" role="status" aria-live="polite" data-i18n="assistant.previewEmpty">Aucune donnée vérifiée pour le moment.</div>
+            <small data-i18n="assistant.review">L’importation ne se fait jamais automatiquement : vous confirmez avant chaque enregistrement.</small>
+          </div>
         </section>
         <section id="observations" class="workspace-panel panel" aria-labelledby="observations-title">
           <div class="panel-heading"><div><span class="section-kicker">05 / MESURES</span><h2 id="observations-title">Météo & observations</h2></div><span class="panel-index">GT—OBS</span></div>
