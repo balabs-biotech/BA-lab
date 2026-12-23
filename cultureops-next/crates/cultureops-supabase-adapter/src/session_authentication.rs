@@ -10,8 +10,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use cultureops_core::{
-    ApplicationContext, OrganizationId, RequestId, SessionAuthenticationPort,
-    SessionCredential, UserId,
+    ApplicationContext, OrganizationId, RequestId, SessionAuthenticationPort, SessionCredential,
+    UserId,
 };
 use serde_json::Value;
 
@@ -71,17 +71,27 @@ impl<T: SupabaseRestTransport> SupabaseSessionAuthenticationAdapter<T> {
         if !crate::is_valid_project_url(&project_url) || publishable_key.trim().is_empty() {
             return Err(SupabaseSessionAuthenticationError::InvalidConfiguration);
         }
-        Ok(Self { transport, project_url, publishable_key })
+        Ok(Self {
+            transport,
+            project_url,
+            publishable_key,
+        })
     }
 
-    fn get(&self, url: &str, token: &str) -> Result<(u16, String), SupabaseSessionAuthenticationError> {
+    fn get(
+        &self,
+        url: &str,
+        token: &str,
+    ) -> Result<(u16, String), SupabaseSessionAuthenticationError> {
         self.transport
             .get_json(url, &self.publishable_key, token)
             .map_err(|error| SupabaseSessionAuthenticationError::Transport(error.to_string()))
     }
 }
 
-impl<T: SupabaseRestTransport> SessionAuthenticationPort for SupabaseSessionAuthenticationAdapter<T> {
+impl<T: SupabaseRestTransport> SessionAuthenticationPort
+    for SupabaseSessionAuthenticationAdapter<T>
+{
     type Error = SupabaseSessionAuthenticationError;
 
     fn authenticate(
@@ -103,7 +113,9 @@ impl<T: SupabaseRestTransport> SessionAuthenticationPort for SupabaseSessionAuth
         }
         let user: Value = serde_json::from_str(&body)
             .map_err(|_| SupabaseSessionAuthenticationError::InvalidAuthResponse)?;
-        let user_id = user.get("id").and_then(Value::as_str)
+        let user_id = user
+            .get("id")
+            .and_then(Value::as_str)
             .filter(|value| is_uuid(value))
             .ok_or(SupabaseSessionAuthenticationError::InvalidAuthResponse)?;
 
@@ -121,22 +133,30 @@ impl<T: SupabaseRestTransport> SessionAuthenticationPort for SupabaseSessionAuth
         }
         let memberships: Value = serde_json::from_str(&body)
             .map_err(|_| SupabaseSessionAuthenticationError::InvalidMembershipResponse)?;
-        let rows = memberships.as_array()
+        let rows = memberships
+            .as_array()
             .ok_or(SupabaseSessionAuthenticationError::InvalidMembershipResponse)?;
         let organization_id = match rows {
             [] => return Err(SupabaseSessionAuthenticationError::NoOrganizationMembership),
-            [row] => row.get("organization_id").and_then(Value::as_str)
+            [row] => row
+                .get("organization_id")
+                .and_then(Value::as_str)
                 .filter(|value| is_uuid(value))
                 .ok_or(SupabaseSessionAuthenticationError::InvalidMembershipResponse)?,
             _ => return Err(SupabaseSessionAuthenticationError::AmbiguousOrganizationMembership),
         };
 
-        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
         let sequence = REQUEST_SEQUENCE.fetch_add(1, Ordering::Relaxed);
         let request_id = format!("supabase-{now}-{sequence}");
         Ok(ApplicationContext::new(
-            UserId::parse(user_id.to_owned()).map_err(|_| SupabaseSessionAuthenticationError::InvalidAuthResponse)?,
-            OrganizationId::parse(organization_id.to_owned()).map_err(|_| SupabaseSessionAuthenticationError::InvalidMembershipResponse)?,
+            UserId::parse(user_id.to_owned())
+                .map_err(|_| SupabaseSessionAuthenticationError::InvalidAuthResponse)?,
+            OrganizationId::parse(organization_id.to_owned())
+                .map_err(|_| SupabaseSessionAuthenticationError::InvalidMembershipResponse)?,
             RequestId::parse(request_id).expect("generated request identifier is non-empty"),
         ))
     }
@@ -166,16 +186,29 @@ mod tests {
 
     impl FakeTransport {
         fn new(responses: Vec<(u16, String)>) -> Self {
-            Self { responses: RefCell::new(responses.into()), requests: RefCell::new(Vec::new()) }
+            Self {
+                responses: RefCell::new(responses.into()),
+                requests: RefCell::new(Vec::new()),
+            }
         }
     }
 
     impl SupabaseRestTransport for FakeTransport {
         type Error = &'static str;
 
-        fn get_json(&self, url: &str, key: &str, token: &str) -> Result<(u16, String), Self::Error> {
-            self.requests.borrow_mut().push((url.to_owned(), key.to_owned(), token.to_owned()));
-            self.responses.borrow_mut().pop_front().ok_or("unexpected request")
+        fn get_json(
+            &self,
+            url: &str,
+            key: &str,
+            token: &str,
+        ) -> Result<(u16, String), Self::Error> {
+            self.requests
+                .borrow_mut()
+                .push((url.to_owned(), key.to_owned(), token.to_owned()));
+            self.responses
+                .borrow_mut()
+                .pop_front()
+                .ok_or("unexpected request")
         }
     }
 
@@ -189,20 +222,29 @@ mod tests {
             (200, format!(r#"[{{"organization_id":"{ORG}"}}]"#)),
         ]);
         let adapter = SupabaseSessionAuthenticationAdapter::new(
-            transport, "https://project.supabase.co", "publishable-key",
-        ).unwrap();
+            transport,
+            "https://project.supabase.co",
+            "publishable-key",
+        )
+        .unwrap();
 
-        let context = adapter.authenticate(&SessionCredential::new("opaque-user-token")).unwrap();
+        let context = adapter
+            .authenticate(&SessionCredential::new("opaque-user-token"))
+            .unwrap();
         assert_eq!(context.user_id().as_str(), USER);
         assert_eq!(context.organization_id().as_str(), ORG);
     }
 
     #[test]
     fn invalid_session_stops_before_membership_lookup() {
-        let transport = FakeTransport::new(vec![(401, r#"{"message":"invalid token"}"#.to_owned())]);
+        let transport =
+            FakeTransport::new(vec![(401, r#"{"message":"invalid token"}"#.to_owned())]);
         let adapter = SupabaseSessionAuthenticationAdapter::new(
-            transport, "https://project.supabase.co", "publishable-key",
-        ).unwrap();
+            transport,
+            "https://project.supabase.co",
+            "publishable-key",
+        )
+        .unwrap();
 
         assert_eq!(
             adapter.authenticate(&SessionCredential::new("expired-token")),
@@ -214,7 +256,10 @@ mod tests {
     #[test]
     fn missing_or_ambiguous_membership_fails_closed() {
         for (body, expected) in [
-            ("[]", SupabaseSessionAuthenticationError::NoOrganizationMembership),
+            (
+                "[]",
+                SupabaseSessionAuthenticationError::NoOrganizationMembership,
+            ),
             (
                 r#"[{"organization_id":"123e4567-e89b-12d3-a456-426614174001"},{"organization_id":"123e4567-e89b-12d3-a456-426614174002"}]"#,
                 SupabaseSessionAuthenticationError::AmbiguousOrganizationMembership,
@@ -225,9 +270,15 @@ mod tests {
                 (200, body.to_owned()),
             ]);
             let adapter = SupabaseSessionAuthenticationAdapter::new(
-                transport, "https://project.supabase.co", "publishable-key",
-            ).unwrap();
-            assert_eq!(adapter.authenticate(&SessionCredential::new("valid-token")), Err(expected));
+                transport,
+                "https://project.supabase.co",
+                "publishable-key",
+            )
+            .unwrap();
+            assert_eq!(
+                adapter.authenticate(&SessionCredential::new("valid-token")),
+                Err(expected)
+            );
         }
     }
 
@@ -235,8 +286,11 @@ mod tests {
     fn empty_credential_is_rejected_without_network_access() {
         let transport = FakeTransport::new(vec![]);
         let adapter = SupabaseSessionAuthenticationAdapter::new(
-            transport, "https://project.supabase.co", "publishable-key",
-        ).unwrap();
+            transport,
+            "https://project.supabase.co",
+            "publishable-key",
+        )
+        .unwrap();
         assert_eq!(
             adapter.authenticate(&SessionCredential::new("")),
             Err(SupabaseSessionAuthenticationError::MissingCredential),
