@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../apps/web/greentech/index.html", import.meta.url), "utf8");
 const ids = ["sites", "observations", "satellite", "osint", "devices", "history"];
-const legacyWorkspace = "../../../../batch-tracker/green-tech/";
-assert.ok(html.includes(`href="${legacyWorkspace}"`), "legacy GreenTech workspace remains reachable during migration");
-assert.match(html, /Accès aux outils environnementaux existants/, "migration bridge is visible");
+assert.doesNotMatch(html, /batch-tracker|legacy-bridge|espace historique/i, "new GreenTech UI must not depend on or link to the legacy application");
+assert.match(html, /application autonome/i, "GreenTech is presented as an independent application");
+assert.doesNotMatch(html, /href="\.\.\/\.\.\/\.\.\/\.\.\/batch-tracker/, "no relative route may escape into Batch Tracker");
 for (const id of ids) {
   assert.equal((html.match(new RegExp('id="' + id + '"', 'g')) || []).length, 1, `unique target: ${id}`);
   assert.match(html, new RegExp('<section id="' + id + '"[^>]*>[\\s\\S]*?role="status"[\\s\\S]*?</section>'), `workspace status: ${id}`);
