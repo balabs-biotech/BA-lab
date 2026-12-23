@@ -227,6 +227,9 @@ assert.match(androidGreenTechActivity, /R\.string\.field_notes_date_hint/, "Andr
 
 assert.match(androidGreenTechActivity, /DatePickerDialog/, "Android observation dates use a native date picker");
 assert.match(androidGreenTechActivity, /filterGreenTechFieldNotes\(/, "Android field journal applies category and origin filters");
+const androidJournalDialog = androidGreenTechActivity.slice(androidGreenTechActivity.indexOf("private fun showFieldNotesDialog"), androidGreenTechActivity.indexOf("private fun showCreateFieldNoteDialog"));
+assert.match(androidJournalDialog, /ScrollView\(this\)/, "Android journal remains scrollable when many observations are displayed");
+assert.match(androidJournalDialog, /LinearLayout\(this\)/, "Android journal renders observations as separate native entries");
 assert.match(androidFieldNoteFilters, /category == "all" \|\| note\.category == category/, "Android field-note category filter has an explicit all state");
 assert.match(androidFieldNoteFilters, /origin == "all" \|\| note\.inputMethod == origin/, "Android field-note origin filter preserves provenance distinctions");
 assert.match(androidFieldNoteFilterTests, /categoryAndOriginFiltersCanBeCombined/, "Android verifies combined journal filters");
