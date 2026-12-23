@@ -9,15 +9,15 @@ package com.balabs.cultureops.shared
 internal class RefreshTokenVault(
     private val cipher: RefreshTokenCipher,
     private val records: RefreshTokenRecordStore,
-) {
+) : RefreshTokenStore {
     @Synchronized
-    fun save(refreshToken: String) {
+    override fun save(refreshToken: String) {
         require(refreshToken.isNotBlank()) { "refresh token must not be blank" }
         records.write(cipher.encrypt(refreshToken))
     }
 
     @Synchronized
-    fun restore(): String? {
+    override fun restore(): String? {
         val record = records.read() ?: return null
         return try {
             cipher.decrypt(record).takeIf(String::isNotBlank) ?: run {
@@ -32,7 +32,7 @@ internal class RefreshTokenVault(
     }
 
     @Synchronized
-    fun clear() {
+    override fun clear() {
         records.delete()
     }
 }
