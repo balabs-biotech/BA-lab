@@ -19,6 +19,9 @@ const rustBridge = readFileSync(new URL("../crates/cultureops-product-bridge/src
 const androidGreenTechReader = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechSiteReader.kt", import.meta.url), "utf8");
 const androidGreenTechActivity = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/MainActivity.kt", import.meta.url), "utf8");
 const androidGreenTechSiteTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechSiteReaderTest.kt", import.meta.url), "utf8");
+const androidAssistantImport = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechAssistantImport.kt", import.meta.url), "utf8");
+const androidAssistantImportTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechAssistantImportTest.kt", import.meta.url), "utf8");
+
 const androidCoordinateEditorTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechCoordinateEditorStateTest.kt", import.meta.url), "utf8");
 const androidCoordinateEditorState = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechCoordinateEditorState.kt", import.meta.url), "utf8");
 const androidGreenTechManifest = readFileSync(new URL("../apps/android/app/greentech/src/main/AndroidManifest.xml", import.meta.url), "utf8");
@@ -53,6 +56,15 @@ assert.match(androidLocaleConfig, /android:name="fr"/, "French is declared as an
 assert.match(androidLocaleConfig, /android:name="en"/, "English is declared as an Android app language");
 assert.match(androidLocaleConfig, /android:name="ar"/, "Arabic is declared as an Android app language");
 assert.match(androidGreenTechActivity, /getString\(R\.string\.site_name\)/, "Android farm form reads localized labels from resources");
+
+assert.match(androidGreenTechActivity, /GreenTechAssistantImport\.prompt\(language\)/, "Android copies a language-matched external assistant prompt");
+assert.match(androidGreenTechActivity, /GreenTechAssistantImport\.parse\(jsonInput\.text\.toString\(\)\)/, "Android validates pasted assistant JSON before review");
+assert.match(androidGreenTechActivity, /siteReader\.create\([\s\S]*?JSONObject\(draft\.metadata\)/, "Android persists imported metadata through the existing site writer");
+assert.match(androidAssistantImport, /cultureops\.greentech\.assistant-import/, "Android uses the shared versioned assistant import schema");
+assert.match(androidAssistantImport, /latitude == hasLongitude/, "Android rejects incomplete coordinate pairs");
+assert.match(androidAssistantImportTests, /parsesSiteAndPreservesKnownContext/, "Android assistant JSON parser has a context-preservation test");
+assert.match(androidAssistantImportTests, /rejectsInvalidCoordinatesAndUnknownTypes/, "Android assistant JSON parser rejects invalid coordinates and types");
+
 
 const androidResourceKeys = new Set(stringNames(androidStringsFr));
 for (const [, key] of androidGreenTechActivity.matchAll(/R\.string\.([a-zA-Z0-9_]+)/g)) {
