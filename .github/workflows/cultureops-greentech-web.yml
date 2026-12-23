@@ -1,0 +1,34 @@
+name: CultureOps GreenTech Web
+
+on:
+  push:
+    branches:
+      - cultureops-next/rust-first
+    paths:
+      - "cultureops-next/apps/web/greentech/**"
+      - "cultureops-next/scripts/check-greentech-*.mjs"
+      - ".github/workflows/cultureops-greentech-web.yml"
+  pull_request:
+    paths:
+      - "cultureops-next/apps/web/greentech/**"
+      - "cultureops-next/scripts/check-greentech-*.mjs"
+      - ".github/workflows/cultureops-greentech-web.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  greentech-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Parse the independent GreenTech web modules
+        run: |
+          node --check cultureops-next/apps/web/greentech/app.mjs
+          node --check cultureops-next/apps/web/greentech/auth.mjs
+          node --check cultureops-next/apps/web/greentech/data.mjs
+      - name: Verify authentication, site registry and NASA POWER integration
+        run: node cultureops-next/scripts/check-greentech-workspaces.mjs
