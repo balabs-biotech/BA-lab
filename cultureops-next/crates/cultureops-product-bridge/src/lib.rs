@@ -298,11 +298,7 @@ pub extern "system" fn Java_com_balabs_cultureops_shared_NativeProductBridge_nat
     let project_url: String = project_url.into();
     let publishable_key: String = publishable_key.into();
     let access_token: String = access_token.into();
-    let result = authenticate_supabase_session_json(
-        &project_url,
-        &publishable_key,
-        &access_token,
-    );
+    let result = authenticate_supabase_session_json(&project_url, &publishable_key, &access_token);
     match env.new_string(result) {
         Ok(value) => value.into_raw(),
         Err(_) => std::ptr::null_mut(),
