@@ -85,16 +85,12 @@ class GreenTechAssistantImportTest {
     }
 
     @Test fun rejectsInvalidFieldNoteCategoryDateAndEmptyPayload() {
-        val base = """{"schema":"cultureops.greentech.assistant-import","version":2,"sites":[],"field_notes":[{"site_code":"S1","title":"Note","description":"Observation"}]}"""
-        assertThrows(IllegalArgumentException::class.java) {
-            GreenTechAssistantImport.parse(base.replace("category", "category").replace("Observation", "Observation").replace("field_notes", "field_notes").replace("}]}"," ,\"category\":\"diagnosis\"}]}"))
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            GreenTechAssistantImport.parse(base.replace("field_notes", "field_notes").replace("}]}"," ,\"observed_at\":\"2026-99-99\"}]}"))
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            GreenTechAssistantImport.parse("""{"schema":"cultureops.greentech.assistant-import","version":2,"sites":[],"field_notes":[]}""")
-        }
+        val invalidCategory = """{"schema":"cultureops.greentech.assistant-import","version":2,"sites":[],"field_notes":[{"site_code":"S1","title":"Note","description":"Observation","category":"diagnosis"}]}"""
+        val invalidDate = """{"schema":"cultureops.greentech.assistant-import","version":2,"sites":[],"field_notes":[{"site_code":"S1","title":"Note","description":"Observation","observed_at":"2026-99-99"}]}"""
+        val empty = """{"schema":"cultureops.greentech.assistant-import","version":2,"sites":[],"field_notes":[]}"""
+        assertThrows(IllegalArgumentException::class.java) { GreenTechAssistantImport.parse(invalidCategory) }
+        assertThrows(IllegalArgumentException::class.java) { GreenTechAssistantImport.parse(invalidDate) }
+        assertThrows(IllegalArgumentException::class.java) { GreenTechAssistantImport.parse(empty) }
     }
 
     @Test fun promptIsAvailableInThreeLanguagesAndForbidsInventedData() {
