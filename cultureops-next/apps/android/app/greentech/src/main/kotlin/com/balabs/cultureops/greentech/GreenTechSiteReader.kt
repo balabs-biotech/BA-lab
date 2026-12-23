@@ -6,6 +6,10 @@ import java.net.URL
 import java.net.URLEncoder
 import org.json.JSONArray
 import org.json.JSONObject
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
 
 internal data class GreenTechSite(
     val id: String,
@@ -54,6 +58,7 @@ internal class GreenTechSiteReader(
     private val transport: GreenTechRestTransport = UrlConnectionGreenTechRestTransport(),
 ) {
     private val baseUrl = projectUrl.trimEnd('/')
+    private val httpClient = OkHttpClient()
 
     fun create(
         accessToken: String,
@@ -247,6 +252,20 @@ internal class UrlConnectionGreenTechRestTransport : GreenTechRestTransport {
         accessToken: String,
         jsonBody: String?,
     ): GreenTechRestResponse {
+        if (method == "PATCH") {
+            val requestBody = jsonBody.orEmpty().toRequestBody("application/json; charset=utf-8".toMediaType())
+            val request = Request.Builder()
+                .url(url)
+                .header("apikey", publishableKey)
+                .header("Authorization", "Bearer $accessToken")
+                .header("Accept", "application/json")
+                .header("Prefer", "return=representation")
+                .patch(requestBody)
+                .build()
+            return httpClient.newCall(request).execute().use { response ->
+                GreenTechRestResponse(response.code, response.body?.string().orEmpty())
+            }
+        }
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 10_000
