@@ -7,7 +7,6 @@ const INITIAL_STATE = Object.freeze({
 
 export function createGreenTechAuth(client, onChange = () => {}) {
   let state = { ...INITIAL_STATE };
-  let subscription = null;
   let revision = 0;
 
   function publish(next) {
@@ -95,10 +94,6 @@ export function createGreenTechAuth(client, onChange = () => {}) {
   }
 
   async function initialize() {
-    const authSubscription = client.auth.onAuthStateChange(() => {
-      void resolveIdentity();
-    });
-    subscription = authSubscription?.data?.subscription || null;
     await resolveIdentity();
     return { ...state };
   }
@@ -154,8 +149,6 @@ export function createGreenTechAuth(client, onChange = () => {}) {
 
   async function dispose() {
     revision += 1;
-    subscription?.unsubscribe?.();
-    subscription = null;
   }
 
   return {
