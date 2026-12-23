@@ -81,21 +81,25 @@ class MainActivity : ProductShellActivity() {
     private var signOutButton: Button? = null
     private var sites: List<GreenTechSite> = emptyList()
     private val coordinateEditorState = GreenTechCoordinateEditorState()
-    private var sitesStatus = getString(R.string.sites_status_default)
+    private var sitesStatus = ""
     private var siteLoadStartedForOrganization: String? = null
-    private var weatherStatus = getString(R.string.choose_site_weather)
+    private var weatherStatus = ""
     private var weatherLoading = false
     private var weatherObservations: List<GreenTechWeatherObservation> = emptyList()
     private var weatherSelectedSiteId: String? = null
-    private var satelliteStatus = getString(R.string.choose_site_satellite)
+    private var satelliteStatus = ""
     private var satelliteScenes: List<GreenTechSatelliteScene> = emptyList()
     private var satelliteSelectedSiteId: String? = null
     private var satelliteLoading = false
     private var ndviLoading = false
-    private var ndviStatus = getString(R.string.choose_acquisition_ndvi)
+    private var ndviStatus = ""
     private var ndviPreview: GreenTechNdviPreview? = null
 
     override fun renderProductHome(container: LinearLayout): Boolean {
+        if (sitesStatus.isBlank()) sitesStatus = getString(R.string.sites_status_default)
+        if (weatherStatus.isBlank()) weatherStatus = getString(R.string.choose_site_weather)
+        if (satelliteStatus.isBlank()) satelliteStatus = getString(R.string.choose_site_satellite)
+        if (ndviStatus.isBlank()) ndviStatus = getString(R.string.choose_acquisition_ndvi)
         container.addView(nativeText("BA LABS  /  CULTUREOPS NEXT", 11, COPPER, true))
         container.addView(nativeText("GreenTech", 32, IVORY, true).apply {
             setPadding(0, dp(18), 0, dp(6))
