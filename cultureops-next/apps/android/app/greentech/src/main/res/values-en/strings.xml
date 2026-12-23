@@ -118,4 +118,5 @@
     <string name="assistant_import_result">%1$d site(s) imported · %2$d failed.</string>
     <string name="assistant_import_invalid">The JSON is invalid or does not match the GreenTech format.</string>
     <string name="assistant_import_review">Check names, types and coordinates before confirming.</string>
+    <string name="assistant_valid">%1$d site(s) detected. Review before importing.</string>
 </resources>
