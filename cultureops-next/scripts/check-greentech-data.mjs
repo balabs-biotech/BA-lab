@@ -58,7 +58,7 @@ function queryClient({ sites = [], observations = [], refreshData = { ok: true }
   const data = createGreenTechData(client);
   await assert.rejects(
     data.createSite("org-1", { code: "A1", name: "Parcelle A", latitude: 36.7 }),
-    /latitude et longitude/i,
+    /latitude et la longitude/i,
   );
   assert.equal(calls.some(call => call.type === "insert"), false);
 }
