@@ -80,6 +80,7 @@ class MainActivity : ProductShellActivity() {
     private var signInButton: Button? = null
     private var signOutButton: Button? = null
     private var sites: List<GreenTechSite> = emptyList()
+    private val coordinateEditorState = GreenTechCoordinateEditorState()
     private var sitesStatus = "Connexion requise pour consulter les sites."
     private var siteLoadStartedForOrganization: String? = null
     private var weatherStatus = "Choisissez un site géoréférencé pour charger NASA POWER."
@@ -252,61 +253,71 @@ class MainActivity : ProductShellActivity() {
                     if (site.latitude != null && site.longitude != null) "Coordonnées confirmées" else "Sans coordonnées",
                 11, MUTED, false,
             ))
-            if (site.latitude == null || site.longitude == null) {
-                container.addView(nativeText(
-                    "Ajouter les coordonnées (facultatif, à confirmer sur le terrain)",
-                    12, accentColor, true,
-                ).apply { setPadding(0, dp(10), 0, dp(4)) })
-            } else {
+            if (site.latitude != null && site.longitude != null) {
                 container.addView(nativeText(
                     "Position : ${"%.5f".format(java.util.Locale.US, site.latitude)}, ${"%.5f".format(java.util.Locale.US, site.longitude)}",
                     12, MUTED, false,
                 ).apply { setPadding(0, dp(8), 0, dp(4)) })
-                container.addView(nativeText("Corriger les coordonnées", 12, accentColor, true))
             }
-            val latitudeField = nativeField("Latitude (ex. 36.75000)").apply {
-                inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
-                site.latitude?.let { setText(it.toString()) }
-            }
-            val longitudeField = nativeField("Longitude (ex. 5.08000)").apply {
-                inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
-                site.longitude?.let { setText(it.toString()) }
-            }
-            container.addView(latitudeField)
-            container.addView(longitudeField)
-            val saveCoordinates = nativeButton("Confirmer la position") {
-                val latitude = latitudeField.text.toString().trim().toDoubleOrNull()
-                val longitude = longitudeField.text.toString().trim().toDoubleOrNull()
-                if (latitude == null || longitude == null ||
-                    !latitude.isFinite() || !longitude.isFinite() ||
-                    latitude !in -90.0..90.0 || longitude !in -180.0..180.0
-                ) {
-                    sitesStatus = "Saisissez une latitude et une longitude valides, ensemble."
-                    showPage()
-                    return@nativeButton
-                }
-                sitesStatus = "Enregistrement des coordonnées confirmées…"
+            val coordinateEditorExpanded = coordinateEditorState.isExpanded(site.id)
+            container.addView(nativeButton(
+                if (coordinateEditorExpanded) "Fermer l’éditeur de position"
+                else if (site.latitude == null || site.longitude == null) "Ajouter une position"
+                else "Modifier la position",
+            ) {
+                coordinateEditorState.toggle(site.id)
                 showPage()
-                sessionRunner.executeAuthenticated(
-                    operation = { token ->
-                        siteReader.updateCoordinates(token, organizationId, site.id, latitude, longitude)
-                        siteReader.list(token, organizationId)
-                    },
-                ) { result ->
-                    when (result) {
-                        is ProtectedOperationResult.Success -> {
-                            sites = result.value
-                            sitesStatus = "Coordonnées enregistrées pour ${site.name}."
-                        }
-                        is ProtectedOperationResult.Failure -> sitesStatus =
-                            "Coordonnées non enregistrées. Vérifiez les droits d’accès."
-                        ProtectedOperationResult.SessionUnavailable -> sitesStatus =
-                            "Votre session doit être rétablie avant de confirmer la position."
-                    }
-                    showPage()
+            })
+            if (coordinateEditorState.isExpanded(site.id)) {
+                val latitudeField = nativeField("Latitude (ex. 36.75000)").apply {
+                    inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+                    site.latitude?.let { setText(it.toString()) }
                 }
+                val longitudeField = nativeField("Longitude (ex. 5.08000)").apply {
+                    inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+                    site.longitude?.let { setText(it.toString()) }
+                }
+                container.addView(nativeText(
+                    "Coordonnées facultatives. Vérifiez-les sur le terrain avant confirmation.",
+                    12, MUTED, false,
+                ))
+                container.addView(latitudeField)
+                container.addView(longitudeField)
+                val saveCoordinates = nativeButton("Confirmer la position") {
+                    val latitude = latitudeField.text.toString().trim().toDoubleOrNull()
+                    val longitude = longitudeField.text.toString().trim().toDoubleOrNull()
+                    if (latitude == null || longitude == null ||
+                        !latitude.isFinite() || !longitude.isFinite() ||
+                        latitude !in -90.0..90.0 || longitude !in -180.0..180.0
+                    ) {
+                        sitesStatus = "Saisissez une latitude et une longitude valides, ensemble."
+                        showPage()
+                        return@nativeButton
+                    }
+                    sitesStatus = "Enregistrement des coordonnées confirmées…"
+                    showPage()
+                    sessionRunner.executeAuthenticated(
+                        operation = { token ->
+                            siteReader.updateCoordinates(token, organizationId, site.id, latitude, longitude)
+                            siteReader.list(token, organizationId)
+                        },
+                    ) { result ->
+                        when (result) {
+                            is ProtectedOperationResult.Success -> {
+                                sites = result.value
+                                sitesStatus = "Coordonnées enregistrées pour ${site.name}."
+                                coordinateEditorState.close(site.id)
+                            }
+                            is ProtectedOperationResult.Failure -> sitesStatus =
+                                "Coordonnées non enregistrées. Vérifiez les droits d’accès."
+                            ProtectedOperationResult.SessionUnavailable -> sitesStatus =
+                                "Votre session doit être rétablie avant de confirmer la position."
+                        }
+                        showPage()
+                    }
+                }
+                container.addView(saveCoordinates)
             }
-            container.addView(saveCoordinates)
         }
     }
 
