@@ -20,11 +20,13 @@ class SupabasePasswordAuthClient private constructor(
     projectUrl: String,
     private val publishableKey: String,
     private val transport: SupabaseHttpTransport,
+    @Suppress("UNUSED_PARAMETER") marker: Boolean,
 ) {
     constructor(projectUrl: String, publishableKey: String) : this(
         projectUrl,
         publishableKey,
         UrlConnectionSupabaseHttpTransportForPassword(),
+        true,
     )
 
     internal constructor(
@@ -32,13 +34,6 @@ class SupabasePasswordAuthClient private constructor(
         publishableKey: String,
         transport: SupabaseHttpTransport,
     ) : this(projectUrl, publishableKey, transport, true)
-
-    private constructor(
-        projectUrl: String,
-        publishableKey: String,
-        transport: SupabaseHttpTransport,
-        @Suppress("UNUSED_PARAMETER") testable: Boolean,
-    ) : this(projectUrl, publishableKey, transport)
 
     private val baseUrl = projectUrl.trimEnd('/')
     private val configurationValid = isValidProjectUrl(baseUrl) && publishableKey.isNotBlank()
