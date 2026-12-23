@@ -223,3 +223,86 @@ Sources reviewed:
 - Godly mobile app screenshots: https://godly.design/apps/
 
 Next iteration: Impeccable and Aceternity UI — inspect their design workflow, critique/refinement methods, component patterns, dependencies and licensing. Then continue the planned audit of GreenTech's existing Web and Android surfaces before the final design brief. No UI implementation is started in this iteration.
+
+
+### Iteration 4 — Design method and component patterns: Impeccable and Aceternity UI
+
+#### Impeccable — separate design decisions from quality verification
+
+Reviewed Impeccable's official workflow and documentation for context, shaping, critique, audit and polish.
+
+Findings:
+- Context is persistent project knowledge: `PRODUCT.md` records audience, purpose and constraints; `DESIGN.md` records the visual system; per-surface briefs capture page-specific purpose and decisions. This reduces generic output and prevents each screen from inventing its own direction.
+- Shape is the discovery/planning step: agree the page, audience, task and design direction before implementation.
+- Critique reviews design quality, usability, hierarchy and perspectives; it leaves the implementation unchanged and records findings for follow-up.
+- Audit is a separate technical inspection. The documented web checks cover accessibility, performance, theming, responsive behavior and implementation integrity, with severity levels P0–P3. Native Android uses platform-specific checks rather than web detectors.
+- Polish is for a direction that is already correct: refine spacing, typography, copy, interactions and missing states while preserving the existing purpose and identity.
+- Impeccable's own guidance expects a human to try the main task, inspect narrow screens and loading/empty/error states, and review the code after changes. Automated or simulated critique is not a substitute for real users.
+
+GreenTech application:
+1. Finish research and define the product/task brief before visual design.
+2. Record a single shared product context and explicit GreenTech visual rules.
+3. Define separate screen/surface briefs for mobile-first field tasks, weather/satellite context and technical detail.
+4. Critique each proposed screen against the beginner and field-operator journeys.
+5. Audit Web and Android independently using platform-appropriate checks.
+6. Fix blocking and major usability issues before visual polish.
+7. Keep a record of accepted/rejected findings so repeated redesign loops are avoided.
+
+Do not install or run Impeccable's commands as if they were already part of this repository; the current work is a research and planning exercise. Its workflow is adopted as a method, not as a new runtime dependency.
+
+#### Aceternity UI — component-level assessment
+
+Reviewed its official component catalog, installation guidance, pricing/licensing and representative components for maps, timelines, tabs, sidebars, stateful buttons and empty states.
+
+Technical model:
+- Aceternity's components are copy/paste React and Next.js source built around Tailwind CSS and Motion, often with shadcn registry installation. This is not a drop-in library for GreenTech's current vanilla JavaScript Web application or its existing native Android application.
+- The free catalog is described as usable in personal and commercial projects. Premium blocks/templates are separately licensed; the license permits finished end products but prohibits redistributing source files or selling derivative component libraries/templates. Individual third-party assets/components may carry separate terms, so each item still needs a license check.
+- Dependencies vary by component. Examples include Motion, dotted-map and icon packages. The catalog must be inspected item-by-item rather than assuming one uniform dependency footprint.
+
+Potentially useful patterns:
+- Stateful Button: clear working/success feedback. Recreate as a native semantic button with explicit disabled/loading/result states; no framework import required.
+- Empty States: explain why there is no data and offer one obvious next action. This is particularly useful for first-run farm/site setup and unavailable weather/satellite data.
+- Timeline: a chronological event/history pattern may help show observations, interventions and field activity. Keep a conventional scrollable list as the baseline; a scroll-following beam is decorative and should be omitted.
+- Tabs: useful as a content organization pattern only when all tab labels remain visible and usable by touch, keyboard and screen readers. Do not rely on hover or animation to reveal active content.
+- Sidebar: expandable navigation is a desktop pattern worth studying, but hover expansion must not be the only interaction. On mobile, use an explicit menu control and preserve clear navigation state.
+- World Map: animated lines between geographic points are designed as a visual map effect, not a validated GIS/parcels solution. It does not replace a real map engine, geospatial data, offline tile strategy or precise field mapping.
+
+Patterns to reject for operational GreenTech:
+- Mouse-following pointers, magnetic buttons, cursor-dependent cards, hover-only effects and 3D tilt.
+- Animated backgrounds, glowing beams and particle effects behind data.
+- Auto-hiding navigation that makes location/context hard to understand.
+- Any map or chart that implies real geographic or scientific accuracy without authoritative underlying data.
+
+#### Decisions after iteration 4
+
+| Topic | Decision |
+|---|---|
+| Impeccable product context | Adopt the principle: durable product, design and per-screen briefs |
+| Shape before implementation | Adopt |
+| Critique and audit | Keep as separate review passes with explicit evidence |
+| Polish | Reserve for refinement after task and design direction are validated |
+| Aceternity stateful button | Adapt interaction pattern, not React component |
+| Aceternity empty states | Strong pattern candidate for first-run and no-data cases |
+| Aceternity timeline | Adapt only if a chronological task genuinely exists |
+| Aceternity tabs/sidebar | Study, then implement with accessible native controls if useful |
+| Aceternity world map | Inspiration only; not a GIS or parcel mapping solution |
+| Framework/dependency migration | Not justified; retain existing Web and Android architectures |
+
+Sources reviewed:
+- Impeccable workflow: https://impeccable.style/designing/
+- Impeccable context files: https://impeccable.style/docs/context/
+- Impeccable critique: https://impeccable.style/docs/critique/
+- Impeccable audit: https://impeccable.style/docs/audit/
+- Impeccable polish: https://impeccable.style/docs/polish/
+- Aceternity components: https://ui.aceternity.com/components
+- Aceternity docs: https://ui.aceternity.com/docs
+- Aceternity installation: https://ui.aceternity.com/installation
+- Aceternity pricing and free/premium distinction: https://ui.aceternity.com/pricing
+- Aceternity license: https://ui.aceternity.com/licence
+- Aceternity world map: https://ui.aceternity.com/components/world-map
+- Aceternity timeline: https://ui.aceternity.com/components/timeline
+- Aceternity tabs: https://ui.aceternity.com/components/tabs
+- Aceternity sidebar: https://ui.aceternity.com/components/sidebar
+- Aceternity empty states: https://ui.aceternity.com/blocks/empty-states
+
+Next step: inspect the actual GreenTech Web and Android implementations and their documentation. Map current screens, navigation, data states, localization/RTL, offline behavior and platform constraints. Then compare the implementation with the five user journeys and write evidence-based findings. This remains an audit/research phase; no UI redesign or implementation is started.
