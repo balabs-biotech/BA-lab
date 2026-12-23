@@ -44,6 +44,10 @@ assert.match(authApp, /createGreenTechData\(client\)/, "the authenticated UI com
 assert.match(dataAdapter, /from\("locations"\)/, "site register reads the canonical locations table");
 assert.match(dataAdapter, /from\("environmental_observations"\)/, "weather reads persisted environmental observations");
 assert.match(dataAdapter, /functions\.invoke\("nasa-power-agroclimate"/, "weather refresh uses the existing secured Edge Function");
+assert.match(dataAdapter, /functions\.invoke\("copernicus-sentinel-catalogue"/, "scene discovery uses the existing Copernicus catalogue Edge Function");
+assert.match(dataAdapter, /earth-search-sentinel2-ndvi-preview/, "NDVI processing uses the existing bounded raster Edge Function");
+assert.match(authApp, /searchSatellite\(/, "GreenTech UI exposes an explicit Sentinel-2 catalogue search");
+assert.match(authApp, /previewNdvi\(/, "GreenTech UI exposes an explicit NDVI preview action");
 assert.match(dataAdapter, /eq\("organization_id", organizationId\)/, "site reads are scoped to the active organization");
 assert.match(dataAdapter, /coordinate_source: hasLatitude \? "user_confirmed"/, "site coordinates require explicit user entry");
 assert.match(html, /Content-Security-Policy/, "the web entrypoint declares a restrictive content policy");
