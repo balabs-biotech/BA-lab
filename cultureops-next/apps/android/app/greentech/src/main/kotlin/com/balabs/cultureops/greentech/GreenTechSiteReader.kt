@@ -18,6 +18,13 @@ internal data class GreenTechSite(
 
 internal data class GreenTechRestResponse(val statusCode: Int, val body: String)
 
+internal data class GreenTechBinaryRestResponse(
+    val statusCode: Int,
+    val png: ByteArray,
+    val contentType: String,
+    val headers: Map<String, String>,
+)
+
 internal interface GreenTechRestTransport {
     fun get(url: String, publishableKey: String, accessToken: String): GreenTechRestResponse
     fun post(
@@ -26,6 +33,12 @@ internal interface GreenTechRestTransport {
         accessToken: String,
         jsonBody: String,
     ): GreenTechRestResponse = throw UnsupportedOperationException("POST is not supported by this transport.")
+    fun postBinary(
+        url: String,
+        publishableKey: String,
+        accessToken: String,
+        jsonBody: String,
+    ): GreenTechBinaryRestResponse = throw UnsupportedOperationException("Binary POST is not supported by this transport.")
 }
 
 /** User-scoped PostgREST reader. RLS remains authoritative; organization_id is an additional scope filter. */
@@ -90,6 +103,41 @@ internal class UrlConnectionGreenTechRestTransport : GreenTechRestTransport {
         accessToken: String,
         jsonBody: String,
     ): GreenTechRestResponse = execute("POST", url, publishableKey, accessToken, jsonBody)
+
+    override fun postBinary(
+        url: String,
+        publishableKey: String,
+        accessToken: String,
+        jsonBody: String,
+    ): GreenTechBinaryRestResponse {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15_000
+            readTimeout = 60_000
+            doOutput = true
+            setRequestProperty("apikey", publishableKey)
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Accept", "image/png")
+        }
+        try {
+            connection.outputStream.use { it.write(jsonBody.toByteArray(Charsets.UTF_8)) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val bytes = stream?.use { it.readBytes() } ?: byteArrayOf()
+            val headers = listOf("X-NDVI-Stats", "X-Image-Date", "X-Image-Source", "X-Geo-Bounds")
+                .mapNotNull { name -> connection.getHeaderField(name)?.let { name to it } }
+                .toMap()
+            return GreenTechBinaryRestResponse(
+                status,
+                bytes,
+                connection.contentType.orEmpty().substringBefore(';').trim(),
+                headers,
+            )
+        } finally {
+            connection.disconnect()
+        }
+    }
 
     private fun execute(
         method: String,
