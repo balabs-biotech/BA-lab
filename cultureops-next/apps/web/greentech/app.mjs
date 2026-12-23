@@ -1,10 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { createGreenTechAuth } from "./auth.mjs";
+import { createGreenTechI18n } from "./i18n.mjs";
 import { buildSatelliteWindow, buildWeatherWindow, createGreenTechData } from "./data.mjs";
 
 const SUPABASE_URL = "https://axcouwiodqsauwnsiotn.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_8H4XRh8V07Hlo0WwdfOXwg_2RXRX992";
 const $ = (selector) => document.querySelector(selector);
+const i18n = createGreenTechI18n();
 const nodes = {
   message: $("#auth-message"), form: $("#auth-form"), identity: $("#auth-identity"),
   account: $("#auth-account"), logout: $("#auth-logout"), connection: $("#connection-state"),
