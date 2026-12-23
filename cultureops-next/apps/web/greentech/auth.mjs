@@ -59,6 +59,7 @@ export function createGreenTechAuth(client, onChange = () => {}) {
     const membershipResult = await client
       .from("organization_members")
       .select("organization_id")
+      .eq("user_id", userResult.data.user.id)
       .limit(2);
     if (currentRevision !== revision) return;
     if (membershipResult.error || !Array.isArray(membershipResult.data)) {
