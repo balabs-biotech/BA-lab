@@ -22,6 +22,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Spinner
+import android.widget.ScrollView
 import android.widget.ArrayAdapter
 import com.balabs.cultureops.shared.AndroidSupabaseSessionFactory
 import com.balabs.cultureops.shared.PasswordSignInResult
