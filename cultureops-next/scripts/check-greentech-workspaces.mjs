@@ -33,7 +33,8 @@ assert.match(html, /aria-label="Navigation GreenTech"/, "GreenTech navigation is
 assert.match(html, /class="status-banner"/, "the interface clearly states that live data is not connected");
 assert.match(html, /class="metric-value">—/, "unavailable live metrics are not fabricated as zero values");
 assert.match(html, /class="site-empty-state"/, "the site register has a useful empty state");
-assert.match(html, /class="satellite-preview"/, "satellite workspace has a dedicated visual preview state");
+assert.match(html, /id="satellite-scenes"/, "satellite workspace exposes a live scene catalogue");
+assert.match(html, /id="ndvi-output"/, "satellite workspace exposes a dedicated NDVI preview surface");
 assert.match(html, /data-ui-version="greentech-console-1"/, "the GreenTech console interface version is explicit");
 assert.match(html, /id="auth-form"/, "GreenTech exposes a dedicated sign-in form");
 assert.match(html, /id="auth-message"[^>]*role="status"/, "authentication feedback is announced accessibly");
