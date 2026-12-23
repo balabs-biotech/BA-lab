@@ -1,0 +1,58 @@
+package com.balabs.cultureops.greentech
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class GreenTechAssistantImportTest {
+    private val validJson = """{
+      "schema":"cultureops.greentech.assistant-import",
+      "version":1,
+      "sites":[{
+        "code":"FERME-01","name":"Ferme familiale","location_type":"farm",
+        "latitude":36.75,"longitude":5.08,
+        "crop":"olivier","area_ha":2.5,"notes":"Goutte à goutte"
+      }]
+    }"""
+
+    @Test fun parsesSiteAndPreservesKnownContext() {
+        val site = GreenTechAssistantImport.parse(validJson).single()
+        assertEquals("FERME-01", site.code)
+        assertEquals("Ferme familiale", site.name)
+        assertEquals(36.75, site.latitude!!, 0.000001)
+        assertEquals(5.08, site.longitude!!, 0.000001)
+        assertEquals("olivier", site.metadata["crop"])
+        assertEquals(2.5, site.metadata["area_ha"])
+    }
+
+    @Test fun allowsSitesWithoutCoordinates() {
+        val json = """{"schema":"cultureops.greentech.assistant-import","version":1,"sites":[{"code":"S1","name":"Serre","location_type":"greenhouse"}]}"""
+        val site = GreenTechAssistantImport.parse(json).single()
+        assertNull(site.latitude)
+        assertNull(site.longitude)
+    }
+
+    @Test fun rejectsInvalidCoordinatesAndUnknownTypes() {
+        val badCoordinates = validJson.replace("36.75", "91")
+        assertThrows(IllegalArgumentException::class.java) { GreenTechAssistantImport.parse(badCoordinates) }
+        val badType = validJson.replace("\"farm\"", "\"factory\"")
+        assertThrows(IllegalArgumentException::class.java) { GreenTechAssistantImport.parse(badType) }
+    }
+
+    @Test fun rejectsOneSidedCoordinatesAndDuplicateCodes() {
+        val oneCoordinate = validJson.replace("\"longitude\":5.08,", "")
+        assertThrows(IllegalArgumentException::class.java) { GreenTechAssistantImport.parse(oneCoordinate) }
+        val duplicate = validJson.replace(
+            "\"sites\":[{",
+            "\"sites\":[{\"code\":\"FERME-01\",\"name\":\"Doublon\"},{",
+        )
+        assertThrows(IllegalArgumentException::class.java) { GreenTechAssistantImport.parse(duplicate) }
+    }
+
+    @Test fun promptIsAvailableInThreeLanguagesAndForbidsInventedData() {
+        assert(GreenTechAssistantImport.prompt("fr").contains("N’invente jamais"))
+        assert(GreenTechAssistantImport.prompt("en").contains("Never invent data"))
+        assert(GreenTechAssistantImport.prompt("ar").contains("لا تختلق"))
+    }
+}
