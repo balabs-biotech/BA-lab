@@ -1,7 +1,6 @@
 package com.balabs.cultureops.greentech
 
 import org.json.JSONObject
-import org.json.JSONArray
 import java.time.LocalDate
 
 internal data class GreenTechAssistantSiteDraft(
