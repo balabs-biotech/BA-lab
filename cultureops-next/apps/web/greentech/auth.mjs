@@ -26,6 +26,7 @@ export function createGreenTechAuth(client, onChange = () => {}) {
 
   async function resolveIdentity() {
     const currentRevision = ++revision;
+    try {
     publish({
       status: "checking",
       email: "",
@@ -86,6 +87,11 @@ export function createGreenTechAuth(client, onChange = () => {}) {
       organizationId,
       message: "Session vérifiée. Accès GreenTech autorisé.",
     });
+    } catch {
+      if (currentRevision === revision) {
+        errorState("Le service d’identité est momentanément indisponible. Réessayez.");
+      }
+    }
   }
 
   async function initialize() {
