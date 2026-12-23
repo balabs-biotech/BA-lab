@@ -200,7 +200,7 @@ export function parseGreenTechAssistantImport(raw) {
     }
     let observedAt = null;
     if (note.observed_at !== undefined && note.observed_at !== null && note.observed_at !== "") {
-      if (typeof note.observed_at !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(note.observed_at)) {
+      if (typeof note.observed_at !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(note.observed_at)) {
         throw new TypeError(`La date de la note ${index + 1} doit utiliser AAAA-MM-JJ.`);
       }
       const date = new Date(`${note.observed_at}T00:00:00.000Z`);
