@@ -282,8 +282,8 @@ async function loadWeather(siteId) {
     renderWeather(result.observations);
     if (result.refreshError) {
       nodes.weatherStatus.textContent = result.observations.length
-        ? `Cache disponible : ${result.observations.length} observation(s). Actualisation indisponible ; données enregistrées affichées.`
-        : "NASA POWER est indisponible et aucune donnée en cache n’a été trouvée.";
+        ? i18n.t("weather.cache", { count: result.observations.length })
+        : i18n.t("weather.unavailable");
     } else {
       nodes.weatherStatus.textContent = `${result.observations.length} observation(s) · ${result.refresh?.cached ? "cache vérifié" : "actualisation terminée"} · NASA POWER / POWER DAILY AGRO · temps solaire local source, horodatage UTC · estimations sur grille, pas des mesures locales.`;
     }
