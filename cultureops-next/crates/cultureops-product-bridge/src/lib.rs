@@ -6,6 +6,8 @@
 
 use cultureops_product_config::{Capability, ProductId, ProductProfile};
 use cultureops_product_runtime::ProductRuntimePolicy;
+use cultureops_core::SessionCredential;
+use cultureops_supabase_adapter::{SupabaseSessionAuthenticationAdapter, UreqSupabaseEdgeFunctionTransport};
 use cultureops_storage_sqlite::SqliteLocalStore;
 use std::ffi::{c_char, CStr, CString};
 use std::path::Path;
@@ -184,6 +186,65 @@ pub unsafe extern "C" fn cultureops_string_free(value: *mut c_char) {
     }
 }
 
+/// Validates a Supabase user session and returns only the derived identity scope.
+/// The access token is used for this request only and is never persisted or logged.
+fn authenticate_supabase_session_json(
+    project_url: &str,
+    publishable_key: &str,
+    access_token: &str,
+) -> String {
+    let result = (|| {
+        let adapter = SupabaseSessionAuthenticationAdapter::new(
+            UreqSupabaseEdgeFunctionTransport::default(),
+            project_url,
+            publishable_key,
+        )
+        .map_err(|_| "invalid_configuration".to_owned())?;
+        let context = adapter
+            .authenticate(&SessionCredential::new(access_token))
+            .map_err(|error| error.to_string())?;
+        Ok::<_, String>(serde_json::json!({
+            "ok": true,
+            "user_id": context.user_id().as_str(),
+            "organization_id": context.organization_id().as_str(),
+        }))
+    })();
+
+    match result {
+        Ok(payload) => payload.to_string(),
+        Err(error) => serde_json::json!({ "ok": false, "error": error }).to_string(),
+    }
+}
+
+#[cfg(test)]
+mod session_bridge_tests {
+    use super::authenticate_supabase_session_json;
+
+    #[test]
+    fn rejects_empty_access_token_without_claiming_an_authenticated_session() {
+        let result = authenticate_supabase_session_json(
+            "https://project.supabase.co",
+            "publishable-key",
+            "",
+        );
+        let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
+        assert_eq!(payload["ok"], false);
+        assert_eq!(payload["error"], "a Supabase access token is required");
+    }
+
+    #[test]
+    fn rejects_invalid_project_configuration_before_network_access() {
+        let result = authenticate_supabase_session_json(
+            "http://remote.example",
+            "publishable-key",
+            "opaque-user-token",
+        );
+        let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
+        assert_eq!(payload["ok"], false);
+        assert_eq!(payload["error"], "invalid_configuration");
+    }
+}
+
 /// JNI entry point used by the shared Android shell.
 ///
 /// The Kotlin declaration lives in
@@ -205,6 +266,38 @@ pub extern "system" fn Java_com_balabs_cultureops_shared_NativeProductBridge_nat
         return std::ptr::null_mut();
     };
     match env.new_string(json) {
+        Ok(value) => value.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+/// JNI entry point for validating an existing Supabase access token.
+/// The host obtains and refreshes the token through its sign-in flow; Rust
+/// validates it and derives organization scope without trusting a client org ID.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_balabs_cultureops_shared_NativeProductBridge_nativeAuthenticateSupabaseSession(
+    mut env: jni::JNIEnv<'_>,
+    _this: jni::objects::JObject<'_>,
+    project_url: jni::objects::JString<'_>,
+    publishable_key: jni::objects::JString<'_>,
+    access_token: jni::objects::JString<'_>,
+) -> jni::sys::jstring {
+    let Ok(project_url) = env.get_string(&project_url) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(publishable_key) = env.get_string(&publishable_key) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(access_token) = env.get_string(&access_token) else {
+        return std::ptr::null_mut();
+    };
+    let result = authenticate_supabase_session_json(
+        &project_url.into(),
+        &publishable_key.into(),
+        &access_token.into(),
+    );
+    match env.new_string(result) {
         Ok(value) => value.into_raw(),
         Err(_) => std::ptr::null_mut(),
     }
