@@ -82,3 +82,9 @@ GreenTech is intended for farmers, farm operators, field teams, and first-time u
 Technical implementation and provenance remain available, but are progressively disclosed rather than required to complete the basic workflow. Labels prioritize everyday terms such as “Mes exploitations”, “Météo & observations”, and “Observer la végétation”. The onboarding explicitly warns that regional satellite estimates do not replace local measurements and that a point-based NDVI preview is not a parcel boundary.
 
 This is an initial usability layer, not a claim of completed accessibility or field-user validation. The next acceptance step is task-based testing with non-technical users, including mobile use, low digital literacy, and Arabic/Darija guidance.
+
+## Multilingual interface foundation
+
+The first Web localization slice supports French, English, and Arabic. A visible language selector changes the core navigation, first-use guide, introductory copy, and sign-in labels. The selected locale is stored as a non-sensitive UI preference; authentication tokens are not stored by this preference mechanism. Arabic sets the document language and right-to-left direction.
+
+This is deliberately a foundation, not yet a claim that every dynamic message and every screen is translated. The next localization pass must cover dynamic loading, validation, empty, success, and error messages, then the remaining static sections. Android localization and Arabic/Darija wording are separate later steps and are not part of this Web foundation change.
