@@ -389,3 +389,57 @@ The Android product is a separate native application module, not a WebView:
 - The UI design phase has not started. The existing application remains a baseline to learn from, not a visual direction already approved for the final product.
 
 Next iteration: inspect the existing Web and Android tests/build checks and the relevant data/state contracts in detail; then consolidate user journeys, missing states, RTL/mobile requirements and component inventory into the final GreenTech design brief. Keep the final brief separate from implementation work. A live device/browser session will still be required for visual and accessibility acceptance.
+
+
+### Iteration 6 — Test coverage, state contracts and verification boundaries
+
+Reviewed the existing GreenTech verification scripts and Android unit-test inventory. This is a source/test inspection; no test suite was executed from this chat environment.
+
+#### Existing Web checks
+
+The repository includes dedicated scripts for:
+- Auth: validates the organization-membership lookup and fails closed when there are zero or multiple organization memberships.
+- Data: validates weather date-window construction, organization-scoped site reads, site creation input validation, explicit coordinate confirmation, NASA POWER refresh/read behavior, Sentinel-2 search parameters and NDVI response parsing.
+- i18n: validates locale selection and persistence, French/English/Arabic document language, Arabic RTL direction, translated dynamic states, interpolation and selected table/variable labels.
+- Workspace structure: validates internal navigation anchors, explicit data-state surfaces, core integration wiring, CSP declaration, no legacy Batch Tracker route, and reduced-motion support in the shared shell.
+- Module syntax: checks JavaScript module parsing.
+
+The current i18n catalogue contains 111 message keys per locale (FR/EN/AR), but only 24 static HTML elements are directly keyed with `data-i18n`. Dynamic messages are also translated through `i18n.t()`; nevertheless, many static labels and explanatory strings remain embedded in HTML, and this explains the observed incomplete coverage. Equal key counts do not prove translation quality or visual fit.
+
+#### Existing Android checks
+
+Three GreenTech reader test classes cover:
+- Site reader: organization filter, coordinate parsing, session/organization validation and RLS denial.
+- Weather reader: NASA POWER refresh followed by scoped observation read, rejected refresh behavior and invalid date windows.
+- Satellite reader: Copernicus catalogue parameters, NDVI PNG/statistics parsing, invalid date/cloud filter rejection and provider failure.
+
+These are useful adapter/contract tests. They do not test the Android screen hierarchy, touch targets, TalkBack labels/order, text scaling, RTL, navigation, lifecycle restoration, screen rotation, offline cache or real network/device rendering.
+
+#### Test coverage matrix for the future UI
+
+| Concern | Existing evidence | Required design-phase acceptance |
+|---|---|---|
+| Auth and organization isolation | Web/Android adapter tests and structural checks | Test full sign-in, expiry, sign-out and protected states on browser/device |
+| Site form validation | Web data tests | Task-based tests for a beginner; Android site creation/edit workflow |
+| Weather and satellite contracts | Web data tests and Android reader tests | UI tests for loading, empty, stale, provider failure, invalid site and retry |
+| French/English/Arabic catalogue | Web i18n tests | Complete static/dynamic translation audit and language-length stress test |
+| RTL | Web test asserts document `dir=rtl` | Browser/device screenshot and interaction tests in RTL; verify icons, tables, date/number fields and navigation |
+| Responsive | CSS breakpoints exist | Real browser tests at narrow widths, tablets and desktop; text scaling/zoom |
+| Accessibility | Semantic landmarks and some status roles; reduced-motion CSS exists | Keyboard, screen reader, focus order, contrast, touch target and native TalkBack checks |
+| Offline | Session offline state and persisted provider records | Explicit offline read, stale timestamp, pending action, retry and reconnect behavior |
+| Motion | Shared shell reduced-motion rule | Verify all chosen motion paths with reduced motion and on low-end Android |
+| Visual regression | None found in inspected GreenTech test inventory | Baseline screenshots for Web and Android after design is approved |
+
+#### CI status observation
+
+The documentation commit `0c378b1` triggered the repository's Rust autoformat workflow; its format job completed successfully. The workflow's validation dispatch was queued at the time of inspection. This is not evidence that GreenTech UI tests or live browser/device acceptance passed. The branch head remained `0c378b1` during this check; no application files were changed by this research iteration.
+
+#### Data and state implications for design
+
+- Keep authentication state, organization scope, provider loading, provider failure, no data, stale data and offline state visually distinct. Never collapse them into one generic “unavailable” badge.
+- Weather must show date range, units, source, resolution and quality; satellite results must show acquisition date, cloud cover, preview status and the regional-not-parcel limitation.
+- The site model needs an explicit un-georeferenced state and a clear coordinate confirmation step; do not silently infer location.
+- When the network fails, already persisted observations may remain readable. The UI must communicate their retrieval time/freshness and must not suggest they are current.
+- A successful API/reader test is not proof that the user understands the result. The UI acceptance criteria must include plain-language comprehension and task completion.
+
+Next iteration: consolidate the findings into the final design brief: user/task journeys, screen map, information hierarchy, navigation model, component inventory, multilingual/RTL behavior, states, visual tokens, motion policy and prioritized implementation phases. Keep unresolved live browser/device validation items explicit. No interface implementation begins in this step.
