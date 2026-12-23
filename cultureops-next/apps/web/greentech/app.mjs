@@ -1,64 +1,258 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { createGreenTechAuth } from "./auth.mjs";
+import { buildWeatherWindow, createGreenTechData } from "./data.mjs";
 
 const SUPABASE_URL = "https://axcouwiodqsauwnsiotn.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_8H4XRh8V07Hlo0WwdfOXwg_2RXRX992";
+const $ = (selector) => document.querySelector(selector);
+const nodes = {
+  message: $("#auth-message"), form: $("#auth-form"), identity: $("#auth-identity"),
+  account: $("#auth-account"), logout: $("#auth-logout"), connection: $("#connection-state"),
+  workspaceTitle: $("#workspace-status-title"), workspaceCopy: $("#workspace-status-copy"),
+  siteStatus: $("#sites-status"), siteList: $("#sites-list"), siteSummary: $("#site-summary"),
+  siteForm: $("#site-form"), weatherSite: $("#weather-site"), weatherLoad: $("#weather-load"),
+  weatherStatus: $("#weather-status"), weatherResults: $("#weather-results"),
+  siteMetric: $("#metric-sites"), observationMetric: $("#metric-observations"),
+};
+const el = (tag, className, text) => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
 
-const message = document.querySelector("#auth-message");
-const form = document.querySelector("#auth-form");
-const identity = document.querySelector("#auth-identity");
-const account = document.querySelector("#auth-account");
-const logout = document.querySelector("#auth-logout");
-const submit = form?.querySelector('button[type="submit"]');
+let activeOrganizationId = "";
+let sites = [];
+let selectedSiteId = "";
+let siteRequest = 0;
+let weatherRequest = 0;
+let data;
+let auth;
 
-function render(state) {
-  if (!message || !form || !identity) return;
-  message.textContent = state.message;
-  message.dataset.state = state.status;
-  form.hidden = state.status === "authenticated";
-  identity.hidden = state.status !== "authenticated";
-  account.textContent = state.status === "authenticated"
-    ? `${state.email || "Compte vérifié"} · organisation autorisée`
-    : "";
-  const busy = ["initializing", "checking", "signing_in", "signing_out"].includes(state.status);
-  if (submit) submit.disabled = busy;
-  if (logout) logout.disabled = busy;
+function clearWorkspace() {
+  nodes.siteStatus.textContent = "Connectez-vous pour consulter les sites de votre organisation.";
+  nodes.siteList.replaceChildren();
+  nodes.siteForm.hidden = true;
+  nodes.weatherSite.replaceChildren(new Option("Aucun site disponible", ""));
+  nodes.weatherSite.disabled = true;
+  nodes.weatherLoad.disabled = true;
+  nodes.weatherStatus.textContent = "Connexion requise.";
+  nodes.weatherResults.replaceChildren();
+  nodes.siteMetric.textContent = "—";
+  nodes.observationMetric.textContent = "—";
+  nodes.siteSummary.replaceChildren(
+    el("div", "empty-cross", "⌖"),
+    el("strong", "", "Votre territoire de travail apparaîtra ici"),
+    el("p", "", "Les sites autorisés apparaîtront après authentification."),
+  );
+  nodes.workspaceTitle.textContent = "Espace GreenTech sécurisé";
+  nodes.workspaceCopy.textContent = "Connectez-vous pour charger les sites et les données environnementales autorisées par votre organisation.";
 }
 
-if (!window.crypto?.subtle || !form || !message || !window.fetch) {
-  if (message) {
-    message.textContent = "Ce navigateur ne permet pas d’établir une session sécurisée.";
-    message.dataset.state = "error";
+function renderAuth(state) {
+  nodes.message.textContent = state.message;
+  nodes.message.dataset.state = state.status;
+  nodes.form.hidden = state.status === "authenticated";
+  nodes.identity.hidden = state.status !== "authenticated";
+  nodes.account.textContent = state.status === "authenticated"
+    ? `${state.email || "Compte vérifié"} · organisation autorisée` : "";
+  const busy = ["initializing", "checking", "signing_in", "signing_out"].includes(state.status);
+  nodes.form.querySelector('button[type="submit"]').disabled = busy;
+  nodes.logout.disabled = busy;
+  nodes.connection.textContent = state.status === "authenticated" ? "Session sécurisée"
+    : state.status === "error" ? "Service indisponible" : "Connexion requise";
+
+  if (state.status === "authenticated" && state.organizationId !== activeOrganizationId) {
+    activeOrganizationId = state.organizationId;
+    nodes.workspaceTitle.textContent = "Espace GreenTech connecté";
+    nodes.workspaceCopy.textContent = "Sites et données environnementales chargés dans le périmètre de votre organisation.";
+    nodes.siteForm.hidden = false;
+    void refreshSites(state.organizationId);
+  } else if (state.status !== "authenticated" && activeOrganizationId) {
+    activeOrganizationId = "";
+    sites = [];
+    selectedSiteId = "";
+    siteRequest++;
+    weatherRequest++;
+    clearWorkspace();
   }
+}
+
+function renderSites(records) {
+  sites = records;
+  nodes.siteMetric.textContent = String(records.length);
+  nodes.siteStatus.textContent = records.length
+    ? `${records.length} site(s) chargé(s) depuis public.locations.`
+    : "Aucun site n’est encore enregistré pour cette organisation.";
+  nodes.siteList.replaceChildren();
+  nodes.weatherSite.replaceChildren(new Option("Choisir un site géoréférencé", ""));
+  let firstMappable = "";
+
+  for (const site of records) {
+    const mapped = site.latitude !== null && site.longitude !== null &&
+      Number.isFinite(Number(site.latitude)) && Number.isFinite(Number(site.longitude));
+    const card = el("article", "site-record");
+    const details = el("div");
+    details.append(el("strong", "", site.name));
+    details.append(el("small", "", `${site.code} · ${site.location_type || "Site"} · ${mapped
+      ? `${Number(site.latitude).toFixed(5)}, ${Number(site.longitude).toFixed(5)}`
+      : "Coordonnées non renseignées"}`));
+    const choose = el("button", "", mapped ? "Voir la météo" : "Coordonnées requises");
+    choose.type = "button";
+    choose.disabled = !mapped;
+    choose.addEventListener("click", () => {
+      nodes.weatherSite.value = site.id;
+      selectedSiteId = site.id;
+      void loadWeather(site.id);
+      $("#observations").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    card.append(details, choose);
+    nodes.siteList.append(card);
+    const option = new Option(`${site.name} · ${site.code}${mapped ? "" : " (sans coordonnées)"}`, site.id);
+    option.disabled = !mapped;
+    nodes.weatherSite.add(option);
+    if (mapped && !firstMappable) firstMappable = site.id;
+  }
+
+  nodes.siteSummary.replaceChildren(
+    el("div", "empty-cross", "⌖"),
+    el("strong", "", records.length ? `${records.length} site(s) dans votre registre` : "Aucun site enregistré"),
+    el("p", "", records.length
+      ? "Les sites proviennent de public.locations et restent isolés par organisation."
+      : "Enregistrez un site ci-dessous. Les coordonnées ne sont jamais déduites automatiquement."),
+  );
+  selectedSiteId = firstMappable;
+  nodes.weatherSite.value = firstMappable;
+  nodes.weatherSite.disabled = !firstMappable;
+  nodes.weatherLoad.disabled = !firstMappable;
+  if (firstMappable) void loadWeather(firstMappable);
+  else nodes.weatherStatus.textContent = records.length
+    ? "Aucun site ne possède de coordonnées confirmées. Renseignez latitude et longitude pour activer NASA POWER."
+    : "Enregistrez un site géoréférencé pour activer NASA POWER.";
+}
+
+async function refreshSites(organizationId) {
+  const request = ++siteRequest;
+  nodes.siteStatus.textContent = "Chargement des sites autorisés…";
+  try {
+    const records = await data.loadSites(organizationId);
+    if (request !== siteRequest || organizationId !== activeOrganizationId) return;
+    renderSites(records);
+  } catch {
+    if (request === siteRequest) nodes.siteStatus.textContent =
+      "Registre indisponible. Vérifiez la connexion et les autorisations RLS.";
+  }
+}
+
+function renderWeather(observations) {
+  nodes.observationMetric.textContent = String(observations.length);
+  nodes.weatherResults.replaceChildren();
+  if (!observations.length) {
+    nodes.weatherResults.append(el("p", "", "Aucune observation NASA POWER disponible pour cette période."));
+    return;
+  }
+  const table = el("table", "weather-table");
+  const thead = document.createElement("thead");
+  const header = document.createElement("tr");
+  for (const label of ["DATE", "VARIABLE", "VALEUR", "QUALITÉ", "SOURCE"]) header.append(el("th", "", label));
+  thead.append(header);
+  table.append(thead);
+  const tbody = document.createElement("tbody");
+  for (const item of observations) {
+    const row = document.createElement("tr");
+    const date = item.observed_at
+      ? new Date(item.observed_at).toLocaleDateString("fr-FR", { timeZone: "UTC" }) : "—";
+    const metadata = item.metadata && typeof item.metadata === "object" ? item.metadata : {};
+    const value = Number.isFinite(Number(item.value))
+      ? `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(Number(item.value))} ${item.unit_code || ""}`.trim() : "—";
+    for (const text of [date, item.variable_code || "—", value, item.quality_flag || "non renseignée",
+      metadata.source_parameter || item.provider_code || "—"]) row.append(el("td", "", text));
+    tbody.append(row);
+  }
+  table.append(tbody);
+  nodes.weatherResults.append(table);
+}
+
+async function loadWeather(siteId) {
+  const site = sites.find(item => item.id === siteId);
+  if (!site || site.latitude === null || site.longitude === null) return;
+  const request = ++weatherRequest;
+  nodes.weatherStatus.textContent = "Vérification du cache et actualisation NASA POWER…";
+  nodes.weatherLoad.disabled = true;
+  try {
+    const result = await data.loadWeather(siteId, buildWeatherWindow());
+    if (request !== weatherRequest || siteId !== selectedSiteId) return;
+    renderWeather(result.observations);
+    if (result.refreshError) {
+      nodes.weatherStatus.textContent = result.observations.length
+        ? `Cache disponible : ${result.observations.length} observation(s). Actualisation indisponible ; données enregistrées affichées.`
+        : "NASA POWER est indisponible et aucune donnée en cache n’a été trouvée.";
+    } else {
+      nodes.weatherStatus.textContent = `${result.observations.length} observation(s) · ${result.refresh?.cached ? "cache vérifié" : "actualisation terminée"} · NASA POWER / POWER DAILY AGRO · estimations sur grille, pas des mesures locales.`;
+    }
+  } catch {
+    if (request !== weatherRequest) return;
+    nodes.weatherStatus.textContent = "Impossible de lire les observations. Vérifiez la session et les autorisations RLS.";
+    nodes.weatherResults.replaceChildren();
+    nodes.observationMetric.textContent = "—";
+  } finally {
+    if (request === weatherRequest) nodes.weatherLoad.disabled = !selectedSiteId;
+  }
+}
+
+if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
+  nodes.message.textContent = "Ce navigateur ne permet pas d’établir une session sécurisée.";
+  nodes.message.dataset.state = "error";
 } else {
   const client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: true,
-      detectSessionInUrl: false,
-    },
+    auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false },
   });
-  const auth = createGreenTechAuth(client, render);
+  data = createGreenTechData(client);
+  auth = createGreenTechAuth(client, renderAuth);
 
-  form.addEventListener("submit", async (event) => {
+  nodes.form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const data = new FormData(form);
-    await auth.signIn(String(data.get("email") || ""), String(data.get("password") || ""));
-    if (auth.getState().status === "authenticated") form.reset();
+    const fields = new FormData(nodes.form);
+    await auth.signIn(String(fields.get("email") || ""), String(fields.get("password") || ""));
+    if (auth.getState().status === "authenticated") nodes.form.reset();
+  });
+  nodes.logout.addEventListener("click", () => void auth.signOut());
+
+  nodes.siteForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!activeOrganizationId) return;
+    const fields = new FormData(nodes.siteForm);
+    const button = nodes.siteForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    nodes.siteStatus.textContent = "Enregistrement du site…";
+    try {
+      await data.createSite(activeOrganizationId, {
+        code: fields.get("code"), name: fields.get("name"),
+        locationType: fields.get("locationType"),
+        latitude: fields.get("latitude"), longitude: fields.get("longitude"),
+      });
+      nodes.siteForm.reset();
+      await refreshSites(activeOrganizationId);
+      nodes.siteStatus.textContent = "Site enregistré dans Supabase.";
+    } catch (error) {
+      nodes.siteStatus.textContent = error instanceof TypeError ? error.message
+        : "Enregistrement refusé. Vérifiez le code du site et les droits de votre compte.";
+    } finally {
+      button.disabled = false;
+    }
   });
 
-  logout?.addEventListener("click", async () => {
-    await auth.signOut();
+  nodes.weatherSite.addEventListener("change", () => {
+    selectedSiteId = nodes.weatherSite.value;
+    nodes.weatherLoad.disabled = !selectedSiteId;
+    if (selectedSiteId) void loadWeather(selectedSiteId);
+  });
+  nodes.weatherLoad.addEventListener("click", () => {
+    if (selectedSiteId) void loadWeather(selectedSiteId);
   });
 
-  void auth.initialize().catch(() => {
-    render({
-      status: "error",
-      message: "Le service d’identité est momentanément indisponible.",
-    });
-  });
-
-  window.addEventListener("pagehide", () => {
-    void auth.dispose();
-  }, { once: true });
+  void auth.initialize().catch(() => renderAuth({
+    status: "error", message: "Le service d’identité est momentanément indisponible.",
+  }));
+  window.addEventListener("pagehide", () => void auth.dispose(), { once: true });
 }
