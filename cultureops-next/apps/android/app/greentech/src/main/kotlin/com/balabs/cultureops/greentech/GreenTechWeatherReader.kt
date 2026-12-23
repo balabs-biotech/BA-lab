@@ -66,13 +66,14 @@ internal class GreenTechWeatherReader(
         }
 
         val encodedLocation = encode(locationId)
+        val rowLimit = (ChronoUnit.DAYS.between(start, end) + 1) * 8
         val query = "select=id,variable_code,value,unit_code,observed_at,quality_flag,spatial_resolution_m,metadata" +
             "&location_id=eq.$encodedLocation" +
             "&provider_code=eq.NASA_POWER" +
             "&dataset_code=eq.POWER_DAILY_AGRO" +
             "&observed_at=gte.${startDate}T00%3A00%3A00.000Z" +
             "&observed_at=lte.${endDate}T23%3A59%3A59.999Z" +
-            "&order=observed_at.asc&limit=${ChronoUnit.DAYS.between(start, end) + 1}*8"
+            "&order=observed_at.asc&limit=$rowLimit"
         val response = transport.get(
             "$baseUrl/rest/v1/environmental_observations?$query",
             publishableKey,
