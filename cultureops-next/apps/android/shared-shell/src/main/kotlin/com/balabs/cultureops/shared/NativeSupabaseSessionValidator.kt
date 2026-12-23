@@ -8,7 +8,7 @@ internal class NativeSupabaseSessionValidator(
     private val projectUrl: String,
     private val publishableKey: String,
     private val authenticate: (String, String, String) -> SupabaseSessionValidationResult =
-        NativeProductBridge::validateSupabaseSession,
+        { url, key, token -> NativeProductBridge.validateSupabaseSession(url, key, token) },
 ) : SupabaseSessionValidator {
     override fun validate(accessToken: String): SessionValidation {
         if (accessToken.isBlank()) return SessionValidation.Rejected
