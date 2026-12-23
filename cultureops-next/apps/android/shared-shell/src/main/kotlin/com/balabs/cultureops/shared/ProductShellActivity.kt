@@ -44,6 +44,16 @@ abstract class ProductShellActivity : Activity() {
         showPage()
     }
 
+    protected fun rustRuntimeReady(): Boolean = runCatching {
+        val profile = NativeProductBridge.nativeProfileJson(productCode)
+        profile?.let { JSONObject(it).optString("display_name") == productName } == true
+    }.getOrDefault(false)
+
+    protected fun localStoreReady(): Boolean = runCatching {
+        NativeProductBridge.nativeOpenLocalStore(filesDir.resolve("cultureops-next.sqlite").absolutePath)
+    }.getOrDefault(false)
+
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(11, 17, 27)
