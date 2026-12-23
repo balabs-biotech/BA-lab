@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createGreenTechAuth } from "../apps/web/greentech/auth.js";
+import { createGreenTechAuth } from "../apps/web/greentech/auth.mjs";
 
 function fakeClient({ user = null, memberships = [], authError = null, membershipError = null } = {}) {
   const events = [];
