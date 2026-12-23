@@ -36,6 +36,6 @@ assert.match(data, /async function loadFieldNotes\(/);
 assert.match(data, /from\("greentech_field_notes"\)/);
 assert.match(app, /data\.createFieldNote\(/);
 assert.match(app, /data\.loadFieldNotes\(/);
-assert.match(app, /field_notes/);
+assert.match(app, /fieldNotes/);
 
 console.log("GreenTech field-note schema, RLS, assistant contract and web persistence verified.");
