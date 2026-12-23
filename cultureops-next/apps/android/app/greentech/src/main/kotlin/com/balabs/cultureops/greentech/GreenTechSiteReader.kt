@@ -108,6 +108,63 @@ internal class GreenTechSiteReader(
         return parseSingleSite(response.body)
     }
 
+    fun createFieldNote(
+        accessToken: String,
+        organizationId: String,
+        locationId: String,
+        title: String,
+        description: String,
+        category: String = "general",
+        observedAt: String? = null,
+        inputMethod: String = "external_llm",
+    ): String {
+        requireSessionAndOrganization(accessToken, organizationId)
+        require(locationId.isNotBlank()) { "An active site is required for a field note." }
+        val cleanTitle = title.trim()
+        val cleanDescription = description.trim()
+        require(cleanTitle.isNotBlank() && cleanTitle.length <= 120 &&
+            cleanDescription.isNotBlank() && cleanDescription.length <= 4000) {
+            "The field note title or description is invalid."
+        }
+        require(listOf(cleanTitle, cleanDescription).none { value -> value.any { it.isISOControl() } }) {
+            "The field note contains invalid control characters."
+        }
+        require(category in setOf("general", "crop", "soil", "water", "weather", "equipment", "other")) {
+            "The field note category is not recognized."
+        }
+        require(inputMethod in setOf("manual", "external_llm")) { "The field note input method is invalid." }
+        val observedAtTimestamp = observedAt?.let { date ->
+            val parsed = runCatching { LocalDate.parse(date) }.getOrElse {
+                throw IllegalArgumentException("The field note date must use YYYY-MM-DD.")
+            }
+            parsed.atStartOfDay().toInstant(ZoneOffset.UTC).toString()
+        }
+        val body = JSONObject()
+            .put("organization_id", organizationId)
+            .put("location_id", locationId)
+            .put("title", cleanTitle)
+            .put("description", cleanDescription)
+            .put("category", category)
+            .put("observed_at", observedAtTimestamp ?: JSONObject.NULL)
+            .put("input_method", inputMethod)
+            .put("metadata", JSONObject().put(
+                "origin",
+                if (inputMethod == "external_llm") "external_llm_user_confirmed" else "manual_user_entered",
+            ))
+        val response = transport.post(
+            "$baseUrl/rest/v1/greentech_field_notes?select=id",
+            publishableKey,
+            accessToken,
+            body.toString(),
+        )
+        if (response.statusCode !in 200..299) throw IOException("The GreenTech field note could not be saved.")
+        return runCatching {
+            val rows = JSONArray(response.body)
+            require(rows.length() == 1)
+            rows.getJSONObject(0).getString("id")
+        }.getOrElse { throw IOException("The field note response is invalid.", it) }
+    }
+
     fun updateCoordinates(
         accessToken: String,
         organizationId: String,
