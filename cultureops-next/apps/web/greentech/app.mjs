@@ -528,7 +528,14 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
     );
     for (const site of batch.sites) {
       const key = site.code.toLocaleLowerCase();
-      if (locationByCode.has(key)) continue;
+      const existing = locationByCode.get(key);
+      if (existing) {
+        if (existing.name.toLocaleLowerCase() !== site.name.toLocaleLowerCase()) {
+          locationByCode.delete(key);
+          failed++;
+        }
+        continue;
+      }
       try {
         const saved = await data.createSite(activeOrganizationId, site);
         locationByCode.set(key, saved);
