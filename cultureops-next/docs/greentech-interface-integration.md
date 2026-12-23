@@ -1,0 +1,71 @@
+# GreenTech interface integration
+
+This document records the first connected Web and Android GreenTech workspaces. It does not change the shared Rust domain model or the other two product applications.
+
+## Product boundaries
+
+- Web entry point: `cultureops-next/apps/web/greentech/`.
+- Android product: `:app:greentech`.
+- Shared native session runtime: `:shared-shell` plus the Rust JNI bridge.
+- Legacy `batch-tracker/` is reference-only and is not imported by either new application.
+
+## Web integration
+
+### Identity
+
+- Supabase Auth uses the publishable key and password grant.
+- The browser client sets `persistSession: false`; session tokens are not written to browser storage.
+- The UI resolves the current user and queries `organization_members` with an explicit `user_id` filter.
+- Exactly one visible organization membership is required. Zero or multiple memberships fail closed.
+- Data requests remain subject to Supabase RLS.
+
+### Sites
+
+- The canonical register is `public.locations`.
+- Reads are filtered by the validated `organization_id`.
+- Site creation is supported in the GreenTech Web workspace.
+- Coordinates may be omitted at creation. Adding or changing coordinates requires explicit latitude and longitude entry; the adapter records `coordinate_source = user_confirmed`.
+- No browser geolocation is inferred or silently stored.
+
+### NASA POWER
+
+- Refresh goes through the existing `nasa-power-agroclimate` Edge Function.
+- Persisted observations are read from `public.environmental_observations`, scoped by location, provider `NASA_POWER`, and dataset `POWER_DAILY_AGRO`.
+- The date window is bounded to 366 days and defaults to the previous 30 completed days.
+- If refresh fails, already persisted observations remain readable.
+- UI shows variable, value, unit, observation date, quality flag, source parameter, and approximate spatial resolution.
+- NASA POWER grid estimates are not described as local sensor measurements.
+
+### Sentinel-2
+
+- Catalogue search uses the existing `copernicus-sentinel-catalogue` Edge Function.
+- Search windows are limited to 180 completed days, with a configurable cloud-cover threshold and result limit.
+- NDVI preview uses the existing `earth-search-sentinel2-ndvi-preview` Edge Function and displays its returned image and statistics.
+- The NDVI preview is an approximate context window around the site's point, not a parcel polygon or yield measurement. The UI identifies this limitation.
+
+## Android integration
+
+- Password grant is handled by `SupabasePasswordAuthClient`.
+- Tokens are passed to `SupabaseSessionOperationRunner.establish`; Rust-backed validation resolves user and organization before the refresh token is persisted in Android Keystore.
+- Access tokens remain in the session coordinator's memory. `executeAuthenticated` passes them only into a worker operation; callbacks receive operation results, not tokens.
+- The GreenTech native screen reads `public.locations` through a user-scoped PostgREST request with an explicit organization filter and RLS.
+- The Environment view invokes `nasa-power-agroclimate` and reads persisted observations for the previous 30 completed days.
+- The native Satellite view is still a follow-up; catalogue and NDVI are connected in Web.
+
+## Automated checks
+
+Web:
+```sh
+node cultureops-next/scripts/check-greentech-workspaces.mjs
+```
+
+Android:
+```sh
+gradle -p cultureops-next/apps/android :shared-shell:testDebugUnitTest :app:greentech:testDebugUnitTest
+```
+
+The CI workflow `.github/workflows/cultureops-greentech-web.yml` checks Web modules and data contracts. The CultureOps Rust Core workflow builds the three Android products and runs shared-shell and GreenTech native unit tests.
+
+## Validation boundary
+
+Unit and structural tests do not replace a live authenticated browser/device run against the configured Supabase project. The live login, tenant RLS behavior, Edge Function deployment, and real site/scene availability must be verified in an authenticated session before declaring end-to-end acceptance.
