@@ -75,7 +75,7 @@ class GreenTechSiteReaderTest {
         assertEquals("site-new", site.id)
         assertNull(site.latitude)
         assertNull(site.longitude)
-        assertTrue(transport.postUrl?.endsWith("/rest/v1/locations") == true)
+        assertTrue(transport.postUrl?.contains("/rest/v1/locations?select=") == true)
         assertTrue(transport.postBody?.contains("\"organization_id\":\"org-1\"") == true)
         assertTrue(transport.postBody?.contains("\"coordinate_source\":null") == true)
     }
