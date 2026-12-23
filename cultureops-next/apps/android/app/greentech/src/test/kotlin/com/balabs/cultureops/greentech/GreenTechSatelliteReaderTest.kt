@@ -34,6 +34,33 @@ class GreenTechSatelliteReaderTest {
         assertEquals(8, request.optInt("limit"))
     }
 
+
+    @Test
+    fun requestsAndParsesNdviPngPreviewWithStatistics() {
+        val transport = RecordingTransport(
+            GreenTechRestResponse(200, """{"ok":true,"scenes":[]}"""),
+            binaryResponse = GreenTechBinaryRestResponse(
+                200,
+                byteArrayOf(1, 2, 3, 4),
+                "image/png",
+                mapOf(
+                    "X-NDVI-Stats" to """{"mean_ndvi":0.42,"valid_pixel_percent":91.5,"cloud_mask_applied":true}""",
+                    "X-Image-Date" to "2026-12-10T10:30:00Z",
+                ),
+            ),
+        )
+        val reader = GreenTechSatelliteReader("https://example.supabase.co", "publishable", transport)
+
+        val preview = reader.previewNdvi("access-token", "site-1", "2026-12-10")
+
+        assertEquals(4, preview.png.size)
+        assertEquals(0.42, preview.meanNdvi!!, 0.00001)
+        assertEquals(91.5, preview.validPixelPercent!!, 0.00001)
+        assertEquals(true, preview.cloudMaskApplied)
+        assertTrue(transport.binaryUrl?.endsWith("/functions/v1/earth-search-sentinel2-ndvi-preview") == true)
+        assertTrue(transport.binaryBody?.contains("\"mode\":\"ndvi\"") == true)
+    }
+
     @Test
     fun rejectsInvalidWindowAndCloudFiltersBeforeNetwork() {
         val transport = RecordingTransport(GreenTechRestResponse(200, """{"ok":true,"scenes":[]}"""))
@@ -58,9 +85,14 @@ class GreenTechSatelliteReaderTest {
         }.isFailure)
     }
 
-    private class RecordingTransport(private val response: GreenTechRestResponse) : GreenTechRestTransport {
+    private class RecordingTransport(
+        private val response: GreenTechRestResponse,
+        private val binaryResponse: GreenTechBinaryRestResponse? = null,
+    ) : GreenTechRestTransport {
         var url: String? = null
         var body: String? = null
+        var binaryUrl: String? = null
+        var binaryBody: String? = null
 
         override fun post(
             url: String,
@@ -71,6 +103,17 @@ class GreenTechSatelliteReaderTest {
             this.url = url
             body = jsonBody
             return response
+        }
+
+        override fun postBinary(
+            url: String,
+            publishableKey: String,
+            accessToken: String,
+            jsonBody: String,
+        ): GreenTechBinaryRestResponse {
+            binaryUrl = url
+            binaryBody = jsonBody
+            return binaryResponse ?: GreenTechBinaryRestResponse(500, byteArrayOf(), "application/json", emptyMap())
         }
 
         override fun get(url: String, publishableKey: String, accessToken: String) =
