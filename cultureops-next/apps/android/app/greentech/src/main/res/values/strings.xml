@@ -120,4 +120,19 @@
     <string name="assistant_import_review">Vérifiez les noms, types et coordonnées avant de confirmer.</string>
     <string name="assistant_valid">%1$d exploitation(s) détectée(s). Vérifiez avant d’importer.</string>
     <string name="assistant_import_notes_result">%1$d note(s) de terrain enregistrée(s).</string>
+    <string name="field_notes_button">Voir le journal de terrain</string>
+    <string name="field_notes_title">Journal de terrain · %1$s</string>
+    <string name="field_notes_loading">Chargement du journal de terrain…</string>
+    <string name="field_notes_empty">Aucune note enregistrée pour ce site.</string>
+    <string name="field_notes_error">Le journal de terrain est indisponible.</string>
+    <string name="field_notes_count">%1$d note(s) de terrain disponibles.</string>
+    <string name="field_notes_origin_external">Déclarée via assistant externe · confirmée par vous</string>
+    <string name="field_notes_origin_manual">Saisie directe dans CultureOps</string>
+    <string name="field_notes_category_general">Général</string>
+    <string name="field_notes_category_crop">Culture</string>
+    <string name="field_notes_category_soil">Sol</string>
+    <string name="field_notes_category_water">Eau</string>
+    <string name="field_notes_category_weather">Météo constatée</string>
+    <string name="field_notes_category_equipment">Équipement</string>
+    <string name="field_notes_category_other">Autre</string>
 </resources>
