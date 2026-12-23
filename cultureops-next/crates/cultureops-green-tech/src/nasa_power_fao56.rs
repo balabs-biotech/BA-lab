@@ -79,6 +79,7 @@ impl NasaPowerFao56Series {
             ("T2M_MAX", "C"),
             ("RH2M", "%"),
             ("WS10M", "m/s"),
+            ("WS2M", "m/s"),
             ("ALLSKY_SFC_SW_DWN", "kW-hr/m^2/day"),
         ];
         let mut indexed: BTreeMap<String, BTreeMap<&str, f64>> = BTreeMap::new();
@@ -123,8 +124,12 @@ impl NasaPowerFao56Series {
                 return Err(NasaPowerFao56Error::MissingParameter);
             }
             let day_of_year = day_of_year(&date).ok_or(NasaPowerFao56Error::InvalidDate)?;
-            let wind_2m = convert_wind_speed_to_two_metres(parameters["WS10M"], 10.0)
-                .map_err(NasaPowerFao56Error::InvalidWeather)?;
+            let wind_2m = if let Some(wind_2m) = parameters.get("WS2M") {
+                *wind_2m
+            } else {
+                convert_wind_speed_to_two_metres(parameters["WS10M"], 10.0)
+                    .map_err(NasaPowerFao56Error::InvalidWeather)?
+            };
             let weather = Fao56DailyWeather::new(
                 parameters["T2M"],
                 parameters["T2M_MIN"],
