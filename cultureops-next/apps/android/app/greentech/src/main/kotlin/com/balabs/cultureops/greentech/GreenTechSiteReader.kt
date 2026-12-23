@@ -39,7 +39,7 @@ internal interface GreenTechRestTransport {
         accessToken: String,
         jsonBody: String,
     ): GreenTechRestResponse = throw UnsupportedOperationException("PATCH is not supported by this transport.")
-        fun postBinary(
+    fun postBinary(
         url: String,
         publishableKey: String,
         accessToken: String,
