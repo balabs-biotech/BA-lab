@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../apps/web/greentech/index.html", import.meta.url), "utf8");
+const shellCss = readFileSync(new URL("../apps/web/shared/product-shell.css", import.meta.url), "utf8");
 const ids = ["sites", "observations", "satellite", "osint", "devices", "history"];
 const nativeBridge = readFileSync(new URL("../apps/android/shared-shell/src/main/kotlin/com/balabs/cultureops/shared/NativeProductBridge.kt", import.meta.url), "utf8");
 assert.match(nativeBridge, /external fun nativeAuthenticateSupabaseSession\(\s*projectUrl: String,\s*publishableKey: String,\s*accessToken: String,\s*\): String\?/, "Android shell exposes the verified Supabase session bridge");
@@ -29,5 +30,5 @@ assert.match(html, /class="metric-value">—<\/span>/, "unavailable live metrics
 assert.match(html, /class="site-empty-state"/, "the site register has a useful empty state");
 assert.match(html, /class="satellite-preview"/, "satellite workspace has a dedicated visual preview state");
 assert.match(html, /data-ui-version="greentech-console-1"/, "the GreenTech console interface version is explicit");
-assert.match(html, /prefers-reduced-motion/, "the shared shell respects reduced motion");
+assert.match(shellCss, /prefers-reduced-motion/, "the shared shell respects reduced motion");
 console.log("GreenTech console structure and truthful disconnected-data states verified.");
