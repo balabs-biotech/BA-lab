@@ -108,8 +108,8 @@ function queryClient({ sites = [], observations = [], refreshData = { ok: true }
   const { client, calls } = queryClient({ refreshData: { ok: true, scenes_found: 1, scenes: [{ id: "scene-1" }] } });
   const data = createGreenTechData(client);
   const result = await data.searchSatellite("site-1", {
-    startDate: "2026-10-01", endDate: "2026-12-01", maxCloudCover: 65, limit: 8,
-  });
+    startDate: "2026-10-01", endDate: "2026-12-01",
+  }, { maxCloudCover: 65, limit: 8 });
   assert.equal(result.scenes_found, 1);
   const call = calls.find(item => item.type === "invoke" && item.name === "copernicus-sentinel-catalogue");
   assert.equal(call.options.body.location_id, "site-1");
