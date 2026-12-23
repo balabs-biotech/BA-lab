@@ -63,6 +63,7 @@ assert.equal(syntax.status, 0, syntax.stderr || "GreenTech app module must parse
 assert.match(shellCss, /prefers-reduced-motion/, "the shared shell respects reduced motion");
 console.log("GreenTech console structure and truthful disconnected-data states verified.");
 
+await import("./check-greentech-i18n.mjs");
 await import("./check-greentech-auth.mjs");
 await import("./check-greentech-data.mjs");
 for (const modulePath of ["../apps/web/greentech/app.mjs", "../apps/web/greentech/auth.mjs", "../apps/web/greentech/data.mjs"]) {
@@ -80,9 +81,10 @@ const i18nModule = readFileSync(new URL("../apps/web/greentech/i18n.mjs", import
 assert.match(html, /id="language-select"/, "GreenTech exposes a user-facing language selector");
 assert.match(html, /data-i18n="nav.sites"/, "navigation labels are translation-keyed");
 assert.match(html, /data-i18n="guide.title"/, "beginner onboarding is translation-keyed");
-assert.match(html, /type="module" src="\.\/i18n\.mjs"/, "the locale runtime is loaded as an ES module");
+assert.match(authApp, /createGreenTechI18n\(\)/, "the application initializes the multilingual interface");
 assert.match(i18nModule, /"fr"/, "French is a supported locale");
 assert.match(i18nModule, /"en"/, "English is a supported locale");
 assert.match(i18nModule, /"ar"/, "Arabic is a supported locale");
 assert.match(i18nModule, /documentRef\.dir\s*=\s*locale\s*===\s*"ar"\s*\?\s*"rtl"\s*:\s*"ltr"/, "Arabic switches the document to right-to-left layout");
-assert.match(i18nModule, /localStorage|storage\.setItem/, "the chosen language preference is persisted");
+assert.match(i18nModule, /storage\?\.setItem/, "the chosen language preference is persisted");
+assert.match(authApp, /from "\.\/i18n\.mjs"/, "the application imports the locale runtime");
