@@ -5,6 +5,9 @@ const html = readFileSync(new URL("../apps/web/greentech/index.html", import.met
 const ids = ["sites", "observations", "satellite", "osint", "devices", "history"];
 const nativeBridge = readFileSync(new URL("../apps/android/shared-shell/src/main/kotlin/com/balabs/cultureops/shared/NativeProductBridge.kt", import.meta.url), "utf8");
 assert.match(nativeBridge, /external fun nativeAuthenticateSupabaseSession\(\s*projectUrl: String,\s*publishableKey: String,\s*accessToken: String,\s*\): String\?/, "Android shell exposes the verified Supabase session bridge");
+assert.match(nativeBridge, /fun validateSupabaseSession\(/, "Android shell provides a typed validation result to product screens");
+const rustBridge = readFileSync(new URL("../crates/cultureops-product-bridge/src/lib.rs", import.meta.url), "utf8");
+assert.match(rustBridge, /Java_com_balabs_cultureops_shared_NativeProductBridge_nativeAuthenticateSupabaseSession/, "Android JNI export matches the Kotlin session bridge");
 assert.doesNotMatch(html, /batch-tracker|legacy-bridge|espace historique/i, "new GreenTech UI must not depend on or link to the legacy application");
 assert.match(html, /application autonome/i, "GreenTech is presented as an independent application");
 assert.doesNotMatch(html, /href="\.\.\/\.\.\/\.\.\/\.\.\/batch-tracker/, "no relative route may escape into Batch Tracker");
