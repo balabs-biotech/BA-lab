@@ -106,4 +106,5 @@
     <string name="session_signed_out">يلزم تسجيل الدخول</string>
     <string name="session_offline">الشبكة غير متاحة  ·  يجب استعادة الجلسة</string>
     <string name="session_reauth">تم رفض الجلسة  ·  يلزم تسجيل الدخول مجدداً</string>
+    <string name="section_sites_desc">مواقع محددة الإحداثيات وملاحظات ميدانية.</string>
 </resources>
