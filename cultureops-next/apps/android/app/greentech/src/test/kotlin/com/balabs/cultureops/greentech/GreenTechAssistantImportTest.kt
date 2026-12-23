@@ -50,6 +50,13 @@ class GreenTechAssistantImportTest {
         assertThrows(IllegalArgumentException::class.java) { GreenTechAssistantImport.parse(duplicate) }
     }
 
+    @Test fun rejectsSiteIdentifiersThatExceedTheDatabaseFormLimits() {
+        val longCode = validJson.replace("FERME-01", "C".repeat(81))
+        assertThrows(IllegalArgumentException::class.java) { GreenTechAssistantImport.parse(longCode) }
+        val longName = validJson.replace("Ferme familiale", "N".repeat(161))
+        assertThrows(IllegalArgumentException::class.java) { GreenTechAssistantImport.parse(longName) }
+    }
+
     @Test fun promptIsAvailableInThreeLanguagesAndForbidsInventedData() {
         assert(GreenTechAssistantImport.prompt("fr").contains("N’invente jamais"))
         assert(GreenTechAssistantImport.prompt("en").contains("Never invent data"))
