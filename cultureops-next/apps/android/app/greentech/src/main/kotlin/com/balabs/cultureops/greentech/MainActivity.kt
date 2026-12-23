@@ -68,6 +68,8 @@ class MainActivity : ProductShellActivity() {
             setPadding(0, dp(18), 0, dp(6))
         })
         container.addView(nativeText("SITES AGRICOLES  ·  CLIMAT  ·  TÉLÉDÉTECTION", 10, accentColor, true))
+        container.addView(nativeText(if (rustRuntimeReady()) "MOTEUR RUST  /  CONNECTÉ" else "MOTEUR RUST  /  INDISPONIBLE", 10, if (rustRuntimeReady()) COPPER else MUTED, true).apply { setPadding(0, dp(16), 0, dp(4)) })
+        container.addView(nativeText(if (localStoreReady()) "STOCKAGE SQLITE  /  PRÊT" else "STOCKAGE SQLITE  /  INDISPONIBLE", 10, if (localStoreReady()) COPPER else MUTED, true))
         container.addView(nativeText(
             "Un espace de travail autonome, relié au moteur Rust partagé et aux services environnementaux.",
             14,
