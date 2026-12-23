@@ -509,6 +509,7 @@ class MainActivity : ProductShellActivity() {
                 categoryLabels,
             )
         }
+        form.addView(nativeText(getString(R.string.field_notes_intro), 12, MUTED, false))
         form.addView(titleInput)
         form.addView(categorySelector)
         form.addView(dateInput)
