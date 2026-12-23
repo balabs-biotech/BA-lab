@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1114">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://axcouwiodqsauwnsiotn.supabase.co; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="description" content="CultureOps GreenTech — console de pilotage environnemental, sites agricoles et télédétection.">
   <title>GreenTech — CultureOps</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -12,6 +13,22 @@
     :root { --product-accent: #91ad79; --product-accent-strong: #b0c891; --product-copper: #bd8a62; }
     .workspace-panel { margin-top: 2.25rem; scroll-margin-top: 2rem; }
     .workspace-panel [role="status"] { border-left: 2px solid var(--product-accent); padding: .8rem 1rem; }
+    .auth-panel { display: grid; grid-template-columns: minmax(0,1fr) minmax(260px,.8fr); gap: 24px; align-items: center; margin: 0 0 22px; padding: 18px 20px; border: 1px solid var(--line); background: rgba(20,29,32,.88); }
+    .auth-copy { display: grid; gap: 7px; }
+    .auth-copy strong { font-size: 12px; font-weight: 620; }
+    .auth-copy p, .auth-message { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.6; }
+    .auth-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; }
+    .auth-field { display: grid; gap: 5px; color: #9da89f; font-size: 8px; letter-spacing: .08em; }
+    .auth-field input { width: 100%; min-width: 0; min-height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 0; outline: none; background: #0e1719; color: var(--ivory); font: inherit; font-size: 11px; }
+    .auth-field input:focus-visible { border-color: var(--product-accent); }
+    .auth-submit, .auth-logout { min-height: 36px; padding: 0 12px; border: 1px solid rgba(145,173,121,.42); border-radius: 0; background: rgba(145,173,121,.09); color: var(--product-accent-strong); font: inherit; font-size: 9px; cursor: pointer; }
+    .auth-identity { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+    .auth-identity[hidden], .auth-form[hidden] { display: none; }
+    .auth-message[data-state="error"] { color: #d3a183; }
+    .auth-message[data-state="authenticated"] { color: var(--product-accent-strong); }
+    @media (max-width: 850px) { .auth-panel { grid-template-columns: 1fr; } .auth-identity { justify-content: flex-start; } }
+    @media (max-width: 560px) { .auth-form { grid-template-columns: 1fr; } .auth-submit, .auth-logout { width: 100%; } }
+
   </style>
 </head>
 <body>
@@ -64,6 +81,29 @@
               <circle cx="102" cy="62" r="3" fill="#91ad79"/><circle cx="241" cy="140" r="3" fill="#91ad79"/>
             </svg>
             <span class="visual-caption">FIELD SIGNAL / BOTANICAL SYSTEMS</span>
+          </div>
+        </section>
+
+
+        <section class="auth-panel" aria-labelledby="auth-title">
+          <div class="auth-copy">
+            <span class="section-kicker">IDENTITÉ / ACCÈS</span>
+            <strong id="auth-title">Connexion à l’espace GreenTech</strong>
+            <p>La session est vérifiée auprès de Supabase. L’organisation est déterminée par les appartenances autorisées par RLS, jamais par une valeur saisie dans le navigateur.</p>
+            <p id="auth-message" class="auth-message" role="status" aria-live="polite" data-state="initializing">Vérification de la session…</p>
+          </div>
+          <form id="auth-form" class="auth-form">
+            <label class="auth-field">ADRESSE E-MAIL
+              <input name="email" type="email" autocomplete="username" required>
+            </label>
+            <label class="auth-field">MOT DE PASSE
+              <input name="password" type="password" autocomplete="current-password" required>
+            </label>
+            <button class="auth-submit" type="submit">Se connecter</button>
+          </form>
+          <div id="auth-identity" class="auth-identity" hidden>
+            <span id="auth-account" class="auth-message"></span>
+            <button id="auth-logout" class="auth-logout" type="button">Se déconnecter</button>
           </div>
         </section>
 
@@ -137,5 +177,7 @@
       </main>
     </div>
   </div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" defer></script>
+  <script type="module" src="app.mjs"></script>
 </body>
 </html>
