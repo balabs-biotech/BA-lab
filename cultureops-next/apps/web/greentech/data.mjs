@@ -68,6 +68,9 @@ export function createGreenTechData(client, options = {}) {
   if (!client?.from || !client?.functions?.invoke) {
     throw new TypeError("Client Supabase incomplet.");
   }
+  const supabaseUrl = String(options.supabaseUrl ?? "").replace(/\/$/, "");
+  const publishableKey = String(options.publishableKey ?? "");
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
 
   async function loadSites(organizationId) {
     if (typeof organizationId !== "string" || !organizationId.trim()) {
@@ -228,5 +231,6 @@ export function createGreenTechData(client, options = {}) {
       bounds: response.headers.get("X-Geo-Bounds"),
     };
   }
-\n  return { loadSites, createSite, loadWeather, searchSatellite, previewNdvi };
+
+  return { loadSites, createSite, loadWeather, searchSatellite, previewNdvi };
 }
