@@ -492,6 +492,9 @@ class MainActivity : ProductShellActivity() {
             maxLines = 6
             gravity = android.view.Gravity.TOP or android.view.Gravity.START
         }
+        val dateInput = nativeField(getString(R.string.field_notes_date_hint)).apply {
+            inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE
+        }
         val categories = listOf("general", "crop", "soil", "water", "weather", "equipment", "other")
         val categoryLabels = listOf(
             R.string.field_notes_category_general, R.string.field_notes_category_crop,
@@ -508,6 +511,7 @@ class MainActivity : ProductShellActivity() {
         }
         form.addView(titleInput)
         form.addView(categorySelector)
+        form.addView(dateInput)
         form.addView(descriptionInput)
         val dialog = AlertDialog.Builder(this)
             .setTitle(getString(R.string.field_notes_add_title))
@@ -532,6 +536,7 @@ class MainActivity : ProductShellActivity() {
                         siteReader.createFieldNote(
                             token, organizationId, site.id, title, description,
                             categories.getOrElse(categorySelector.selectedItemPosition) { "general" },
+                            observedAt = dateInput.text.toString().trim().takeIf { it.isNotEmpty() },
                             inputMethod = "manual",
                         )
                         siteReader.listFieldNotes(token, organizationId, site.id)
