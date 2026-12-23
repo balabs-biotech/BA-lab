@@ -58,6 +58,53 @@ class SupabaseSessionOperationRunnerTest {
         assertEquals("keystore unavailable", (result as SessionOperationResult.Failure).cause.message)
     }
 
+
+    @Test
+    fun authenticatedRequestReceivesAccessTokenOnlyInsideWorkerOperation() {
+        val worker = QueuedExecutor()
+        val callbacks = QueuedExecutor()
+        val coordinator = SupabaseSessionCoordinator(
+            FakeVault("refresh"),
+            FakeAuth(RefreshResult.Success(SessionTokens("access-private", "rotated"))),
+            FakeValidator(SessionValidation.Valid("user", "org")),
+        )
+        val runner = SupabaseSessionOperationRunner(coordinator, worker, callbacks)
+        var sessionResult: SessionOperationResult? = null
+        runner.restore { sessionResult = it }
+        worker.runNext()
+        callbacks.runNext()
+        assertTrue(sessionResult is SessionOperationResult.Success)
+
+        var protectedResult: ProtectedOperationResult<String>? = null
+        runner.executeAuthenticated(
+            operation = { accessToken -> if (accessToken == "access-private") "sites:2" else "wrong-scope" },
+        ) { protectedResult = it }
+        assertEquals(null, protectedResult)
+        worker.runNext()
+        callbacks.runNext()
+
+        assertEquals(ProtectedOperationResult.Success("sites:2"), protectedResult)
+    }
+
+    @Test
+    fun authenticatedRequestIsRejectedWhenNoAccessTokenExists() {
+        val worker = QueuedExecutor()
+        val callbacks = QueuedExecutor()
+        val coordinator = SupabaseSessionCoordinator(
+            FakeVault(null),
+            FakeAuth(),
+            FakeValidator(),
+        )
+        val runner = SupabaseSessionOperationRunner(coordinator, worker, callbacks)
+        var protectedResult: ProtectedOperationResult<String>? = null
+
+        runner.executeAuthenticated(operation = { "must-not-run" }) { protectedResult = it }
+        worker.runNext()
+        callbacks.runNext()
+
+        assertEquals(ProtectedOperationResult.SessionUnavailable, protectedResult)
+    }
+
     private class QueuedExecutor : Executor {
         private val tasks = ArrayDeque<Runnable>()
         val size: Int get() = tasks.size
