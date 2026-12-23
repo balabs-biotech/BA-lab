@@ -10,6 +10,10 @@ const authModule = readFileSync(new URL("../apps/web/greentech/auth.mjs", import
 const dataAdapter = readFileSync(new URL("../apps/web/greentech/data.mjs", import.meta.url), "utf8");
 const assistantImport = readFileSync(new URL("../apps/web/greentech/assistant-import.mjs", import.meta.url), "utf8");
 
+const fieldNotesMigration = readFileSync(new URL("../../supabase/migrations/20261224090000_add_greentech_field_notes.sql", import.meta.url), "utf8");
+const fieldNotesContractTest = readFileSync(new URL("../../supabase/tests/greentech-field-notes-contract.test.mjs", import.meta.url), "utf8");
+
+
 const ids = ["sites", "observations", "satellite", "osint", "devices", "history"];
 const nativeBridge = readFileSync(new URL("../apps/android/shared-shell/src/main/kotlin/com/balabs/cultureops/shared/NativeProductBridge.kt", import.meta.url), "utf8");
 assert.match(nativeBridge, /external fun nativeAuthenticateSupabaseSession\(\s*projectUrl: String,\s*publishableKey: String,\s*accessToken: String,\s*\): String\?/, "Android shell exposes the verified Supabase session bridge");
@@ -176,6 +180,19 @@ assert.match(assistantImport, /latitude and longitude must either both be presen
 assert.match(authApp, /parseGreenTechAssistantImport/, "the application validates the external assistant response");
 assert.match(authApp, /data\.createSite\\(activeOrganizationId, site\\)/, "validated assistant site data uses the existing organization-scoped site writer");
 assert.match(dataAdapter, /metadataInput\\[key\\]/, "validated assistant context is preserved in site metadata");
+
+assert.match(html, /id="field-note-form"/, "GreenTech exposes a user field journal form");
+assert.match(html, /id="field-note-list"/, "GreenTech displays saved field notes");
+assert.match(assistantImport, /"version": 2/, "external assistant prompt uses the extended JSON contract");
+assert.match(assistantImport, /field_notes/, "external assistant contract includes field notes");
+assert.match(authApp, /data\\.createFieldNote\\(/, "assistant field notes are persisted through the GreenTech data adapter");
+assert.match(authApp, /data\\.loadFieldNotes\\(/, "the field journal reads organization-scoped saved notes");
+assert.match(dataAdapter, /from\\("greentech_field_notes"\\)/, "field journal uses its dedicated persistence table");
+assert.match(fieldNotesMigration, /ENABLE ROW LEVEL SECURITY/, "field journal storage is protected by RLS");
+assert.match(fieldNotesMigration, /private\\.is_org_member\\(organization_id\\)/, "field journal access is scoped to organization membership");
+assert.match(fieldNotesMigration, /input_method IN \\('manual', 'external_llm'\\)/, "field journal preserves input provenance");
+assert.match(fieldNotesContractTest, /GreenTech field-note schema/, "field journal schema and import behavior have a dedicated contract test");
+
 
 assert.match(html, /class="plain-guide"/, "the default workspace explains the first steps in plain language");
 assert.match(html, /1\. Ajouter une exploitation/, "the beginner flow starts by adding an agricultural site");
