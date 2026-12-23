@@ -150,7 +150,9 @@ const MESSAGES = Object.freeze({
     "fieldNotes.category.water": "Eau",
     "fieldNotes.category.weather": "Météo ressentie ou constatée",
     "fieldNotes.category.equipment": "Équipement",
-    "fieldNotes.category.other": "Autre"
+    "fieldNotes.category.other": "Autre",
+    "fieldNotes.originExternal": "Déclarée via assistant IA externe · confirmée par vous",
+    "fieldNotes.originManual": "Saisie directement dans CultureOps"
   },
   en: {
     "language.label": "Language",
@@ -300,7 +302,9 @@ const MESSAGES = Object.freeze({
     "fieldNotes.category.water": "Water",
     "fieldNotes.category.weather": "Weather noticed",
     "fieldNotes.category.equipment": "Equipment",
-    "fieldNotes.category.other": "Other"
+    "fieldNotes.category.other": "Other",
+    "fieldNotes.originExternal": "Reported through an external AI assistant · confirmed by you",
+    "fieldNotes.originManual": "Entered directly in CultureOps"
   },
   ar: {
     "language.label": "اللغة",
@@ -450,7 +454,9 @@ const MESSAGES = Object.freeze({
     "fieldNotes.category.water": "المياه",
     "fieldNotes.category.weather": "الطقس الملحوظ",
     "fieldNotes.category.equipment": "المعدات",
-    "fieldNotes.category.other": "أخرى"
+    "fieldNotes.category.other": "أخرى",
+    "fieldNotes.originExternal": "أُدخلت عبر مساعد ذكاء اصطناعي خارجي · وأكدتها أنت",
+    "fieldNotes.originManual": "أُدخلت مباشرة في CultureOps"
   }
 });
 
