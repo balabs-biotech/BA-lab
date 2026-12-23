@@ -81,18 +81,18 @@ class MainActivity : ProductShellActivity() {
     private var signOutButton: Button? = null
     private var sites: List<GreenTechSite> = emptyList()
     private val coordinateEditorState = GreenTechCoordinateEditorState()
-    private var sitesStatus = "Connexion requise pour consulter les sites."
+    private var sitesStatus = getString(R.string.sites_status_default)
     private var siteLoadStartedForOrganization: String? = null
-    private var weatherStatus = "Choisissez un site géoréférencé pour charger NASA POWER."
+    private var weatherStatus = getString(R.string.choose_site_weather)
     private var weatherLoading = false
     private var weatherObservations: List<GreenTechWeatherObservation> = emptyList()
     private var weatherSelectedSiteId: String? = null
-    private var satelliteStatus = "Choisissez un site géoréférencé pour rechercher les scènes."
+    private var satelliteStatus = getString(R.string.choose_site_satellite)
     private var satelliteScenes: List<GreenTechSatelliteScene> = emptyList()
     private var satelliteSelectedSiteId: String? = null
     private var satelliteLoading = false
     private var ndviLoading = false
-    private var ndviStatus = "Choisissez une acquisition pour calculer son NDVI."
+    private var ndviStatus = getString(R.string.choose_acquisition_ndvi)
     private var ndviPreview: GreenTechNdviPreview? = null
 
     override fun renderProductHome(container: LinearLayout): Boolean {
@@ -100,11 +100,11 @@ class MainActivity : ProductShellActivity() {
         container.addView(nativeText("GreenTech", 32, IVORY, true).apply {
             setPadding(0, dp(18), 0, dp(6))
         })
-        container.addView(nativeText("SITES AGRICOLES  ·  CLIMAT  ·  TÉLÉDÉTECTION", 10, accentColor, true))
+        container.addView(nativeText(getString(R.string.home_tagline), 10, accentColor, true))
         container.addView(nativeText(if (rustRuntimeReady()) "MOTEUR RUST  /  CONNECTÉ" else "MOTEUR RUST  /  INDISPONIBLE", 10, if (rustRuntimeReady()) COPPER else MUTED, true).apply { setPadding(0, dp(16), 0, dp(4)) })
         container.addView(nativeText(if (localStoreReady()) "STOCKAGE SQLITE  /  PRÊT" else "STOCKAGE SQLITE  /  INDISPONIBLE", 10, if (localStoreReady()) COPPER else MUTED, true))
         container.addView(nativeText(
-            "Un espace de travail autonome, relié au moteur Rust partagé et aux services environnementaux.",
+            getString(R.string.home_description),
             14,
             MUTED,
             false,
@@ -113,32 +113,32 @@ class MainActivity : ProductShellActivity() {
         statusView = nativeText(sessionDescription(sessionState), 12, accentColor, true)
         container.addView(statusView)
 
-        emailInput = nativeField("Adresse e-mail").apply {
+        emailInput = nativeField(getString(R.string.email_address)).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
             visibility = if (sessionState is SessionState.Authenticated) View.GONE else View.VISIBLE
         }
-        passwordInput = nativeField("Mot de passe").apply {
+        passwordInput = nativeField(getString(R.string.password)).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             visibility = if (sessionState is SessionState.Authenticated) View.GONE else View.VISIBLE
         }
         container.addView(emailInput)
         container.addView(passwordInput)
 
-        signInButton = nativeButton("Se connecter") { submitSignIn() }.apply {
+        signInButton = nativeButton(getString(R.string.sign_in)) { submitSignIn() }.apply {
             visibility = if (sessionState is SessionState.Authenticated) View.GONE else View.VISIBLE
         }
-        signOutButton = nativeButton("Se déconnecter") { submitSignOut() }.apply {
+        signOutButton = nativeButton(getString(R.string.sign_out)) { submitSignOut() }.apply {
             visibility = if (sessionState is SessionState.Authenticated) View.VISIBLE else View.GONE
         }
         container.addView(signInButton)
         container.addView(signOutButton)
 
-        container.addView(nativeText("SITES & PARCELLES", 11, accentColor, true).apply {
+        container.addView(nativeText(getString(R.string.sites_and_plots), 11, accentColor, true).apply {
             setPadding(0, dp(26), 0, dp(8))
         })
         renderSitesSection(container)
 
-        container.addView(nativeText("ESPACES MÉTIER", 11, accentColor, true).apply {
+        container.addView(nativeText(getString(R.string.workspaces), 11, accentColor, true).apply {
             setPadding(0, dp(28), 0, dp(8))
         })
         sections.forEachIndexed { index, section ->
@@ -180,20 +180,20 @@ class MainActivity : ProductShellActivity() {
         })
         val organizationId = (sessionState as? SessionState.Authenticated)?.organizationId
         if (organizationId == null) {
-            container.addView(nativeText("Connectez-vous pour gérer les exploitations.", 13, MUTED, false))
+            container.addView(nativeText(getString(R.string.login_to_manage), 13, MUTED, false))
             return
         }
 
-        container.addView(nativeText("AJOUTER UNE EXPLOITATION", 11, accentColor, true).apply {
+        container.addView(nativeText(getString(R.string.add_farm), 11, accentColor, true).apply {
             setPadding(0, dp(14), 0, dp(8))
         })
         container.addView(nativeText(
-            "Le nom et le code suffisent pour commencer. Les coordonnées pourront être ajoutées ensuite.",
+            getString(R.string.site_create_hint),
             12, MUTED, false,
         ))
-        val nameField = nativeField("Nom de l’exploitation")
-        val codeField = nativeField("Code (ex. FERME-01)")
-        val typeLabels = listOf("Exploitation", "Serre", "Parcelle", "Point de suivi", "Autre")
+        val nameField = nativeField(getString(R.string.site_name))
+        val codeField = nativeField(getString(R.string.site_code))
+        val typeLabels = listOf(getString(R.string.type_farm), getString(R.string.type_greenhouse), getString(R.string.type_plot), getString(R.string.type_monitoring), getString(R.string.type_other))
         val typeCodes = listOf("farm", "greenhouse", "plot", "monitoring", "other")
         val typeSelector = Spinner(this).apply {
             adapter = ArrayAdapter(
@@ -204,18 +204,18 @@ class MainActivity : ProductShellActivity() {
         }
         container.addView(nameField)
         container.addView(codeField)
-        container.addView(nativeText("Type de site", 12, MUTED, false))
+        container.addView(nativeText(getString(R.string.site_type), 12, MUTED, false))
         container.addView(typeSelector)
-        val createButton = nativeButton("Enregistrer l’exploitation") {
+        val createButton = nativeButton(getString(R.string.save_farm)) {
             val name = nameField.text.toString().trim()
             val code = codeField.text.toString().trim()
             val type = typeCodes.getOrElse(typeSelector.selectedItemPosition) { "farm" }
             if (name.isBlank() || code.isBlank()) {
-                sitesStatus = "Renseignez le nom et le code pour continuer."
+                sitesStatus = getString(R.string.create_required)
                 showPage()
                 return@nativeButton
             }
-            sitesStatus = "Enregistrement de l’exploitation…"
+            sitesStatus = getString(R.string.saving_farm)
             showPage()
             sessionRunner.executeAuthenticated(
                 operation = { token ->
@@ -226,12 +226,12 @@ class MainActivity : ProductShellActivity() {
                 when (result) {
                     is ProtectedOperationResult.Success -> {
                         sites = result.value
-                        sitesStatus = "Exploitation enregistrée."
+                        sitesStatus = getString(R.string.farm_saved)
                     }
                     is ProtectedOperationResult.Failure -> sitesStatus =
                         "Enregistrement impossible. Vérifiez le code et vos droits d’accès."
                     ProtectedOperationResult.SessionUnavailable -> sitesStatus =
-                        "Votre session doit être rétablie avant l’enregistrement."
+                        getString(R.string.session_restore)
                 }
                 showPage()
             }
@@ -240,7 +240,7 @@ class MainActivity : ProductShellActivity() {
 
         if (sites.isEmpty()) {
             container.addView(nativeText(
-                "Aucune exploitation enregistrée pour le moment.",
+                getString(R.string.no_farms),
                 13, MUTED, false,
             ).apply { setPadding(0, dp(16), 0, dp(8)) })
         }
@@ -250,7 +250,7 @@ class MainActivity : ProductShellActivity() {
             })
             container.addView(nativeText(
                 "${site.code}  ·  ${site.locationType}  ·  " +
-                    if (site.latitude != null && site.longitude != null) "Coordonnées confirmées" else "Sans coordonnées",
+                    if (site.latitude != null && site.longitude != null) getString(R.string.coordinates_confirmed) else getString(R.string.without_coordinates),
                 11, MUTED, false,
             ))
             if (site.latitude != null && site.longitude != null) {
@@ -261,40 +261,40 @@ class MainActivity : ProductShellActivity() {
             }
             val coordinateEditorExpanded = coordinateEditorState.isExpanded(site.id)
             container.addView(nativeButton(
-                if (coordinateEditorExpanded) "Fermer l’éditeur de position"
-                else if (site.latitude == null || site.longitude == null) "Ajouter une position"
-                else "Modifier la position",
+                if (coordinateEditorExpanded) getString(R.string.close_position_editor)
+                else if (site.latitude == null || site.longitude == null) getString(R.string.add_position)
+                else getString(R.string.edit_position),
             ) {
                 coordinateEditorState.toggle(site.id)
                 showPage()
             })
             if (coordinateEditorState.isExpanded(site.id)) {
-                val latitudeField = nativeField("Latitude (ex. 36.75000)").apply {
+                val latitudeField = nativeField(getString(R.string.latitude)).apply {
                     inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
                     site.latitude?.let { setText(it.toString()) }
                 }
-                val longitudeField = nativeField("Longitude (ex. 5.08000)").apply {
+                val longitudeField = nativeField(getString(R.string.longitude)).apply {
                     inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
                     site.longitude?.let { setText(it.toString()) }
                 }
                 container.addView(nativeText(
-                    "Coordonnées facultatives. Vérifiez-les sur le terrain avant confirmation.",
+                    getString(R.string.coordinate_hint),
                     12, MUTED, false,
                 ))
                 container.addView(latitudeField)
                 container.addView(longitudeField)
-                val saveCoordinates = nativeButton("Confirmer la position") {
+                val saveCoordinates = nativeButton(getString(R.string.confirm_position)) {
                     val latitude = latitudeField.text.toString().trim().toDoubleOrNull()
                     val longitude = longitudeField.text.toString().trim().toDoubleOrNull()
                     if (latitude == null || longitude == null ||
                         !latitude.isFinite() || !longitude.isFinite() ||
                         latitude !in -90.0..90.0 || longitude !in -180.0..180.0
                     ) {
-                        sitesStatus = "Saisissez une latitude et une longitude valides, ensemble."
+                        sitesStatus = getString(R.string.coordinates_pair_invalid)
                         showPage()
                         return@nativeButton
                     }
-                    sitesStatus = "Enregistrement des coordonnées confirmées…"
+                    sitesStatus = getString(R.string.saving_coordinates)
                     showPage()
                     sessionRunner.executeAuthenticated(
                         operation = { token ->
@@ -305,11 +305,11 @@ class MainActivity : ProductShellActivity() {
                         when (result) {
                             is ProtectedOperationResult.Success -> {
                                 sites = result.value
-                                sitesStatus = "Coordonnées enregistrées pour ${site.name}."
+                                sitesStatus = getString(R.string.coordinates_saved, site.name)
                                 coordinateEditorState.close(site.id)
                             }
                             is ProtectedOperationResult.Failure -> sitesStatus =
-                                "Coordonnées non enregistrées. Vérifiez les droits d’accès."
+                                getString(R.string.coordinates_failed)
                             ProtectedOperationResult.SessionUnavailable -> sitesStatus =
                                 "Votre session doit être rétablie avant de confirmer la position."
                         }
@@ -325,16 +325,16 @@ class MainActivity : ProductShellActivity() {
         val email = emailInput?.text?.toString().orEmpty().trim()
         val password = passwordInput?.text?.toString().orEmpty()
         if (email.isBlank() || password.isBlank()) {
-            statusView?.text = "Renseignez votre adresse e-mail et votre mot de passe."
+            statusView?.text = getString(R.string.signin_required)
             return
         }
         signInButton?.isEnabled = false
-        statusView?.text = "Connexion Supabase en cours…"
+        statusView?.text = getString(R.string.signin_in_progress)
         worker.execute {
             when (val result = passwordClient.signIn(email, password)) {
                 is PasswordSignInResult.Success -> sessionRunner.establish(result.tokens, ::handleSessionResult)
                 PasswordSignInResult.Rejected -> callbackExecutor.execute {
-                    statusView?.text = "Connexion refusée. Vérifiez vos identifiants."
+                    statusView?.text = getString(R.string.signin_rejected)
                     signInButton?.isEnabled = true
                 }
                 PasswordSignInResult.NetworkFailure -> callbackExecutor.execute {
@@ -358,7 +358,7 @@ class MainActivity : ProductShellActivity() {
                 if (organizationId == null) {
                     siteLoadStartedForOrganization = null
                     sites = emptyList()
-                    sitesStatus = "Connexion requise pour consulter les sites."
+                    sitesStatus = getString(R.string.sites_status_default)
                     weatherLoading = false
                     weatherObservations = emptyList()
                     weatherSelectedSiteId = null
@@ -444,7 +444,7 @@ class MainActivity : ProductShellActivity() {
             satelliteStatus = "Recherche dans Copernicus Data Space STAC…"
             satelliteScenes = emptyList()
             ndviPreview = null
-            ndviStatus = "Choisissez une acquisition pour calculer son NDVI."
+            ndviStatus = getString(R.string.choose_acquisition_ndvi)
             showPage()
             sessionRunner.executeAuthenticated(
                 operation = { token ->
