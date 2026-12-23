@@ -141,6 +141,9 @@ assert.match(html, /<section id="history"[\s\S]*?id="field-journal"/, "the envir
 assert.doesNotMatch(html.slice(html.indexOf('<section id="observations"'), html.indexOf('<section id="satellite"')), /id="field-journal"/, "the field journal is not duplicated in the weather workspace");
 assert.match(authApp, /fieldNotes\.originExternal/, "field journal identifies imported notes separately from manual declarations");
 assert.match(authApp, /fieldNotes\.originManual/, "field journal identifies manually declared observations");
+assert.match(authApp, /document\.createElement\("time"\)/, "field journal dates use semantic time elements");
+assert.match(authApp, /field-note-origin--manual|field-note-origin--external/, "field journal visually distinguishes manual and external assistant provenance");
+assert.match(html, /\.field-note-origin--manual[\\s\\S]*?\.field-note-origin--external/, "field journal styles provenance states separately");
 assert.match(authApp, /createGreenTechData\(client/, "the authenticated UI composes the Supabase data adapter");
 assert.match(dataAdapter, /from\("locations"\)/, "site register reads the canonical locations table");
 assert.match(dataAdapter, /from\("environmental_observations"\)/, "weather reads persisted environmental observations");
