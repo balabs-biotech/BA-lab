@@ -107,6 +107,16 @@ class MainActivity : ProductShellActivity() {
         container.addView(signInButton)
         container.addView(signOutButton)
 
+        container.addView(nativeText("SITES & PARCELLES", 11, accentColor, true).apply {
+            setPadding(0, dp(26), 0, dp(8))
+        })
+        container.addView(nativeText(sitesStatus, 12, MUTED, false))
+        sites.forEach { site ->
+            container.addView(nativeText(siteLine(site), 13, IVORY, false).apply {
+                setPadding(0, dp(8), 0, dp(8))
+            })
+        }
+
         container.addView(nativeText("ESPACES MÉTIER", 11, accentColor, true).apply {
             setPadding(0, dp(28), 0, dp(8))
         })
@@ -130,12 +140,14 @@ class MainActivity : ProductShellActivity() {
             setPadding(0, dp(22), 0, dp(12))
         })
         when (section.title) {
-            "Sites" -> container.addView(nativeText(
-                "Le registre des sites sera chargé dans cet espace après validation de la session et du périmètre d’organisation.",
-                13,
-                MUTED,
-                false,
-            ))
+            "Sites" -> {
+                container.addView(nativeText(sitesStatus, 12, MUTED, false))
+                sites.forEach { site ->
+                    container.addView(nativeText(siteLine(site), 14, IVORY, false).apply {
+                        setPadding(0, dp(10), 0, dp(10))
+                    })
+                }
+            }
             "Environnement" -> container.addView(nativeText(
                 "NASA POWER : séries quotidiennes, unités, résolution et provenance. Les données restent distinctes des mesures de capteurs.",
                 13,
