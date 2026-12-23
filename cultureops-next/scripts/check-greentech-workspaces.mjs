@@ -67,7 +67,7 @@ assert.match(androidAssistantImportTests, /rejectsInvalidCoordinatesAndUnknownTy
 
 
 const androidResourceKeys = new Set(stringNames(androidStringsFr));
-for (const [, key] of androidGreenTechActivity.matchAll(/R\.string\.([a-zA-Z0-9_]+)/g)) {
+for (const [, key] of androidGreenTechActivity.matchAll(/(?<!android\.)R\.string\.([a-zA-Z0-9_]+)/g)) {
   assert.ok(androidResourceKeys.has(key), `Android GreenTech references an existing localized resource: ${key}`);
 }
 for (const key of ["weather_heading", "weather_load_30", "weather_summary", "satellite_heading", "satellite_search_90", "satellite_scene_summary", "ndvi_context", "session_offline"]) {
