@@ -136,7 +136,7 @@ impl<T: SupabaseRestTransport> SessionAuthenticationPort
         let rows = memberships
             .as_array()
             .ok_or(SupabaseSessionAuthenticationError::InvalidMembershipResponse)?;
-        let organization_id = match rows {
+        let organization_id = match rows.as_slice() {
             [] => return Err(SupabaseSessionAuthenticationError::NoOrganizationMembership),
             [row] => row
                 .get("organization_id")
