@@ -118,6 +118,7 @@ jobs:
           node scripts/check-i18n.mjs
           node scripts/test-environmental-fallback.mjs
           node scripts/test-greentech-ndvi-chart.mjs
+          node cultureops-next/scripts/check-greentech-workspaces.mjs
           node scripts/test-laboratory-measurement-history-ui.mjs
           node scripts/test-workspace-visual-system.mjs
           node --check batch-tracker/cultureops-pixi-scenes.js
