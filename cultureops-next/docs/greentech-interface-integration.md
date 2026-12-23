@@ -50,8 +50,8 @@ This document records the first connected Web and Android GreenTech workspaces. 
 - Access tokens remain in the session coordinator's memory. `executeAuthenticated` passes them only into a worker operation; callbacks receive operation results, not tokens.
 - The GreenTech native screen reads `public.locations` through a user-scoped PostgREST request with an explicit organization filter and RLS.
 - The Environment view invokes `nasa-power-agroclimate` and reads persisted observations for the previous 30 completed days.
-- The Satellite view searches the Copernicus Sentinel-2 L2A catalogue for the previous 90 completed days and opens sanitized Copernicus browser links. Native NDVI raster preview remains Web-only.
-- Native Sentinel-2 catalogue discovery is connected. NDVI raster preview is currently available in Web; native image rendering remains a follow-up.
+- The Satellite view searches the Copernicus Sentinel-2 L2A catalogue for the previous 90 completed days, opens sanitized Copernicus browser links, and requests NDVI PNG previews from Earth Search / AWS Open Data.
+- Native Sentinel-2 catalogue discovery and NDVI PNG rendering are connected. The preview remains a regional context window around the site point, not a parcel polygon.
 
 ## Automated checks
 
