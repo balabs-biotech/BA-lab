@@ -123,6 +123,7 @@
     <string name="field_notes_add">Ajouter une note</string>
     <string name="field_notes_add_title">Nouvelle note de terrain</string>
     <string name="field_notes_title_hint">Titre court</string>
+    <string name="field_notes_date_hint">Date de l’observation (facultatif · AAAA-MM-JJ)</string>
     <string name="field_notes_description_hint">Décrivez ce que vous avez réellement observé…</string>
     <string name="field_notes_save">Enregistrer</string>
     <string name="field_notes_required">Ce champ est obligatoire.</string>
