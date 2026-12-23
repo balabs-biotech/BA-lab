@@ -44,6 +44,24 @@ function validateSite(input) {
       throw new TypeError("Les coordonnées géographiques sont invalides.");
     }
   }
+  const metadataInput = input.metadata && typeof input.metadata === "object" && !Array.isArray(input.metadata)
+    ? input.metadata : {};
+  const metadata = {};
+  for (const key of ["crop", "soil_type", "irrigation", "planting_date", "notes"]) {
+    const value = metadataInput[key];
+    if (value === undefined || value === null || value === "") continue;
+    if (typeof value !== "string" || value.length > 500 || /[\\u0000-\\u001f\\u007f]/.test(value)) {
+      throw new TypeError(`La métadonnée ${key} est invalide.`);
+    }
+    metadata[key] = value.trim();
+  }
+  if (metadataInput.area_ha !== undefined && metadataInput.area_ha !== null) {
+    const area = Number(metadataInput.area_ha);
+    if (!Number.isFinite(area) || area <= 0 || area > 1_000_000) {
+      throw new TypeError("La surface doit être un nombre positif en hectares.");
+    }
+    metadata.area_ha = area;
+  }
   return {
     code,
     name,
@@ -51,7 +69,7 @@ function validateSite(input) {
     latitude,
     longitude,
     coordinate_source: hasLatitude ? "user_confirmed" : null,
-    metadata: {},
+    metadata,
   };
 }
 
