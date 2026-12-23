@@ -187,6 +187,7 @@ assert.match(html, /id="field-note-list"/, "GreenTech displays saved field notes
 assert.match(assistantImport, /"version": 2/, "external assistant prompt uses the extended JSON contract");
 assert.match(assistantImport, /field_notes/, "external assistant contract includes field notes");
 assert.match(assistantImport, /version === 2 && !Array\.isArray\(rawNotes\)/, "web rejects version-two payloads that omit the field_notes array");
+assert.match(androidAssistantImport, /root\.optJSONArray\("field_notes"\)[\s\S]*?throw IllegalArgumentException/, "Android rejects version-two payloads that omit the field_notes array");
 assert.match(authApp, /data\.createFieldNote\(/, "assistant field notes are persisted through the GreenTech data adapter");
 assert.match(authApp, /data\.loadFieldNotes\(/, "the field journal reads organization-scoped saved notes");
 assert.match(html, /fieldNotes\.intro/, "the web field journal explains that notes are reported observations");
