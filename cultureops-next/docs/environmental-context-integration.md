@@ -4,7 +4,9 @@
 
 CultureOps Next must carry forward the environmental intelligence already implemented in the legacy `batch-tracker/` application. This is a migration of existing product capability, not a new standalone OSINT or satellite project.
 
-The legacy implementation remains in the repository and is the functional reference. CultureOps Next will expose the same capabilities through its Rust-first domain/application boundaries and the existing Supabase provider functions. The old UI is not copied wholesale and the Rust core must not acquire HTTP, Supabase, browser, or raster-processing dependencies.
+The legacy implementation is a temporary migration reference only. It is not a runtime dependency, navigation destination, shared frontend module, or permanent fallback for CultureOps Next. CultureOps Next must expose the required capabilities through its own Rust-first domain/application boundaries and its own application UI, reusing provider services and data contracts where appropriate. The old UI is not copied wholesale and the Rust core must not acquire HTTP, Supabase, browser, or raster-processing dependencies.
+
+**Decommission target:** after feature parity, data continuity, authorization, offline/cache behavior and production monitoring have been verified in CultureOps Next, the legacy Batch Tracker UI and its obsolete frontend assets are to be removed. Provider Edge Functions, schemas and scheduled jobs are assessed independently: retain only services still called by CultureOps Next or other explicitly supported products. Never delete a shared provider or data resource merely because its old UI is retired.
 
 ## Existing implementation in this repository
 
@@ -65,7 +67,7 @@ Do not recreate the providers or introduce a second data-ingestion stack:
 - Reuse `copernicus-sentinel-catalogue` for Sentinel-2 scene discovery.
 - Reuse `earth-search-sentinel2-ndvi-preview` for the existing on-demand NDVI preview path.
 
-The new application adapter should call these existing functions using the authenticated session and existing Supabase project. Do not put service-role/secret keys in the Rust client, browser, Android package, or local database. Do not assume a credential exists merely because the function source exists; verify deployed function configuration and runtime access before claiming an operational provider path.
+The new application adapter should call the required provider functions using the authenticated session and configured Supabase project. This is reuse of backend service contracts, not reuse of the legacy frontend. CultureOps Next must own its routes, screens, state, authorization flow, caching and error presentation. No link or redirect to Batch Tracker may be required for a user to complete a Green Tech workflow. Do not put service-role/secret keys in the Rust client, browser, Android package, or local database. Do not assume a credential exists merely because the function source exists; verify deployed function configuration and runtime access before claiming an operational provider path.
 
 ## Implementation sequence
 
@@ -76,6 +78,7 @@ The new application adapter should call these existing functions using the authe
 5. **Local cache and sync** — cache external records with source identity and freshness metadata. Re-fetch idempotently; do not enqueue remote provider estimates as user-authored measurements. Offline views show last retrieval time and stale/unavailable state.
 6. **UI parity** — rebuild the legacy environmental panel in the new application after domain and adapter contracts are stable: historical weather charts, humidity/UV context, scene discovery, satellite preview and NDVI context.
 7. **Verification** — contract tests for units, provenance, bounds, stale cache, provider errors, unauthorized location access, cloud/quality filtering, and parity against known legacy response fixtures.
+8. **Legacy decommission** — confirm each required workflow can be completed entirely in CultureOps Next; confirm all live consumers of Edge Functions, tables, scheduled jobs and storage; migrate any remaining consumer; remove Batch Tracker UI links and assets; then remove only backend resources proven obsolete. Run regression tests after removal.
 
 ## Non-goals and safeguards
 
@@ -121,3 +124,16 @@ Le terme OSINT doit être traité comme une capacité de collecte et de qualific
 ### État de compartimentation
 
 Le modèle environnemental, les types de requête, la validation de période et le port fournisseur sont désormais extraits dans le crate `cultureops-green-tech`, avec leurs tests. Le port de lecture transactionnel reste dans `cultureops-core` comme frontière applicative, car il dépend de `ApplicationContext` et `ApplicationTransaction`. `cultureops-core` ré-exporte encore temporairement les types Green Tech pour préserver la compatibilité des consommateurs historiques ; cette passerelle devra être supprimée lorsque les cas d'usage seront migrés. Les fonctions Edge ne sont pas encore connectées au nouveau client. L'extraction de Mycologie et Laboratoire reste à faire.
+
+
+## Independence and retirement contract
+
+The legacy Batch Tracker / Green Tech application is not part of the target runtime architecture. Its code may be consulted during migration for behavior, provider request shapes, validation rules and known-good fixtures. It must not be loaded, embedded, linked as an operational fallback, or imported by the new Green Tech application.
+
+Retirement is deliberate and staged:
+- **Now:** keep the legacy source available to developers as a read-only functional reference; new Green Tech UI has no route into it.
+- **Before retirement:** complete the new UI and backend integrations, validate authenticated workflows and organization/location isolation, prove cached and provider-error states, and compare outputs with legacy fixtures.
+- **At retirement:** remove legacy UI and frontend-only assets after confirming no other product still uses them. Inventory backend functions, database tables, cron jobs and shared secrets separately; migrate or explicitly retire each consumer before deletion.
+- **After retirement:** CI must test CultureOps Next Green Tech independently and must not require the Batch Tracker UI to exist.
+
+The temporary bridge introduced during early migration was removed. Its presence must not be reintroduced as a substitute for unfinished native functionality.
