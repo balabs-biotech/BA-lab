@@ -68,4 +68,11 @@ assert.equal(i18n.t("site.chooseWeather"), "Voir la météo", "site actions are 
 assert.equal(i18n.t("weather.table.date"), "DATE", "weather table headings are translated");
 assert.equal(i18n.t("weather.variable.air_temperature_mean"), "Température moyenne de l’air", "weather variable names are translated");
 assert.equal(i18n.t("ndvi.validPixels", { value: "98 %" }), "Pixels valides : 98 %", "NDVI statistics are translated");
+i18n.setLocale("fr");
+assert.equal(i18n.t("assistant.copyPrompt"), "Copier le prompt", "assistant prompt action is translated into French");
+i18n.setLocale("en");
+assert.equal(i18n.t("assistant.copyPrompt"), "Copy the prompt", "assistant prompt action is translated into English");
+i18n.setLocale("ar");
+assert.equal(i18n.t("assistant.copyPrompt"), "نسخ التعليمات", "assistant prompt action is translated into Arabic");
+
 console.log("GreenTech locale selection, dynamic messages, interpolation, persistence and RTL behavior verified.");
