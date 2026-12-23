@@ -11,6 +11,8 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Spinner
+import android.widget.ArrayAdapter
 import com.balabs.cultureops.shared.AndroidSupabaseSessionFactory
 import com.balabs.cultureops.shared.PasswordSignInResult
 import com.balabs.cultureops.shared.ProtectedOperationResult
@@ -23,6 +25,8 @@ import com.balabs.cultureops.shared.SupabaseSessionOperationRunner
 import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 class MainActivity : ProductShellActivity() {
     override val productName = "CultureOps GreenTech"
@@ -42,7 +46,7 @@ class MainActivity : ProductShellActivity() {
     private val callbackExecutor = Executor { command ->
         Handler(Looper.getMainLooper()).post(command)
     }
-    private val siteReader by lazy {
+    private val weatherReader by lazy {\n        GreenTechWeatherReader(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY)\n    }\n    private val siteReader by lazy {
         GreenTechSiteReader(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY)
     }
     private val passwordClient by lazy {
@@ -67,7 +71,7 @@ class MainActivity : ProductShellActivity() {
     private var signOutButton: Button? = null
     private var sites: List<GreenTechSite> = emptyList()
     private var sitesStatus = "Connexion requise pour consulter les sites."
-    private var siteLoadStartedForOrganization: String? = null
+    private var siteLoadStartedForOrganization: String? = null\n    private var weatherStatus = "Choisissez un site géoréférencé pour charger NASA POWER."\n    private var weatherObservations: List<GreenTechWeatherObservation> = emptyList()\n    private var weatherSelectedSiteId: String? = null
 
     override fun renderProductHome(container: LinearLayout): Boolean {
         container.addView(nativeText("BA LABS  /  CULTUREOPS NEXT", 11, COPPER, true))
@@ -148,12 +152,7 @@ class MainActivity : ProductShellActivity() {
                     })
                 }
             }
-            "Environnement" -> container.addView(nativeText(
-                "NASA POWER : séries quotidiennes, unités, résolution et provenance. Les données restent distinctes des mesures de capteurs.",
-                13,
-                MUTED,
-                false,
-            ))
+            "Environnement" -> renderWeatherSection(container)
             "Satellite" -> container.addView(nativeText(
                 "Sentinel-2 L2A : catalogue des acquisitions, couverture nuageuse et calcul NDVI à la demande.",
                 13,
@@ -238,6 +237,82 @@ class MainActivity : ProductShellActivity() {
                 signInButton?.isEnabled = true
                 signOutButton?.isEnabled = true
             }
+        }
+    }
+
+
+    private fun renderWeatherSection(container: LinearLayout) {
+        container.addView(nativeText(
+            "NASA POWER · HISTORIQUE QUOTIDIEN · DONNÉES ESTIMÉES SUR GRILLE",
+            10,
+            accentColor,
+            true,
+        ))
+        val mappedSites = sites.filter { it.latitude != null && it.longitude != null }
+        if (mappedSites.isEmpty()) {
+            container.addView(nativeText(
+                "Aucun site géoréférencé n’est disponible. Confirmez les coordonnées dans le registre Web avant de charger les séries météo.",
+                13,
+                MUTED,
+                false,
+            ))
+            return
+        }
+        val names = mappedSites.map { "${it.name} · ${it.code}" }
+        val selector = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, names)
+            val selected = mappedSites.indexOfFirst { it.id == weatherSelectedSiteId }
+            setSelection(if (selected >= 0) selected else 0)
+        }
+        container.addView(selector)
+        container.addView(nativeText(weatherStatus, 12, MUTED, false).apply {
+            setPadding(0, dp(12), 0, dp(10))
+        })
+        val loadButton = nativeButton("Charger les 30 derniers jours") {
+            val site = mappedSites.getOrNull(selector.selectedItemPosition) ?: return@nativeButton
+            weatherSelectedSiteId = site.id
+            val end = LocalDate.now(ZoneOffset.UTC).minusDays(1)
+            val start = end.minusDays(29)
+            weatherStatus = "Vérification du cache et actualisation NASA POWER…"
+            weatherObservations = emptyList()
+            showPage()
+            sessionRunner.executeAuthenticated(
+                operation = { token ->
+                    weatherReader.load(token, site.id, start.toString(), end.toString())
+                },
+            ) { result ->
+                when (result) {
+                    is ProtectedOperationResult.Success -> {
+                        weatherObservations = result.value
+                        weatherStatus = "${weatherObservations.size} observation(s) · ${start} → ${end} · NASA POWER · résolution indicative, pas une mesure locale."
+                    }
+                    is ProtectedOperationResult.Failure -> {
+                        weatherStatus = "NASA POWER indisponible. Vérifiez la connexion, les droits et les coordonnées du site."
+                    }
+                    ProtectedOperationResult.SessionUnavailable -> {
+                        weatherStatus = "Une session validée est requise pour lire les observations."
+                    }
+                }
+                showPage()
+            }
+        }
+        container.addView(loadButton)
+        weatherObservations.forEach { observation ->
+            val value = observation.value?.let { String.format(java.util.Locale.FRANCE, "%.2f", it) }
+                ?: "—"
+            val resolution = observation.spatialResolutionMeters?.let { " · ≈ ${(it / 1000).toInt()} km" }.orEmpty()
+            container.addView(nativeText(
+                "${observation.variableCode}  ·  $value ${observation.unitCode}  ·  ${observation.observedAt.take(10)}$resolution",
+                12,
+                IVORY,
+                false,
+            ).apply { setPadding(0, dp(8), 0, dp(8)) })
+            container.addView(nativeText(
+                "${observation.sourceParameter}  ·  ${observation.qualityFlag}",
+                9,
+                MUTED,
+                false,
+            ))
         }
     }
 
