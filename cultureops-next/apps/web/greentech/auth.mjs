@@ -67,7 +67,7 @@ export function createGreenTechAuth(client, onChange = () => {}) {
       return;
     }
     if (membershipResult.data.length === 0) {
-      errorState("Ce compte ne possède aucune appartenance à une organisation CultureOps.");
+      errorState("Ce compte n’est rattaché à aucune organisation CultureOps.");
       return;
     }
     if (membershipResult.data.length !== 1) {
