@@ -437,4 +437,20 @@ mod tests {
             Err(NasaPowerFao56Error::DuplicateDate)
         );
     }
+    #[test]
+    fn accepts_nasa_power_two_metre_wind_without_height_conversion() {
+        let mut values = normalized();
+        values.retain(|value| value.parameter_code() != "WS10M");
+        values.push(NasaPowerDailyValue::from_observation(
+            "20260629",
+            "WS2M",
+            "m/s",
+            Some(2.0),
+        ));
+        let series = NasaPowerFao56Series::from_daily_values(&values, 100.0, 36.75).unwrap();
+        assert_eq!(series.day_count(), 3);
+        assert!(series.reference_et0_mm_day().unwrap()[0] > 0.0);
+    }
+
+
 }
