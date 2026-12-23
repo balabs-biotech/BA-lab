@@ -32,3 +32,5 @@ assert.match(html, /class="satellite-preview"/, "satellite workspace has a dedic
 assert.match(html, /data-ui-version="greentech-console-1"/, "the GreenTech console interface version is explicit");
 assert.match(shellCss, /prefers-reduced-motion/, "the shared shell respects reduced motion");
 console.log("GreenTech console structure and truthful disconnected-data states verified.");
+
+await import("./check-greentech-auth.mjs");
