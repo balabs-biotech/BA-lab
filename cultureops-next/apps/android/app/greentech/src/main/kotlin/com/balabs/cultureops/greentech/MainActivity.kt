@@ -444,10 +444,51 @@ class MainActivity : ProductShellActivity() {
                 is ProtectedOperationResult.Success -> {
                     val notes = result.value
                     sitesStatus = getString(R.string.field_notes_count, notes.size)
-                    val message = if (notes.isEmpty()) {
-                        getString(R.string.field_notes_empty)
-                    } else {
-                        notes.joinToString("\n\n") { note ->
+                    val categories = listOf("all", "general", "crop", "soil", "water", "weather", "equipment", "other")
+                    val categoryLabels = listOf(
+                        R.string.field_notes_filter_all,
+                        R.string.field_notes_category_general, R.string.field_notes_category_crop,
+                        R.string.field_notes_category_soil, R.string.field_notes_category_water,
+                        R.string.field_notes_category_weather, R.string.field_notes_category_equipment,
+                        R.string.field_notes_category_other,
+                    ).map { getString(it) }
+                    val origins = listOf("all", "manual", "external_llm")
+                    val originLabels = listOf(
+                        R.string.field_notes_filter_all,
+                        R.string.field_notes_filter_manual,
+                        R.string.field_notes_filter_external,
+                    ).map { getString(it) }
+                    val form = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(20), dp(8), dp(20), dp(4))
+                    }
+                    form.addView(nativeText(getString(R.string.field_notes_filter_category), 13, MUTED, false))
+                    val categorySelector = Spinner(this).apply {
+                        adapter = ArrayAdapter(
+                            this@MainActivity, android.R.layout.simple_spinner_dropdown_item, categoryLabels,
+                        )
+                    }
+                    form.addView(categorySelector)
+                    form.addView(nativeText(getString(R.string.field_notes_filter_origin), 13, MUTED, false))
+                    val originSelector = Spinner(this).apply {
+                        adapter = ArrayAdapter(
+                            this@MainActivity, android.R.layout.simple_spinner_dropdown_item, originLabels,
+                        )
+                    }
+                    form.addView(originSelector)
+                    val list = nativeText("", 14, Color.WHITE, false).apply {
+                        setPadding(0, dp(12), 0, dp(8))
+                    }
+                    form.addView(list)
+                    fun renderFilteredNotes() {
+                        val visible = filterGreenTechFieldNotes(
+                            notes,
+                            categories.getOrElse(categorySelector.selectedItemPosition) { "all" },
+                            origins.getOrElse(originSelector.selectedItemPosition) { "all" },
+                        )
+                        list.text = if (visible.isEmpty()) {
+                            getString(R.string.field_notes_filtered_empty)
+                        } else visible.joinToString("\n\n") { note ->
                             val category = when (note.category) {
                                 "crop" -> getString(R.string.field_notes_category_crop)
                                 "soil" -> getString(R.string.field_notes_category_soil)
@@ -463,9 +504,22 @@ class MainActivity : ProductShellActivity() {
                             "${note.title}\n${note.description}\n$category · ${note.observedAt?.substringBefore('T') ?: "—"}\n$origin"
                         }
                     }
+                    categorySelector.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                        override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+                        override fun onItemSelected(
+                            parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long,
+                        ) = renderFilteredNotes()
+                    }
+                    originSelector.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                        override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+                        override fun onItemSelected(
+                            parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long,
+                        ) = renderFilteredNotes()
+                    }
+                    renderFilteredNotes()
                     AlertDialog.Builder(this)
                         .setTitle(getString(R.string.field_notes_title, site.name))
-                        .setMessage(message)
+                        .setView(form)
                         .setNeutralButton(getString(R.string.field_notes_add)) { _, _ ->
                             showCreateFieldNoteDialog(site, organizationId)
                         }
@@ -483,7 +537,6 @@ class MainActivity : ProductShellActivity() {
             showPage()
         }
     }
-
 
     private fun showCreateFieldNoteDialog(site: GreenTechSite, organizationId: String) {
         val form = LinearLayout(this).apply {
