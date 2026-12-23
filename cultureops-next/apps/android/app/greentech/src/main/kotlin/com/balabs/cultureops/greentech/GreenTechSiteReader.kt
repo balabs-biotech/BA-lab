@@ -148,11 +148,7 @@ internal class GreenTechSiteReader(
     }
 
     fun list(accessToken: String, organizationId: String): List<GreenTechSite> {
-        require(accessToken.isNotBlank()) { "An authenticated access token is required." }
-        require(organizationId.isNotBlank()) { "An active organization is required." }
-        require(baseUrl.startsWith("https://") && publishableKey.isNotBlank()) {
-            "Supabase project configuration is invalid."
-        }
+        requireSessionAndOrganization(accessToken, organizationId)
         val encodedOrganization = URLEncoder.encode(organizationId, Charsets.UTF_8.name())
         val query = "select=id,name,code,location_type,latitude,longitude" +
             "&organization_id=eq.$encodedOrganization&order=name.asc"
@@ -223,7 +219,6 @@ internal class UrlConnectionGreenTechRestTransport : GreenTechRestTransport {
             setRequestProperty("apikey", publishableKey)
             setRequestProperty("Authorization", "Bearer $accessToken")
             setRequestProperty("Content-Type", "application/json")
-            setRequestProperty("Prefer", "return=representation")
             setRequestProperty("Accept", "image/png")
         }
         try {
