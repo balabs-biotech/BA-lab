@@ -8,7 +8,7 @@ class SupabaseSessionCoordinatorTest {
     @Test
     fun restoresByRotatingRefreshTokenThenValidatingAccessToken() {
         val vault = FakeVault("refresh-old")
-        val auth = FakeAuth(RefreshResult.Success("access-new", "refresh-new"))
+        val auth = FakeAuth(RefreshResult.Success(SessionTokens("access-new", "refresh-new")))
         val validator = FakeValidator(SessionValidation.Valid("user-1", "org-1"))
         val coordinator = SupabaseSessionCoordinator(vault, auth, validator)
 
