@@ -119,7 +119,9 @@ impl NasaPowerFao56Series {
         for (date, parameters) in indexed {
             if expected
                 .iter()
+                .filter(|(code, _)| *code != "WS10M" && *code != "WS2M")
                 .any(|(code, _)| !parameters.contains_key(code))
+                || (!parameters.contains_key("WS10M") && !parameters.contains_key("WS2M"))
             {
                 return Err(NasaPowerFao56Error::MissingParameter);
             }
