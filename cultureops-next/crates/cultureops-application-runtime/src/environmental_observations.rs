@@ -278,7 +278,12 @@ fn nasa_power_daily_parameter(
     let parameter = observation
         .source_metadata_json()
         .and_then(|metadata| serde_json::from_str::<serde_json::Value>(metadata).ok())
-        .and_then(|metadata| metadata.get("source_parameter").and_then(|value| value.as_str()).map(str::to_owned))
+        .and_then(|metadata| {
+            metadata
+                .get("source_parameter")
+                .and_then(|value| value.as_str())
+                .map(str::to_owned)
+        })
         .unwrap_or_else(|| observation.parameter_code().to_owned());
     let unit = match observation.unit_code() {
         "degC" => "C".to_owned(),
