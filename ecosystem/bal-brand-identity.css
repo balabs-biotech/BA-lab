@@ -1127,3 +1127,57 @@ body>.chapter-rail.neural-rail .neural-node.is-active .neural-node-core{
 #app.balabs-ui .work-tag,
 #app.balabs-ui .experience-page-label{color:#B9C9D6!important}
 #app.balabs-ui .foot strong{color:#C58A3E!important}
+
+
+/* FINAL LEGIBILITY + BRAND LOCKUP FIX — Dec 2026.
+   Bust cached assets: the previous v4 logo URL was unchanged after replacing
+   the damaged square artwork, so browsers could keep displaying the old file. */
+#app.balabs-ui>.top .brand-lockup{
+  display:flex!important;flex-direction:column!important;align-items:flex-start!important;
+  justify-content:center!important;width:clamp(220px,27vw,310px)!important;
+  max-width:min(310px,60vw)!important;min-width:0!important;height:auto!important;
+  padding:7px 10px!important;gap:2px!important;overflow:visible!important;
+  background:#f3eee3!important;border:1px solid #e1b86d!important;border-radius:5px!important;
+}
+#app.balabs-ui>.top .brand-logo{
+  display:block!important;width:100%!important;height:auto!important;
+  max-height:none!important;min-height:0!important;aspect-ratio:auto!important;
+  flex:0 0 auto!important;object-fit:contain!important;background:transparent!important;
+}
+#app.balabs-ui>.top .brand-location{
+  display:block!important;color:#80501f!important;padding-left:2px!important;
+  font:700 8px/1.3 Inter,system-ui,sans-serif!important;letter-spacing:.2em!important;
+}
+#app.balabs-ui>.foot .foot-home{width:min(270px,64vw)!important;height:auto!important;background:#f3eee3!important}
+#app.balabs-ui .foot-brand-logo{display:block!important;width:100%!important;height:auto!important;max-height:none!important;aspect-ratio:auto!important;object-fit:contain!important}
+
+/* Restore readable contrast: several legacy rules used muted slate-blue text
+   on the same navy background as the page. */
+#app.balabs-ui .hero p,
+#app.balabs-ui .aside,
+#app.balabs-ui .miniintro p,
+#app.balabs-ui .mini-core small,
+#app.balabs-ui .sphere small,
+#app.balabs-ui .cluster-item small,
+#app.balabs-ui .webgl-focus small,
+#app.balabs-ui .webgl-focus-meta,
+#app.balabs-ui .webgl-focus-link{
+  color:#d4dee7!important;
+}
+#app.balabs-ui .aside b,
+#app.balabs-ui .cluster-item b,
+#app.balabs-ui .mini-core b{color:#f3eee3!important}
+#app.balabs-ui .scenehead small,
+#app.balabs-ui .inline-explorer-title .eyebrow{color:#e1b86d!important}
+#app.balabs-ui .relation-legend span{color:#d4dee7!important}
+#app.balabs-ui .universe-rail button{color:#d4dee7!important}
+#app.balabs-ui .page-index,
+#app.balabs-ui .page-index p,
+#app.balabs-ui .page-index small{color:#d4dee7!important}
+@media(max-width:760px){
+ #app.balabs-ui>.top .brand-lockup{width:clamp(190px,48vw,270px)!important;max-width:58vw!important}
+ #app.balabs-ui>.top .brand-location{font-size:7px!important}
+}
+@media(max-width:390px){
+ #app.balabs-ui>.top .brand-lockup{width:180px!important;max-width:55vw!important;padding:5px 7px!important}
+}
