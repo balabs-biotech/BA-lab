@@ -44,6 +44,7 @@ internal class SupabaseHttpRefreshClient(
         return when (response.statusCode) {
             200 -> parseTokens(response.body)
             400, 401, 403 -> RefreshResult.Rejected
+            408, 425, 429 -> RefreshResult.NetworkFailure
             in 500..599 -> RefreshResult.NetworkFailure
             else -> RefreshResult.Rejected
         }
