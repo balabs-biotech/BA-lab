@@ -120,4 +120,19 @@
     <string name="assistant_import_review">تحقق من الأسماء والأنواع والإحداثيات قبل التأكيد.</string>
     <string name="assistant_valid">تم العثور على %1$d موقعاً. راجع المعلومات قبل الاستيراد.</string>
     <string name="assistant_import_notes_result">تم حفظ %1$d ملاحظة ميدانية.</string>
+    <string name="field_notes_button">عرض السجل الميداني</string>
+    <string name="field_notes_title">السجل الميداني · %1$s</string>
+    <string name="field_notes_loading">جارٍ تحميل السجل الميداني…</string>
+    <string name="field_notes_empty">لا توجد ملاحظات محفوظة لهذا الموقع.</string>
+    <string name="field_notes_error">السجل الميداني غير متاح.</string>
+    <string name="field_notes_count">عدد الملاحظات الميدانية المتاحة: %1$d.</string>
+    <string name="field_notes_origin_external">أُدخلت عبر مساعد خارجي · وأكدتها أنت</string>
+    <string name="field_notes_origin_manual">أُدخلت مباشرة في CultureOps</string>
+    <string name="field_notes_category_general">عام</string>
+    <string name="field_notes_category_crop">المحصول</string>
+    <string name="field_notes_category_soil">التربة</string>
+    <string name="field_notes_category_water">المياه</string>
+    <string name="field_notes_category_weather">الطقس الملحوظ</string>
+    <string name="field_notes_category_equipment">المعدات</string>
+    <string name="field_notes_category_other">أخرى</string>
 </resources>
