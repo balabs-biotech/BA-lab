@@ -75,3 +75,14 @@ assert.match(html, /1\. Ajouter une exploitation/, "the beginner flow starts by 
 assert.match(html, /2\. Consulter la météo/, "the beginner flow explains the weather step without API terminology");
 assert.match(html, /3\. Observer la végétation/, "the beginner flow explains satellite imagery in everyday language");
 assert.match(html, /aria-label="Explications techniques"/, "technical details are explicitly separated from the beginner workflow");
+
+const i18nModule = readFileSync(new URL("../apps/web/greentech/i18n.mjs", import.meta.url), "utf8");
+assert.match(html, /id="language-select"/, "GreenTech exposes a user-facing language selector");
+assert.match(html, /data-i18n="nav.sites"/, "navigation labels are translation-keyed");
+assert.match(html, /data-i18n="guide.title"/, "beginner onboarding is translation-keyed");
+assert.match(html, /type="module" src="\.\/i18n\.mjs"/, "the locale runtime is loaded as an ES module");
+assert.match(i18nModule, /"fr"/, "French is a supported locale");
+assert.match(i18nModule, /"en"/, "English is a supported locale");
+assert.match(i18nModule, /"ar"/, "Arabic is a supported locale");
+assert.match(i18nModule, /documentRef\.dir\s*=\s*locale\s*===\s*"ar"\s*\?\s*"rtl"\s*:\s*"ltr"/, "Arabic switches the document to right-to-left layout");
+assert.match(i18nModule, /localStorage|storage\.setItem/, "the chosen language preference is persisted");
