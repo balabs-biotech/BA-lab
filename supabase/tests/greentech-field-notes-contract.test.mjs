@@ -30,7 +30,7 @@ assert.doesNotMatch(migration, /CREATE TABLE public\.(?:environmental_observatio
 assert.match(parser, /"field_notes"/);
 assert.match(parser, /MAX_FIELD_NOTES/);
 assert.match(parser, /site_code/);
-assert.match(parser, /external_llm/);
+assert.match(data, /external_llm_user_confirmed/);
 assert.match(data, /async function createFieldNote\(/);
 assert.match(data, /async function loadFieldNotes\(/);
 assert.match(data, /from\("greentech_field_notes"\)/);
