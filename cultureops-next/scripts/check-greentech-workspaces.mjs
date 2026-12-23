@@ -200,6 +200,7 @@ assert.match(androidGreenTechActivity, /inputMethod = "manual"/, "native field n
 assert.match(androidGreenTechActivity, /R\.string\.field_notes_add/, "Android field journal exposes a translated add-note action");
 assert.match(androidGreenTechActivity, /R\.string\.field_notes_description_hint/, "Android field note entry uses a plain-language description prompt");
 assert.match(androidGreenTechActivity, /R\.string\.field_notes_intro/, "Android explains that field notes are reports rather than diagnoses");
+assert.match(androidGreenTechActivity, /R\.string\.field_notes_intro[\s\S]*?R\.string\.field_notes_button/, "Android explains the field journal before the per-site journal action");
 assert.match(androidGreenTechActivity, /R\.string\.field_notes_date_hint/, "Android supports an optional observation date");
 
 assert.match(androidGreenTechActivity, /DatePickerDialog/, "Android observation dates use a native date picker");
