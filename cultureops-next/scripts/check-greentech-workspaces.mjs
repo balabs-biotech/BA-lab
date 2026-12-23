@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 const html = readFileSync(new URL("../apps/web/greentech/index.html", import.meta.url), "utf8");
 const shellCss = readFileSync(new URL("../apps/web/shared/product-shell.css", import.meta.url), "utf8");
 const authApp = readFileSync(new URL("../apps/web/greentech/app.mjs", import.meta.url), "utf8");
+const authModule = readFileSync(new URL("../apps/web/greentech/auth.mjs", import.meta.url), "utf8");
 const dataAdapter = readFileSync(new URL("../apps/web/greentech/data.mjs", import.meta.url), "utf8");
 const ids = ["sites", "observations", "satellite", "osint", "devices", "history"];
 const nativeBridge = readFileSync(new URL("../apps/android/shared-shell/src/main/kotlin/com/balabs/cultureops/shared/NativeProductBridge.kt", import.meta.url), "utf8");
@@ -46,7 +47,8 @@ assert.match(dataAdapter, /eq\("organization_id", organizationId\)/, "site reads
 assert.match(dataAdapter, /coordinate_source: hasLatitude \? "user_confirmed"/, "site coordinates require explicit user entry");
 assert.match(html, /Content-Security-Policy/, "the web entrypoint declares a restrictive content policy");
 assert.match(authApp, /persistSession:\s*false/, "web session tokens are not persisted in browser storage");
-assert.match(authApp, /signInWithPassword/, "the sign-in form uses the Supabase Auth client");
+assert.match(authModule, /signInWithPassword/, "the sign-in boundary uses the Supabase Auth client");
+assert.doesNotMatch(authModule, /localStorage|sessionStorage/, "the auth boundary does not persist session tokens in browser storage");
 assert.doesNotMatch(authApp, /service_role|sb_secret_|localStorage|sessionStorage/, "the web auth client embeds no server secret and persists no session token");
 const syntax = spawnSync(process.execPath, ["--check", fileURLToPath(new URL("../apps/web/greentech/app.mjs", import.meta.url))], { encoding: "utf8" });
 assert.equal(syntax.status, 0, syntax.stderr || "GreenTech app module must parse");
