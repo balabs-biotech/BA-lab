@@ -63,6 +63,13 @@ class GreenTechAssistantImportTest {
         assertThrows(IllegalArgumentException::class.java) { GreenTechAssistantImport.parse(longName) }
     }
 
+
+    @Test fun rejectsStringCoordinatesAndOversizedInput() {
+        val stringCoordinate = validJson.replace("36.75", "\"36.75\"")
+        assertThrows(IllegalArgumentException::class.java) { GreenTechAssistantImport.parse(stringCoordinate) }
+        assertThrows(IllegalArgumentException::class.java) { GreenTechAssistantImport.parse(" ".repeat(128_001)) }
+    }
+
     @Test fun promptIsAvailableInThreeLanguagesAndForbidsInventedData() {
         assert(GreenTechAssistantImport.prompt("fr").contains("N’invente jamais"))
         assert(GreenTechAssistantImport.prompt("en").contains("Never invent data"))
