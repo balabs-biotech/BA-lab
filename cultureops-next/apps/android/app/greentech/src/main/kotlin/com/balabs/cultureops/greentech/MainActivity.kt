@@ -205,6 +205,10 @@ class MainActivity : ProductShellActivity() {
             showAssistantJsonImportDialog(organizationId)
         })
 
+        container.addView(nativeText(getString(R.string.field_notes_intro), 12, MUTED, false).apply {
+            setPadding(0, dp(12), 0, dp(4))
+        })
+
         container.addView(nativeText(getString(R.string.add_farm), 11, accentColor, true).apply {
             setPadding(0, dp(14), 0, dp(8))
         })
