@@ -141,7 +141,7 @@ function queryClient({ sites = [], observations = [], refreshData = { ok: true }
   const insert = calls.find(call => call.type === "insert");
   assert.equal(insert.value.organization_id, "org-1");
   assert.equal(insert.value.location_id, "site-1");
-  assert.equal(insert.value.recorded_by, "user-1");
+  assert.equal("recorded_by" in insert.value, false);
   assert.equal(insert.value.observed_at, "2026-12-22T00:00:00.000Z");
   assert.equal(insert.value.input_method, "external_llm");
   assert.deepEqual(insert.value.metadata, { origin: "external_llm_user_confirmed" });
