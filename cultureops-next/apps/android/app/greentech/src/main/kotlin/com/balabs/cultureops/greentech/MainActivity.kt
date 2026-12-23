@@ -1,6 +1,8 @@
 package com.balabs.cultureops.greentech
 
 import android.graphics.Color
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -46,6 +48,9 @@ class MainActivity : ProductShellActivity() {
     private val callbackExecutor = Executor { command ->
         Handler(Looper.getMainLooper()).post(command)
     }
+    private val satelliteReader by lazy {
+        GreenTechSatelliteReader(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+    }
     private val weatherReader by lazy {
         GreenTechWeatherReader(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY)
     }
@@ -79,6 +84,10 @@ class MainActivity : ProductShellActivity() {
     private var weatherLoading = false
     private var weatherObservations: List<GreenTechWeatherObservation> = emptyList()
     private var weatherSelectedSiteId: String? = null
+    private var satelliteStatus = "Choisissez un site géoréférencé pour rechercher les scènes."
+    private var satelliteScenes: List<GreenTechSatelliteScene> = emptyList()
+    private var satelliteSelectedSiteId: String? = null
+    private var satelliteLoading = false
 
     override fun renderProductHome(container: LinearLayout): Boolean {
         container.addView(nativeText("BA LABS  /  CULTUREOPS NEXT", 11, COPPER, true))
@@ -160,12 +169,7 @@ class MainActivity : ProductShellActivity() {
                 }
             }
             "Environnement" -> renderWeatherSection(container)
-            "Satellite" -> container.addView(nativeText(
-                "Sentinel-2 L2A : catalogue des acquisitions, couverture nuageuse et calcul NDVI à la demande.",
-                13,
-                MUTED,
-                false,
-            ))
+            "Satellite" -> renderSatelliteSection(container)
             else -> container.addView(nativeText(
                 "Ce volet sera activé par son adaptateur GreenTech dédié.",
                 13,
@@ -218,6 +222,10 @@ class MainActivity : ProductShellActivity() {
                     weatherObservations = emptyList()
                     weatherSelectedSiteId = null
                     weatherStatus = "Connectez-vous pour charger les observations."
+                    satelliteLoading = false
+                    satelliteScenes = emptyList()
+                    satelliteSelectedSiteId = null
+                    satelliteStatus = "Connectez-vous pour rechercher les scènes."
                 } else if (siteLoadStartedForOrganization != organizationId) {
                     siteLoadStartedForOrganization = organizationId
                     sites = emptyList()
@@ -251,6 +259,99 @@ class MainActivity : ProductShellActivity() {
         }
     }
 
+
+
+    private fun renderSatelliteSection(container: LinearLayout) {
+        container.addView(nativeText(
+            "SENTINEL-2 L2A · CATALOGUE COPERNICUS",
+            10,
+            accentColor,
+            true,
+        ))
+        val mappedSites = sites.filter { it.latitude != null && it.longitude != null }
+        if (mappedSites.isEmpty()) {
+            container.addView(nativeText(
+                "Aucun site géoréférencé n’est disponible. Confirmez les coordonnées avant de rechercher les acquisitions.",
+                13,
+                MUTED,
+                false,
+            ))
+            return
+        }
+        val selector = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                mappedSites.map { "${it.name} · ${it.code}" },
+            )
+            val selected = mappedSites.indexOfFirst { it.id == satelliteSelectedSiteId }
+            setSelection(if (selected >= 0) selected else 0)
+        }
+        container.addView(selector)
+        container.addView(nativeText(satelliteStatus, 12, MUTED, false).apply {
+            setPadding(0, dp(12), 0, dp(10))
+        })
+        val searchButton = nativeButton("Rechercher les 90 derniers jours") {
+            val site = mappedSites.getOrNull(selector.selectedItemPosition) ?: return@nativeButton
+            satelliteSelectedSiteId = site.id
+            val end = LocalDate.now(ZoneOffset.UTC).minusDays(1)
+            val start = end.minusDays(89)
+            satelliteLoading = true
+            satelliteStatus = "Recherche dans Copernicus Data Space STAC…"
+            satelliteScenes = emptyList()
+            showPage()
+            sessionRunner.executeAuthenticated(
+                operation = { token ->
+                    satelliteReader.search(token, site.id, start.toString(), end.toString(), 80.0, 10)
+                },
+            ) { result ->
+                satelliteLoading = false
+                when (result) {
+                    is ProtectedOperationResult.Success -> {
+                        satelliteScenes = result.value
+                        satelliteStatus = if (satelliteScenes.isEmpty()) {
+                            "Aucune acquisition trouvée pour la période et le seuil nuageux."
+                        } else {
+                            "${satelliteScenes.size} scène(s) Sentinel-2 L2A · ${start} → ${end} · nuages ≤ 80 %."
+                        }
+                    }
+                    is ProtectedOperationResult.Failure -> {
+                        satelliteStatus = "Le catalogue Copernicus est indisponible ou l’accès a été refusé."
+                    }
+                    ProtectedOperationResult.SessionUnavailable -> {
+                        satelliteStatus = "Une session validée est requise pour rechercher les scènes."
+                    }
+                }
+                showPage()
+            }
+        }
+        searchButton.isEnabled = !satelliteLoading
+        container.addView(searchButton)
+        satelliteScenes.forEach { scene ->
+            val date = scene.acquiredAt.take(10)
+            val cloud = scene.cloudCoverPercent?.let {
+                String.format(java.util.Locale.FRANCE, "%.1f %% de nuages", it)
+            } ?: "Couverture nuageuse non renseignée"
+            container.addView(nativeText(
+                "${scene.platform}  ·  $date  ·  $cloud",
+                13,
+                IVORY,
+                true,
+            ).apply { setPadding(0, dp(12), 0, dp(6)) })
+            container.addView(nativeText(scene.id, 9, MUTED, false))
+            if (scene.browserUrl.startsWith("https://browser.dataspace.copernicus.eu/")) {
+                container.addView(nativeButton("Ouvrir dans Copernicus") {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(scene.browserUrl)))
+                })
+            }
+        }
+        container.addView(nativeText(
+            "Le catalogue fournit les métadonnées des scènes. L’aperçu NDVI et son traitement raster sont disponibles dans la vue Web GreenTech. La fenêtre géographique reste un contexte autour du point du site, pas une limite parcellaire.",
+            11,
+            MUTED,
+            false,
+        ).apply { setPadding(0, dp(18), 0, 0) })
+    }
 
     private fun renderWeatherSection(container: LinearLayout) {
         container.addView(nativeText(
