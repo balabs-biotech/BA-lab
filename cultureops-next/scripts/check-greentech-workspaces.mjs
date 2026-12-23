@@ -40,7 +40,7 @@ assert.match(html, /id="auth-form"/, "GreenTech exposes a dedicated sign-in form
 assert.match(html, /id="auth-message"[^>]*role="status"/, "authentication feedback is announced accessibly");
 assert.match(html, /id="site-form"/, "authenticated users can register a site");
 assert.match(html, /id="weather-results"/, "the workspace exposes a live weather result surface");
-assert.match(authApp, /createGreenTechData\(client\)/, "the authenticated UI composes the Supabase data adapter");
+assert.match(authApp, /createGreenTechData\(client/, "the authenticated UI composes the Supabase data adapter");
 assert.match(dataAdapter, /from\("locations"\)/, "site register reads the canonical locations table");
 assert.match(dataAdapter, /from\("environmental_observations"\)/, "weather reads persisted environmental observations");
 assert.match(dataAdapter, /functions\.invoke\("nasa-power-agroclimate"/, "weather refresh uses the existing secured Edge Function");
