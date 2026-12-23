@@ -9,7 +9,7 @@ CREATE TABLE public.greentech_field_notes (
   category text NOT NULL DEFAULT 'general',
   observed_at timestamptz,
   input_method text NOT NULL DEFAULT 'manual',
-  recorded_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  recorded_by uuid DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE SET NULL,
   metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (organization_id, id),
