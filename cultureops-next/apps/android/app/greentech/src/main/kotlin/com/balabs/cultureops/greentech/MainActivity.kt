@@ -461,6 +461,9 @@ class MainActivity : ProductShellActivity() {
                     AlertDialog.Builder(this)
                         .setTitle(getString(R.string.field_notes_title, site.name))
                         .setMessage(message)
+                        .setNeutralButton(getString(R.string.field_notes_add)) { _, _ ->
+                            showCreateFieldNoteDialog(site, organizationId)
+                        }
                         .setPositiveButton(android.R.string.ok, null)
                         .show()
                 }
@@ -474,6 +477,87 @@ class MainActivity : ProductShellActivity() {
             }
             showPage()
         }
+    }
+
+
+    private fun showCreateFieldNoteDialog(site: GreenTechSite, organizationId: String) {
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+        }
+        val titleInput = nativeField(getString(R.string.field_notes_title_hint))
+        val descriptionInput = nativeField(getString(R.string.field_notes_description_hint)).apply {
+            setSingleLine(false)
+            minLines = 4
+            maxLines = 6
+            gravity = android.view.Gravity.TOP or android.view.Gravity.START
+        }
+        val categories = listOf("general", "crop", "soil", "water", "weather", "equipment", "other")
+        val categoryLabels = listOf(
+            R.string.field_notes_category_general, R.string.field_notes_category_crop,
+            R.string.field_notes_category_soil, R.string.field_notes_category_water,
+            R.string.field_notes_category_weather, R.string.field_notes_category_equipment,
+            R.string.field_notes_category_other,
+        ).map(::getString)
+        val categorySelector = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                categoryLabels,
+            )
+        }
+        form.addView(titleInput)
+        form.addView(categorySelector)
+        form.addView(descriptionInput)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(getString(R.string.field_notes_add_title))
+            .setView(form)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(getString(R.string.field_notes_save), null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val title = titleInput.text.toString().trim()
+                val description = descriptionInput.text.toString().trim()
+                if (title.isBlank() || description.isBlank()) {
+                    titleInput.error = if (title.isBlank()) getString(R.string.field_notes_required) else null
+                    descriptionInput.error = if (description.isBlank()) getString(R.string.field_notes_required) else null
+                    return@setOnClickListener
+                }
+                dialog.dismiss()
+                sitesStatus = getString(R.string.field_notes_loading)
+                showPage()
+                sessionRunner.executeAuthenticated(
+                    operation = { token ->
+                        siteReader.createFieldNote(
+                            token, organizationId, site.id, title, description,
+                            categories.getOrElse(categorySelector.selectedItemPosition) { "general" },
+                            inputMethod = "manual",
+                        )
+                        siteReader.listFieldNotes(token, organizationId, site.id)
+                    },
+                ) { result ->
+                    when (result) {
+                        is ProtectedOperationResult.Success -> {
+                            sitesStatus = getString(R.string.field_notes_saved)
+                            val refreshed = result.value
+                            val summary = refreshed.take(8).joinToString("\\n\\n") { note ->
+                                "${note.title}\\n${note.description}\\n${note.observedAt?.substringBefore('T') ?: "—"}"
+                            }.ifBlank { getString(R.string.field_notes_empty) }
+                            AlertDialog.Builder(this)
+                                .setTitle(getString(R.string.field_notes_title, site.name))
+                                .setMessage(summary)
+                                .setPositiveButton(android.R.string.ok, null)
+                                .show()
+                        }
+                        is ProtectedOperationResult.Failure -> sitesStatus = getString(R.string.field_notes_error)
+                        ProtectedOperationResult.SessionUnavailable -> sitesStatus = getString(R.string.session_restore)
+                    }
+                    showPage()
+                }
+            }
+        }
+        dialog.show()
     }
 
     private data class AssistantImportBatch(
