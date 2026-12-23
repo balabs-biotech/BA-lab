@@ -214,6 +214,10 @@ class MainActivity : ProductShellActivity() {
                     siteLoadStartedForOrganization = null
                     sites = emptyList()
                     sitesStatus = "Connexion requise pour consulter les sites."
+                    weatherLoading = false
+                    weatherObservations = emptyList()
+                    weatherSelectedSiteId = null
+                    weatherStatus = "Connectez-vous pour charger les observations."
                 } else if (siteLoadStartedForOrganization != organizationId) {
                     siteLoadStartedForOrganization = organizationId
                     sites = emptyList()
