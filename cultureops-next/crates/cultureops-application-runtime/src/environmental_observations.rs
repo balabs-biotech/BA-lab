@@ -75,10 +75,13 @@ where
     ];
     let mut values = Vec::new();
     for observation in register.observations() {
+        let Some((parameter, unit)) = nasa_power_daily_parameter(observation) else {
+            continue;
+        };
         if observation.location_id() != site.id()
             || observation.provider() != EnvironmentalProvider::NasaPower
             || observation.quality() != EnvironmentalQuality::Accepted
-            || !REQUIRED.contains(&observation.parameter_code())
+            || !REQUIRED.contains(&parameter.as_str())
             || observation.observed_from() % 86_400 != 0
             || observation.observed_until() - observation.observed_from() != 86_400
         {
@@ -89,8 +92,8 @@ where
         )?;
         values.push(NasaPowerDailyValue::from_observation(
             date,
-            observation.parameter_code(),
-            observation.unit_code(),
+            &parameter,
+            &unit,
             Some(observation.value()),
         ));
     }
@@ -192,8 +195,10 @@ where
         {
             continue;
         }
-        let parameter = observation.parameter_code();
-        if !WEATHER.contains(&parameter) && parameter != "PRECTOTCORR" {
+        let Some((parameter, unit)) = nasa_power_daily_parameter(observation) else {
+            continue;
+        };
+        if !WEATHER.contains(&parameter.as_str()) && parameter != "PRECTOTCORR" {
             continue;
         }
         let date = unix_day_to_power_date(observation.observed_from()).ok_or(
@@ -201,8 +206,8 @@ where
         )?;
         let value = NasaPowerDailyValue::from_observation(
             date,
-            parameter,
-            observation.unit_code(),
+            &parameter,
+            &unit,
             Some(observation.value()),
         );
         if parameter == "PRECTOTCORR" {
@@ -260,6 +265,25 @@ where
         .commit()
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
     result
+}
+
+/// Restores NASA POWER's original parameter code from persisted provenance.
+/// The database keeps stable application variable codes; agronomic algorithms
+/// consume provider parameter codes and canonical domain units.
+fn nasa_power_daily_parameter(
+    observation: &cultureops_green_tech::ExternalEnvironmentalObservation,
+) -> Option<(String, String)> {
+    let parameter = observation
+        .source_metadata_json()
+        .and_then(|metadata| serde_json::from_str::<serde_json::Value>(metadata).ok())
+        .and_then(|metadata| metadata.get("source_parameter").and_then(|value| value.as_str()).map(str::to_owned))
+        .unwrap_or_else(|| observation.parameter_code().to_owned());
+    let unit = match observation.unit_code() {
+        "degC" => "C".to_owned(),
+        "kWh/m2/day" => "kW-hr/m^2/day".to_owned(),
+        value => value.to_owned(),
+    };
+    Some((parameter, unit))
 }
 
 /// Converts a Unix timestamp to NASA POWER's YYYYMMDD date without external crates.
