@@ -203,10 +203,10 @@ function renderSites(records) {
 
   nodes.siteSummary.replaceChildren(
     el("div", "empty-cross", "⌖"),
-    el("strong", "", records.length ? `${records.length} site(s) dans votre registre` : "Aucun site enregistré"),
+    el("strong", "", records.length ? i18n.t("sites.count", { count: records.length }) : i18n.t("sites.empty")),
     el("p", "", records.length
-      ? "Les sites proviennent de public.locations et restent isolés par organisation."
-      : "Enregistrez un site ci-dessous. Les coordonnées ne sont jamais déduites automatiquement."),
+      ? i18n.t("workspace.loaded")
+      : i18n.t("sites.addFirst")),
   );
   selectedSiteId = firstMappable;
   nodes.weatherSite.value = firstMappable;
@@ -326,7 +326,7 @@ async function loadSatelliteScenes() {
       limit: 10,
     });
     if (request !== satelliteRequest || siteId !== nodes.satelliteSite.value) return;
-    nodes.satelliteStatus.textContent = `${catalogue.scenes_found} scène(s) Sentinel-2 L2A · ${catalogue.provider} · couverture nuageuse maximale ${catalogue.max_cloud_cover_percent}%.`;
+    nodes.satelliteStatus.textContent = i18n.t("satellite.count", { count: catalogue.scenes_found, cloud: catalogue.max_cloud_cover_percent });
     if (!catalogue.scenes.length) {
       nodes.satelliteScenes.append(el("p", "", i18n.t("satellite.empty")));
       return;
@@ -388,10 +388,10 @@ async function loadNdviPreview(siteId, date, trigger) {
     stats.append(el("span", "", `Masque nuages SCL : ${result.stats.cloud_mask_applied ? "appliqué" : "non disponible"}`));
     stats.append(el("small", "", result.source || "Sentinel-2 L2A · Earth Search"));
     nodes.ndviOutput.append(image, stats);
-    nodes.ndviStatus.textContent = `Aperçu calculé · acquisition ${result.acquiredAt || date}. Fenêtre de contexte autour du point du site, non parcellaire.`;
+    nodes.ndviStatus.textContent = i18n.t("ndvi.calculated", { date: result.acquiredAt || date });
   } catch (error) {
     if (request !== ndviRequest) return;
-    nodes.ndviStatus.textContent = `Aperçu indisponible : ${error.message || "erreur de traitement Sentinel-2"}.`;
+    nodes.ndviStatus.textContent = i18n.t("ndvi.error");
   } finally {
     trigger.disabled = false;
   }
