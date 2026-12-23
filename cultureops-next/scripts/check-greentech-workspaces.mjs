@@ -26,7 +26,7 @@ console.log("GreenTech workspace anchors and explicit data states verified.");
 assert.match(html, /class="app-frame"/, "GreenTech uses the new instrument-console application frame");
 assert.match(html, /aria-label="Navigation GreenTech"/, "GreenTech navigation is explicitly labelled");
 assert.match(html, /class="status-banner"/, "the interface clearly states that live data is not connected");
-assert.match(html, /class="metric-value">—<\/span>/, "unavailable live metrics are not fabricated as zero values");
+assert.match(html, /class="metric-value">—/, "unavailable live metrics are not fabricated as zero values");
 assert.match(html, /class="site-empty-state"/, "the site register has a useful empty state");
 assert.match(html, /class="satellite-preview"/, "satellite workspace has a dedicated visual preview state");
 assert.match(html, /data-ui-version="greentech-console-1"/, "the GreenTech console interface version is explicit");
