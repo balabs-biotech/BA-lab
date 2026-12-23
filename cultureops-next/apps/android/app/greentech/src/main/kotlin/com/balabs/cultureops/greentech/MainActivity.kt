@@ -663,7 +663,7 @@ class MainActivity : ProductShellActivity() {
         "Satellite" -> getString(R.string.section_satellite_desc)
         "Veille" -> getString(R.string.section_watch_desc)
         else -> when (title) {
-            "Sites" -> getString(R.string.site_create_hint)
+            "Sites" -> getString(R.string.section_sites_desc)
             else -> title
         }
     }
