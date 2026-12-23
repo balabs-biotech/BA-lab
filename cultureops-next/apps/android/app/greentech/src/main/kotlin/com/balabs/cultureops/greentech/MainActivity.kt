@@ -105,8 +105,8 @@ class MainActivity : ProductShellActivity() {
             setPadding(0, dp(18), 0, dp(6))
         })
         container.addView(nativeText(getString(R.string.home_tagline), 10, accentColor, true))
-        container.addView(nativeText(if (rustRuntimeReady()) "MOTEUR RUST  /  CONNECTÉ" else "MOTEUR RUST  /  INDISPONIBLE", 10, if (rustRuntimeReady()) COPPER else MUTED, true).apply { setPadding(0, dp(16), 0, dp(4)) })
-        container.addView(nativeText(if (localStoreReady()) "STOCKAGE SQLITE  /  PRÊT" else "STOCKAGE SQLITE  /  INDISPONIBLE", 10, if (localStoreReady()) COPPER else MUTED, true))
+        container.addView(nativeText(if (rustRuntimeReady()) getString(R.string.engine_connected) else getString(R.string.engine_unavailable), 10, if (rustRuntimeReady()) COPPER else MUTED, true).apply { setPadding(0, dp(16), 0, dp(4)) })
+        container.addView(nativeText(if (localStoreReady()) getString(R.string.storage_ready) else getString(R.string.storage_unavailable), 10, if (localStoreReady()) COPPER else MUTED, true))
         container.addView(nativeText(
             getString(R.string.home_description),
             14,
@@ -146,7 +146,7 @@ class MainActivity : ProductShellActivity() {
             setPadding(0, dp(28), 0, dp(8))
         })
         sections.forEachIndexed { index, section ->
-            container.addView(nativeButton(section.title) { openSection(index) })
+            container.addView(nativeButton(sectionTitle(section.title)) { openSection(index) })
         }
 
         if (!restoreStarted) {
@@ -157,10 +157,10 @@ class MainActivity : ProductShellActivity() {
     }
 
     override fun renderProductSection(container: LinearLayout, section: ProductSection): Boolean {
-        container.addView(nativeText(section.title, 28, IVORY, true).apply {
+        container.addView(nativeText(sectionTitle(section.title), 28, IVORY, true).apply {
             setPadding(0, dp(20), 0, dp(12))
         })
-        container.addView(nativeText(section.description, 14, MUTED, false))
+        container.addView(nativeText(sectionDescription(section.title), 14, MUTED, false))
         container.addView(nativeText(sessionDescription(sessionState), 11, accentColor, true).apply {
             setPadding(0, dp(22), 0, dp(12))
         })
@@ -169,7 +169,7 @@ class MainActivity : ProductShellActivity() {
             "Environnement" -> renderWeatherSection(container)
             "Satellite" -> renderSatelliteSection(container)
             else -> container.addView(nativeText(
-                "Ce volet sera activé par son adaptateur GreenTech dédié.",
+                getString(R.string.section_placeholder),
                 13,
                 MUTED,
                 false,
@@ -233,7 +233,7 @@ class MainActivity : ProductShellActivity() {
                         sitesStatus = getString(R.string.farm_saved)
                     }
                     is ProtectedOperationResult.Failure -> sitesStatus =
-                        "Enregistrement impossible. Vérifiez le code et vos droits d’accès."
+                        getString(R.string.farm_save_failed)
                     ProtectedOperationResult.SessionUnavailable -> sitesStatus =
                         getString(R.string.session_restore)
                 }
@@ -315,7 +315,7 @@ class MainActivity : ProductShellActivity() {
                             is ProtectedOperationResult.Failure -> sitesStatus =
                                 getString(R.string.coordinates_failed)
                             ProtectedOperationResult.SessionUnavailable -> sitesStatus =
-                                "Votre session doit être rétablie avant de confirmer la position."
+                                getString(R.string.session_restore_coordinates)
                         }
                         showPage()
                     }
@@ -342,7 +342,7 @@ class MainActivity : ProductShellActivity() {
                     signInButton?.isEnabled = true
                 }
                 PasswordSignInResult.NetworkFailure -> callbackExecutor.execute {
-                    statusView?.text = "Service de connexion indisponible. Réessayez lorsque le réseau sera rétabli."
+                    statusView?.text = getString(R.string.signin_network_failed)
                     signInButton?.isEnabled = true
                 }
             }
@@ -366,32 +366,32 @@ class MainActivity : ProductShellActivity() {
                     weatherLoading = false
                     weatherObservations = emptyList()
                     weatherSelectedSiteId = null
-                    weatherStatus = "Connectez-vous pour charger les observations."
+                    weatherStatus = getString(R.string.weather_login_required)
                     satelliteLoading = false
                     satelliteScenes = emptyList()
                     satelliteSelectedSiteId = null
-                    satelliteStatus = "Connectez-vous pour rechercher les scènes."
+                    satelliteStatus = getString(R.string.satellite_login_required)
                     ndviLoading = false
                     ndviPreview = null
-                    ndviStatus = "Connectez-vous pour calculer le NDVI."
+                    ndviStatus = getString(R.string.ndvi_login_required)
                 } else if (siteLoadStartedForOrganization != organizationId) {
                     siteLoadStartedForOrganization = organizationId
                     sites = emptyList()
-                    sitesStatus = "Chargement des sites autorisés par RLS…"
+                    sitesStatus = getString(R.string.sites_loading)
                     sessionRunner.executeAuthenticated(
                         operation = { accessToken -> siteReader.list(accessToken, organizationId) },
                     ) { protectedResult ->
                         when (protectedResult) {
                             is ProtectedOperationResult.Success -> {
                                 sites = protectedResult.value
-                                sitesStatus = if (sites.isEmpty()) "Aucun site enregistré pour cette organisation."
-                                    else "${sites.size} site(s) chargé(s) depuis Supabase."
+                                sitesStatus = if (sites.isEmpty()) getString(R.string.sites_empty)
+                                    else getString(R.string.sites_loaded, sites.size)
                             }
                             is ProtectedOperationResult.Failure -> {
-                                sitesStatus = "Le registre des sites est indisponible."
+                                sitesStatus = getString(R.string.sites_unavailable)
                             }
                             ProtectedOperationResult.SessionUnavailable -> {
-                                sitesStatus = "La session n’autorise pas la lecture des sites."
+                                sitesStatus = getString(R.string.sites_read_denied)
                             }
                         }
                         showPage()
@@ -400,7 +400,7 @@ class MainActivity : ProductShellActivity() {
                 showPage()
             }
             is SessionOperationResult.Failure -> {
-                statusView?.text = "Impossible de vérifier la session sécurisée."
+                statusView?.text = getString(R.string.session_check_failed)
                 signInButton?.isEnabled = true
                 signOutButton?.isEnabled = true
             }
@@ -411,7 +411,7 @@ class MainActivity : ProductShellActivity() {
 
     private fun renderSatelliteSection(container: LinearLayout) {
         container.addView(nativeText(
-            "SENTINEL-2 L2A · CATALOGUE COPERNICUS",
+            getString(R.string.satellite_heading),
             10,
             accentColor,
             true,
@@ -419,7 +419,7 @@ class MainActivity : ProductShellActivity() {
         val mappedSites = sites.filter { it.latitude != null && it.longitude != null }
         if (mappedSites.isEmpty()) {
             container.addView(nativeText(
-                "Aucun site géoréférencé n’est disponible. Confirmez les coordonnées avant de rechercher les acquisitions.",
+                getString(R.string.satellite_no_sites),
                 13,
                 MUTED,
                 false,
@@ -439,13 +439,13 @@ class MainActivity : ProductShellActivity() {
         container.addView(nativeText(satelliteStatus, 12, MUTED, false).apply {
             setPadding(0, dp(12), 0, dp(10))
         })
-        val searchButton = nativeButton("Rechercher les 90 derniers jours") {
+        val searchButton = nativeButton(getString(R.string.satellite_search_90)) {
             val site = mappedSites.getOrNull(selector.selectedItemPosition) ?: return@nativeButton
             satelliteSelectedSiteId = site.id
             val end = LocalDate.now(ZoneOffset.UTC).minusDays(1)
             val start = end.minusDays(89)
             satelliteLoading = true
-            satelliteStatus = "Recherche dans Copernicus Data Space STAC…"
+            satelliteStatus = getString(R.string.satellite_searching)
             satelliteScenes = emptyList()
             ndviPreview = null
             ndviStatus = getString(R.string.choose_acquisition_ndvi)
@@ -460,16 +460,16 @@ class MainActivity : ProductShellActivity() {
                     is ProtectedOperationResult.Success -> {
                         satelliteScenes = result.value
                         satelliteStatus = if (satelliteScenes.isEmpty()) {
-                            "Aucune acquisition trouvée pour la période et le seuil nuageux."
+                            getString(R.string.satellite_none)
                         } else {
-                            "${satelliteScenes.size} scène(s) Sentinel-2 L2A · ${start} → ${end} · nuages ≤ 80 %."
+                            getString(R.string.satellite_scene_summary, satelliteScenes.size, start, end)
                         }
                     }
                     is ProtectedOperationResult.Failure -> {
-                        satelliteStatus = "Le catalogue Copernicus est indisponible ou l’accès a été refusé."
+                        satelliteStatus = getString(R.string.satellite_unavailable)
                     }
                     ProtectedOperationResult.SessionUnavailable -> {
-                        satelliteStatus = "Une session validée est requise pour rechercher les scènes."
+                        satelliteStatus = getString(R.string.satellite_session_required)
                     }
                 }
                 showPage()
@@ -480,8 +480,8 @@ class MainActivity : ProductShellActivity() {
         satelliteScenes.forEach { scene ->
             val date = scene.acquiredAt.take(10)
             val cloud = scene.cloudCoverPercent?.let {
-                String.format(java.util.Locale.FRANCE, "%.1f %% de nuages", it)
-            } ?: "Couverture nuageuse non renseignée"
+                getString(R.string.cloud_percent, it)
+            } ?: getString(R.string.cloud_unknown)
             container.addView(nativeText(
                 "${scene.platform}  ·  $date  ·  $cloud",
                 13,
@@ -490,11 +490,11 @@ class MainActivity : ProductShellActivity() {
             ).apply { setPadding(0, dp(12), 0, dp(6)) })
             container.addView(nativeText(scene.id, 9, MUTED, false))
             if (scene.browserUrl.startsWith("https://browser.dataspace.copernicus.eu/")) {
-                container.addView(nativeButton("Ouvrir dans Copernicus") {
+                container.addView(nativeButton(getString(R.string.open_copernicus)) {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(scene.browserUrl)))
                 })
             }
-            val previewButton = nativeButton("Calculer NDVI pour cette date") {
+            val previewButton = nativeButton(getString(R.string.calculate_ndvi)) {
                 val siteId = satelliteSelectedSiteId ?: return@nativeButton
                 val date = scene.acquiredAt.take(10)
                 if (date.isNotBlank()) loadNdviPreview(siteId, date)
@@ -523,7 +523,7 @@ class MainActivity : ProductShellActivity() {
             val valid = preview.validPixelPercent?.let { String.format(java.util.Locale.FRANCE, "%.1f %%", it) } ?: "—"
             val cloud = preview.cloudCoverScenePercent?.let { String.format(java.util.Locale.FRANCE, "%.1f %%", it) } ?: "—"
             container.addView(nativeText(
-                "NDVI moyen  $mean  ·  Pixels valides  $valid  ·  Nuages scène  $cloud  ·  Masque SCL  ${if (preview.cloudMaskApplied) "appliqué" else "indisponible"}",
+                "${getString(R.string.ndvi_mean)}  $mean  ·  ${getString(R.string.valid_pixels)}  $valid  ·  ${getString(R.string.scene_clouds)}  $cloud  ·  SCL  ${if (preview.cloudMaskApplied) getString(R.string.scl_applied) else getString(R.string.scl_unavailable)}",
                 12,
                 IVORY,
                 true,
@@ -536,7 +536,7 @@ class MainActivity : ProductShellActivity() {
             ))
         }
         container.addView(nativeText(
-            "L’aperçu est calculé par Earth Search / AWS Open Data pour la date choisie. La fenêtre géographique reste un contexte autour du point du site (environ 1,1 km), pas une limite parcellaire.",
+            getString(R.string.ndvi_context),
             11,
             MUTED,
             false,
@@ -547,7 +547,7 @@ class MainActivity : ProductShellActivity() {
     private fun loadNdviPreview(locationId: String, date: String) {
         ndviLoading = true
         ndviPreview = null
-        ndviStatus = "Calcul du NDVI Sentinel-2 pour le $date…"
+        ndviStatus = getString(R.string.ndvi_calculating, date)
         showPage()
         sessionRunner.executeAuthenticated(
             operation = { token -> satelliteReader.previewNdvi(token, locationId, date) },
@@ -556,10 +556,10 @@ class MainActivity : ProductShellActivity() {
             when (result) {
                 is ProtectedOperationResult.Success -> {
                     ndviPreview = result.value
-                    ndviStatus = "Aperçu NDVI calculé · source Earth Search / AWS Open Data."
+                    ndviStatus = getString(R.string.ndvi_ready)
                 }
                 is ProtectedOperationResult.Failure -> {
-                    ndviStatus = "Le calcul NDVI est indisponible pour cette date ou ce site."
+                    ndviStatus = getString(R.string.ndvi_failed)
                 }
                 ProtectedOperationResult.SessionUnavailable -> {
                     ndviStatus = "Une session validée est requise pour calculer le NDVI."
@@ -571,7 +571,7 @@ class MainActivity : ProductShellActivity() {
 
     private fun renderWeatherSection(container: LinearLayout) {
         container.addView(nativeText(
-            "NASA POWER · HISTORIQUE QUOTIDIEN · DONNÉES ESTIMÉES SUR GRILLE",
+            getString(R.string.weather_heading),
             10,
             accentColor,
             true,
@@ -579,7 +579,7 @@ class MainActivity : ProductShellActivity() {
         val mappedSites = sites.filter { it.latitude != null && it.longitude != null }
         if (mappedSites.isEmpty()) {
             container.addView(nativeText(
-                "Aucun site géoréférencé n’est disponible. Confirmez les coordonnées dans le registre Web avant de charger les séries météo.",
+                getString(R.string.weather_no_sites),
                 13,
                 MUTED,
                 false,
@@ -596,13 +596,13 @@ class MainActivity : ProductShellActivity() {
         container.addView(nativeText(weatherStatus, 12, MUTED, false).apply {
             setPadding(0, dp(12), 0, dp(10))
         })
-        val loadButton = nativeButton("Charger les 30 derniers jours") {
+        val loadButton = nativeButton(getString(R.string.weather_load_30)) {
             val site = mappedSites.getOrNull(selector.selectedItemPosition) ?: return@nativeButton
             weatherSelectedSiteId = site.id
             val end = LocalDate.now(ZoneOffset.UTC).minusDays(1)
             val start = end.minusDays(29)
             weatherLoading = true
-            weatherStatus = "Vérification du cache et actualisation NASA POWER…"
+            weatherStatus = getString(R.string.weather_refreshing)
             weatherObservations = emptyList()
             showPage()
             sessionRunner.executeAuthenticated(
@@ -614,13 +614,13 @@ class MainActivity : ProductShellActivity() {
                 when (result) {
                     is ProtectedOperationResult.Success -> {
                         weatherObservations = result.value
-                        weatherStatus = "${weatherObservations.size} observation(s) · ${start} → ${end} · NASA POWER · résolution indicative, pas une mesure locale."
+                        weatherStatus = getString(R.string.weather_summary, weatherObservations.size, start, end)
                     }
                     is ProtectedOperationResult.Failure -> {
-                        weatherStatus = "NASA POWER indisponible. Vérifiez la connexion, les droits et les coordonnées du site."
+                        weatherStatus = getString(R.string.weather_unavailable)
                     }
                     ProtectedOperationResult.SessionUnavailable -> {
-                        weatherStatus = "Une session validée est requise pour lire les observations."
+                        weatherStatus = getString(R.string.weather_session_required)
                     }
                 }
                 showPage()
@@ -631,7 +631,7 @@ class MainActivity : ProductShellActivity() {
         weatherObservations.forEach { observation ->
             val value = observation.value?.let { String.format(java.util.Locale.FRANCE, "%.2f", it) }
                 ?: "—"
-            val resolution = observation.spatialResolutionMeters?.let { " · ≈ ${(it / 1000).toInt()} km" }.orEmpty()
+            val resolution = observation.spatialResolutionMeters?.let { getString(R.string.spatial_resolution, (it / 1000).toInt()) }.orEmpty()
             container.addView(nativeText(
                 "${observation.variableCode}  ·  $value ${observation.unitCode}  ·  ${observation.observedAt.take(10)}$resolution",
                 12,
@@ -647,17 +647,38 @@ class MainActivity : ProductShellActivity() {
         }
     }
 
+
+    private fun sectionTitle(title: String): String = when (title) {
+        "Sites" -> getString(R.string.section_sites)
+        "Capteurs" -> getString(R.string.section_sensors)
+        "Environnement" -> getString(R.string.section_environment)
+        "Satellite" -> getString(R.string.section_satellite)
+        "Veille" -> getString(R.string.section_watch)
+        else -> title
+    }
+
+    private fun sectionDescription(title: String): String = when (title) {
+        "Capteurs" -> getString(R.string.section_capteurs)
+        "Environnement" -> getString(R.string.section_environment_desc)
+        "Satellite" -> getString(R.string.section_satellite_desc)
+        "Veille" -> getString(R.string.section_watch_desc)
+        else -> when (title) {
+            "Sites" -> getString(R.string.site_create_hint)
+            else -> title
+        }
+    }
+
     private fun siteLine(site: GreenTechSite): String {
         val coordinates = if (site.latitude != null && site.longitude != null)
-            "${"%.5f".format(site.latitude)}, ${"%.5f".format(site.longitude)}" else "Coordonnées non renseignées"
+            "${"%.5f".format(site.latitude)}, ${"%.5f".format(site.longitude)}" else getString(R.string.coordinates_missing)
         return "${site.name}  ·  ${site.code}  ·  $coordinates"
     }
 
     private fun sessionDescription(state: SessionState): String = when (state) {
-        is SessionState.Authenticated -> "SESSION VALIDÉE PAR RUST  ·  ORGANISATION AUTORISÉE"
-        SessionState.SignedOut -> "CONNEXION REQUISE"
-        SessionState.Offline -> "RÉSEAU INDISPONIBLE  ·  SESSION À RESTAURER"
-        SessionState.ReauthenticationRequired -> "SESSION REFUSÉE  ·  RECONNEXION REQUISE"
+        is SessionState.Authenticated -> getString(R.string.session_authenticated)
+        SessionState.SignedOut -> getString(R.string.session_signed_out)
+        SessionState.Offline -> getString(R.string.session_offline)
+        SessionState.ReauthenticationRequired -> getString(R.string.session_reauth)
     }
 
     override fun onDestroy() {
