@@ -123,7 +123,59 @@ function renderSites(records) {
       void loadWeather(site.id);
       $("#observations").scrollIntoView({ behavior: "smooth", block: "start" });
     });
-    card.append(details, choose);
+    const coordinateToggle = el("button", "", mapped ? "Modifier coordonnées" : "Renseigner coordonnées");
+    coordinateToggle.type = "button";
+    coordinateToggle.addEventListener("click", () => { coordinateForm.hidden = !coordinateForm.hidden; });
+    const actions = el("div", "site-actions");
+    actions.append(choose, coordinateToggle);
+    const coordinateForm = document.createElement("form");
+    coordinateForm.className = "coordinate-form";
+    coordinateForm.hidden = true;
+    const latitudeLabel = el("label", "", "Latitude");
+    const latitudeInput = document.createElement("input");
+    latitudeInput.name = "latitude";
+    latitudeInput.type = "number";
+    latitudeInput.min = "-90";
+    latitudeInput.max = "90";
+    latitudeInput.step = "any";
+    latitudeInput.required = true;
+    latitudeInput.value = mapped ? String(site.latitude) : "";
+    latitudeLabel.append(latitudeInput);
+    const longitudeLabel = el("label", "", "Longitude");
+    const longitudeInput = document.createElement("input");
+    longitudeInput.name = "longitude";
+    longitudeInput.type = "number";
+    longitudeInput.min = "-180";
+    longitudeInput.max = "180";
+    longitudeInput.step = "any";
+    longitudeInput.required = true;
+    longitudeInput.value = mapped ? String(site.longitude) : "";
+    longitudeLabel.append(longitudeInput);
+    const saveCoordinates = el("button", "auth-submit", "Confirmer les coordonnées");
+    saveCoordinates.type = "submit";
+    const feedback = el("p", "coordinate-feedback", "");
+    feedback.setAttribute("role", "status");
+    coordinateForm.append(latitudeLabel, longitudeLabel, saveCoordinates, feedback);
+    coordinateForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const fields = new FormData(coordinateForm);
+      saveCoordinates.disabled = true;
+      feedback.textContent = "Enregistrement des coordonnées confirmées…";
+      try {
+        await data.updateSiteCoordinates(activeOrganizationId, site.id, {
+          latitude: fields.get("latitude"), longitude: fields.get("longitude"),
+        });
+        coordinateForm.hidden = true;
+        await refreshSites(activeOrganizationId);
+        nodes.siteStatus.textContent = "Coordonnées du site mises à jour et confirmées.";
+      } catch (error) {
+        feedback.textContent = error instanceof TypeError ? error.message
+          : "Mise à jour refusée. Vérifiez les coordonnées et les droits de votre compte.";
+      } finally {
+        saveCoordinates.disabled = false;
+      }
+    });
+    card.append(details, actions, coordinateForm);
     nodes.siteList.append(card);
     const option = new Option(`${site.name} · ${site.code}${mapped ? "" : " (sans coordonnées)"}`, site.id);
     option.disabled = !mapped;
