@@ -17,6 +17,17 @@ const nodes = {
   satelliteCloud: $("#satellite-cloud"), satelliteSearch: $("#satellite-search"), satelliteStatus: $("#satellite-status"),
   satelliteScenes: $("#satellite-scenes"), ndviStatus: $("#ndvi-status"), ndviOutput: $("#ndvi-output"),
 };
+const VARIABLE_LABELS = Object.freeze({
+  air_temperature_mean: "Température moyenne de l’air",
+  air_temperature_min: "Température minimale de l’air",
+  air_temperature_max: "Température maximale de l’air",
+  precipitation_corrected: "Précipitations corrigées",
+  solar_radiation_all_sky: "Rayonnement solaire global",
+  uv_index_daily_mean: "Indice UV moyen quotidien",
+  relative_humidity_mean: "Humidité relative moyenne",
+  wind_speed_mean: "Vitesse moyenne du vent",
+});
+
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -229,7 +240,7 @@ function renderWeather(observations) {
   const table = el("table", "weather-table");
   const thead = document.createElement("thead");
   const header = document.createElement("tr");
-  for (const label of ["DATE", "VARIABLE", "VALEUR", "QUALITÉ", "SOURCE"]) header.append(el("th", "", label));
+  for (const label of ["DATE", "VARIABLE", "VALEUR", "RÉSOLUTION", "QUALITÉ", "SOURCE"]) header.append(el("th", "", label));
   thead.append(header);
   table.append(thead);
   const tbody = document.createElement("tbody");
@@ -241,7 +252,10 @@ function renderWeather(observations) {
     const hasValue = item.value !== null && item.value !== undefined && item.value !== "" && Number.isFinite(Number(item.value));
     const value = hasValue
       ? `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(Number(item.value))} ${item.unit_code || ""}`.trim() : "—";
-    for (const text of [date, item.variable_code || "—", value, item.quality_flag || "non renseignée",
+    const variable = VARIABLE_LABELS[item.variable_code] || item.variable_code || "—";
+    const resolution = item.spatial_resolution_m !== null && item.spatial_resolution_m !== undefined && Number.isFinite(Number(item.spatial_resolution_m))
+      ? `≈ ${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(Number(item.spatial_resolution_m) / 1000)} km` : "—";
+    for (const text of [date, variable, value, resolution, item.quality_flag || "non renseignée",
       metadata.source_parameter || item.provider_code || "—"]) row.append(el("td", "", text));
     tbody.append(row);
   }
@@ -264,7 +278,7 @@ async function loadWeather(siteId) {
         ? `Cache disponible : ${result.observations.length} observation(s). Actualisation indisponible ; données enregistrées affichées.`
         : "NASA POWER est indisponible et aucune donnée en cache n’a été trouvée.";
     } else {
-      nodes.weatherStatus.textContent = `${result.observations.length} observation(s) · ${result.refresh?.cached ? "cache vérifié" : "actualisation terminée"} · NASA POWER / POWER DAILY AGRO · estimations sur grille, pas des mesures locales.`;
+      nodes.weatherStatus.textContent = `${result.observations.length} observation(s) · ${result.refresh?.cached ? "cache vérifié" : "actualisation terminée"} · NASA POWER / POWER DAILY AGRO · temps solaire local source, horodatage UTC · estimations sur grille, pas des mesures locales.`;
     }
   } catch {
     if (request !== weatherRequest) return;
