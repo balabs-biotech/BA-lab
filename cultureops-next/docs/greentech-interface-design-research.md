@@ -154,3 +154,72 @@ Open research questions for the next iterations:
 - Inspect Impeccable's shape, critique, accessibility checks, responsive checks and design-system documentation workflow.
 - Inspect Aceternity's relevant components and dependencies, separating useful interaction ideas from landing-page decoration.
 - Audit existing GreenTech CSS/HTML and Android implementation before writing the final brief.
+
+
+### Iteration 3 — Motion system and visual-reference study: Anime.js and Godly
+
+#### Anime.js — selective motion, not motion as decoration
+
+Reviewed the current Anime.js documentation for the core animation API, timelines, SVG utilities, scroll observation, responsive scopes, engine lifecycle and the Web Animations API (WAAPI).
+
+Findings:
+- The current engine can animate HTML/CSS, SVG and JavaScript objects. Timelines coordinate animations, timers and callbacks; SVG utilities cover path drawing, morphing and motion paths.
+- The Scope API supports component/root scoping, media-query-aware behavior and cleanup/reversion. Its documented media-query example explicitly includes `prefers-reduced-motion`.
+- The engine can pause animations when a browser tab is hidden; this behavior is enabled by default in the current documentation.
+- Anime.js offers a smaller WAAPI-backed animation method for simpler CSS motion. Its own guidance recommends WAAPI when CPU/network load or initial bundle size matters, and the JavaScript engine for complex timelines, SVG, large target sets or advanced callbacks. The documented sizes are version-specific and should be rechecked before any dependency decision.
+- ScrollObserver can synchronize animation with scrolling. This is useful for optional storytelling or progressive reveals, but must not be used to hide operational controls or make essential information dependent on scrolling.
+- The existence of reduced-motion hooks does not automatically make every animation accessible. GreenTech must define its own policy: remove non-essential motion, preserve immediate state feedback, avoid flashing/continuous movement, and never make animation the only signal of status.
+
+GreenTech application:
+- Consider short, restrained transitions for panel changes, confirmation feedback and progressive disclosure.
+- Consider SVG path drawing only for diagrams where the path itself explains a process or relationship.
+- Avoid perpetual animated backgrounds, decorative particle fields, parallax, scroll-jacking and long entrance sequences.
+- On mobile, prioritize opacity and transform transitions; keep interactions immediate and provide a no-motion path.
+- Do not add Anime.js until a concrete animation requirement demonstrates value over CSS transitions or native WAAPI. If adopted, import only required modules and measure the production bundle/runtime impact.
+
+#### Godly — visual research, not a component library
+
+Reviewed Godly's curated website gallery and its dedicated mobile app screenshot collection.
+
+Findings:
+- Godly is a discovery gallery for selected website, app, UI and interaction work. The mobile collection provides iOS/Android screen references, which is more relevant to GreenTech's Android-first operational use than desktop landing-page inspiration alone.
+- Its strongest use in this project is comparative observation: information hierarchy, typographic scale, spacing, navigation, map/data composition, empty states and the relationship between visual identity and functional controls.
+- Gallery screenshots and showcase sites do not establish usability, accessibility, performance, localization quality or suitability for field conditions. Any candidate pattern must be checked against the live product and the actual user task.
+- The gallery is not a source of reusable code or a design system; record the source and the specific lesson extracted from each chosen reference.
+
+GreenTech reference-review rubric:
+1. What real task does the screen help complete?
+2. Can a first-time, non-technical user understand the next action?
+3. Does the hierarchy remain clear on a narrow phone screen?
+4. Are data values, units, source, freshness and uncertainty distinguishable?
+5. Does the pattern still work with touch, sunlight, low bandwidth and interrupted connectivity?
+6. Can it support French, English and Arabic RTL without breaking layout?
+7. Does motion clarify state, and can it be reduced or removed?
+8. Is the pattern reusable in the existing Web/Android architecture without importing an unrelated framework?
+
+#### Decisions after iteration 3
+
+| Topic | Decision |
+|---|---|
+| Anime.js | Conditional candidate only; first prefer CSS/native WAAPI for simple transitions |
+| Timelines | Use only for short, purposeful sequences with no action delay |
+| SVG animation | Use selectively for explanatory diagrams, never as required data access |
+| Scroll animation | Optional presentation only; never gate operational content |
+| Reduced motion | Mandatory design requirement, implemented and tested explicitly |
+| Hidden-tab behavior | Preserve pause behavior; avoid background animation work |
+| Godly | Use as a curated visual reference source, with mobile screens prioritized |
+| Gallery pattern adoption | Extract the task and hierarchy lesson; validate against GreenTech users and constraints |
+
+Sources reviewed:
+- Anime.js documentation: https://animejs.com/documentation/
+- Anime.js animation API: https://animejs.com/documentation/animation/
+- Anime.js timelines: https://animejs.com/documentation/timeline
+- Anime.js SVG utilities: https://animejs.com/documentation/svg
+- Anime.js scroll observer: https://animejs.com/documentation/events/onscroll/
+- Anime.js Scope and media queries: https://animejs.com/documentation/scope
+- Anime.js engine pause-on-hidden: https://animejs.com/documentation/engine/engine-parameters/pauseondocumenthidden
+- Anime.js WAAPI guidance: https://animejs.com/documentation/web-animation-api/when-to-use-waapi/
+- Godly gallery: https://godly.design/
+- Godly mobile app screenshots: https://godly.design/apps/
+
+Next iteration: Impeccable and Aceternity UI — inspect their design workflow, critique/refinement methods, component patterns, dependencies and licensing. Then continue the planned audit of GreenTech's existing Web and Android surfaces before the final design brief. No UI implementation is started in this iteration.
