@@ -18,6 +18,7 @@ internal object GreenTechAssistantImport {
 
     fun parse(raw: String): List<GreenTechAssistantSiteDraft> {
         require(raw.isNotBlank()) { "Collez le JSON fourni par votre assistant." }
+        require(raw.length <= 128_000) { "Le JSON dépasse la taille maximale autorisée (128 Ko)." }
         val root = runCatching { JSONObject(raw) }
             .getOrElse { throw IllegalArgumentException("Le texte collé n’est pas un JSON valide.") }
         require(root.optString("schema") == SCHEMA && root.opt("version") == 1) {
