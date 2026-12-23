@@ -192,6 +192,7 @@ assert.match(html, /fieldNotes\.intro/, "the web field journal explains that not
 assert.match(html, /field-note-form/, "the web field journal accepts direct user entries");
 assert.match(dataAdapter, /from\("greentech_field_notes"\)/, "field journal uses its dedicated persistence table");
 assert.match(dataAdapter, /external_llm_user_confirmed/, "external assistant notes retain their confirmed provenance");
+assert.doesNotMatch(dataAdapter, /auth\.getUser/, "field note authorship is assigned by the database without an extra client identity request");
 assert.match(fieldNotesMigration, /ENABLE ROW LEVEL SECURITY/, "field journal storage is protected by RLS");
 assert.match(fieldNotesMigration, /private\.is_org_member\(organization_id\)/, "field journal access is scoped to organization membership");
 assert.match(fieldNotesMigration, /input_method IN \('manual', 'external_llm'\)/, "field journal preserves input provenance");
