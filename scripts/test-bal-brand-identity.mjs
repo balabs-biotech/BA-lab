@@ -75,7 +75,7 @@ assert.ok(html.includes('<div class="view universe-closed" id="mainView" hidden 
 
 
 const nav=html.match(/<nav class="site-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
-const navOrder=['navHome','navExplore','navFeatured','navAbout','navWork','navMethod','navCatalogue','navStore'];
+const navOrder=['navHome','navWork','navExplore','navCatalogue','navFeatured','navAbout','navMethod','navStore'];
 let previous=-1;
 for(const key of navOrder){const next=nav.indexOf('data-i18n="'+key+'"');assert.ok(next>previous);previous=next;}
 assert.ok(!nav.includes('Crédits images'));
