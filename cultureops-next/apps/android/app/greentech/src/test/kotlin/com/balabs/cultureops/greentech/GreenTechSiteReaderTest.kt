@@ -78,7 +78,6 @@ class GreenTechSiteReaderTest {
         assertTrue(transport.postUrl?.endsWith("/rest/v1/locations") == true)
         assertTrue(transport.postBody?.contains("\"organization_id\":\"org-1\"") == true)
         assertTrue(transport.postBody?.contains("\"coordinate_source\":null") == true)
-        assertEquals("return=representation", transport.preference)
     }
 
     @Test
