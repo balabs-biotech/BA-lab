@@ -169,12 +169,24 @@
         <section id="sites" class="workspace-panel panel" aria-labelledby="sites-title">
           <div class="panel-heading"><div><span class="section-kicker">04 / REGISTRE</span><h2 id="sites-title">Sites & parcelles</h2></div><span class="panel-index">GT—LOC</span></div>
           <p class="panel-description">Référencer les sites, leurs coordonnées, leur contexte agronomique et les unités de suivi.</p>
-          <div id="sites-status" role="status">Connexion requise pour consulter les sites.</div>\n          <div id="sites-list" class="site-list" aria-live="polite"></div>\n          <form id="site-form" class="site-form" hidden>\n            <div class="site-form-heading"><strong>Enregistrer un site</strong><span>Coordonnées facultatives — saisie ou confirmation explicite.</span></div>\n            <label>Code du site<input name="code" maxlength="80" required placeholder="Ex. FERME-01"></label>\n            <label>Nom du site<input name="name" maxlength="160" required placeholder="Ex. Parcelle expérimentale"></label>\n            <label>Type<select name="locationType"><option value="farm">Exploitation</option><option value="greenhouse">Serre</option><option value="plot">Parcelle</option><option value="monitoring">Point de suivi</option><option value="other">Autre</option></select></label>\n            <label>Latitude<input name="latitude" type="number" min="-90" max="90" step="any" placeholder="Facultatif"></label>\n            <label>Longitude<input name="longitude" type="number" min="-180" max="180" step="any" placeholder="Facultatif"></label>\n            <button type="submit" class="auth-submit">Enregistrer le site</button>\n          </form>
+          <div id="sites-status" role="status">Connexion requise pour consulter les sites.</div>
+          <div id="sites-list" class="site-list" aria-live="polite"></div>
+          <form id="site-form" class="site-form" hidden>
+            <div class="site-form-heading"><strong>Enregistrer un site</strong><span>Coordonnées facultatives — saisie ou confirmation explicite.</span></div>
+            <label>Code du site<input name="code" maxlength="80" required placeholder="Ex. FERME-01"></label>
+            <label>Nom du site<input name="name" maxlength="160" required placeholder="Ex. Parcelle expérimentale"></label>
+            <label>Type<select name="locationType"><option value="farm">Exploitation</option><option value="greenhouse">Serre</option><option value="plot">Parcelle</option><option value="monitoring">Point de suivi</option><option value="other">Autre</option></select></label>
+            <label>Latitude<input name="latitude" type="number" min="-90" max="90" step="any" placeholder="Facultatif"></label>
+            <label>Longitude<input name="longitude" type="number" min="-180" max="180" step="any" placeholder="Facultatif"></label>
+            <button type="submit" class="auth-submit">Enregistrer le site</button>
+          </form>
         </section>
         <section id="observations" class="workspace-panel panel" aria-labelledby="observations-title">
           <div class="panel-heading"><div><span class="section-kicker">05 / MESURES</span><h2 id="observations-title">Observations environnementales</h2></div><span class="panel-index">GT—OBS</span></div>
           <p class="panel-description">Consigner les observations qualitatives et les mesures numériques avec leur unité, leur méthode et leur provenance.</p>
-          <div class="weather-toolbar"><label>Site suivi<select id="weather-site" disabled><option value="">Aucun site disponible</option></select></label><button id="weather-load" type="button" class="auth-submit" disabled>Charger la météo</button></div>\n          <p id="weather-status" role="status">Les observations NASA POWER apparaîtront après sélection d’un site géoréférencé.</p>\n          <div id="weather-results" class="weather-results" aria-live="polite"></div>
+          <div class="weather-toolbar"><label>Site suivi<select id="weather-site" disabled><option value="">Aucun site disponible</option></select></label><button id="weather-load" type="button" class="auth-submit" disabled>Charger la météo</button></div>
+          <p id="weather-status" role="status">Les observations NASA POWER apparaîtront après sélection d’un site géoréférencé.</p>
+          <div id="weather-results" class="weather-results" aria-live="polite"></div>
         </section>
         <section id="satellite" class="workspace-panel panel" aria-labelledby="satellite-title">
           <div class="panel-heading"><div><span class="section-kicker">06 / TÉLÉDÉTECTION</span><h2 id="satellite-title">Satellite & indices</h2></div><span class="panel-index">GT—SAT</span></div>
