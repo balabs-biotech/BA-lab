@@ -70,7 +70,7 @@ internal class GreenTechSiteReader(
 
     private fun JSONObject.optionalDouble(key: String): Double? {
         if (isNull(key)) return null
-        return optDouble(key, Double.NaN).takeIf(Double::isFinite)
+        return optDouble(key, Double.NaN).takeIf { it.isFinite() }
     }
 }
 
