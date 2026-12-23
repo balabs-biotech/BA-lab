@@ -1064,3 +1064,66 @@ body>.chapter-rail.neural-rail .neural-node.is-active .neural-node-core{
 @media(max-width:390px){
   #app.balabs-ui>.top .brand-lockup{width:178px!important;max-width:52vw!important;padding:4px 6px!important}
 }
+
+
+/* FINAL QA — restore the complete horizontal logo and enforce readable contrast.
+   This block intentionally supersedes legacy square-logo rules above. */
+#app.balabs-ui>.top .brand{display:flex!important;align-items:center!important;flex:0 1 auto!important;min-width:0!important}
+#app.balabs-ui>.top .brand-lockup{
+ display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;
+ width:clamp(230px,25vw,310px)!important;min-width:0!important;max-width:min(310px,58vw)!important;
+ height:auto!important;min-height:0!important;flex:0 1 310px!important;gap:3px!important;
+ padding:5px 9px!important;background:#F3EEE3!important;border:1px solid #C58A3E!important;
+ border-radius:4px!important;box-shadow:0 5px 18px rgba(0,0,0,.2)!important;
+}
+#app.balabs-ui>.top .brand-logo{
+ display:block!important;width:100%!important;height:auto!important;max-height:none!important;
+ min-height:0!important;aspect-ratio:960/346!important;flex:0 0 auto!important;object-fit:contain!important;
+}
+#app.balabs-ui>.top .brand-location{
+ display:block!important;padding:1px 0 0 2px!important;color:#80501F!important;
+ font:700 8px/1.2 Inter,system-ui,sans-serif!important;letter-spacing:.22em!important;
+}
+#app.balabs-ui>.foot .foot-home{
+ display:flex!important;flex-direction:column!important;align-items:flex-start!important;
+ justify-content:center!important;width:min(260px,64vw)!important;height:auto!important;
+ padding:7px 10px!important;gap:0!important;background:#F3EEE3!important;
+ border:1px solid #C58A3E!important;border-radius:4px!important;
+}
+#app.balabs-ui .foot-brand-logo{
+ display:block!important;width:100%!important;height:auto!important;max-height:none!important;
+ aspect-ratio:960/346!important;flex:0 0 auto!important;object-fit:contain!important;
+}
+#app.balabs-ui .foot-home-copy{display:none!important}
+@media(max-width:760px){
+ #app.balabs-ui>.top .brand-lockup{width:clamp(190px,48vw,260px)!important;max-width:55vw!important;flex-basis:auto!important}
+ #app.balabs-ui>.top .brand-location{font-size:7px!important}
+}
+@media(max-width:390px){
+ #app.balabs-ui>.top .brand-lockup{width:178px!important;max-width:52vw!important;padding:4px 6px!important}
+}
+
+/* Dark panels: no navy-on-navy copy or low-contrast blue metadata. */
+#app.balabs-ui>main>.hero h1 span{color:#E1B86D!important}
+#app.balabs-ui>main>.hero p,
+#app.balabs-ui>main>.hero .aside,
+#app.balabs-ui>main>.hero .aside span{color:#D5DFE7!important}
+#app.balabs-ui>main>.hero .aside b{color:#F3EEE3!important}
+#app.balabs-ui .experience-page[data-chapter="research"] .work-heading h2,
+#app.balabs-ui .experience-page[data-chapter="research"] .work-card h3{color:#F3EEE3!important}
+#app.balabs-ui .experience-page[data-chapter="research"] .work-heading>p,
+#app.balabs-ui .experience-page[data-chapter="research"] .work-card p,
+#app.balabs-ui .experience-page[data-chapter="research"] .work-card .work-topics{color:#C7D3DD!important}
+#app.balabs-ui .experience-page[data-chapter="research"] .work-card .work-tag,
+#app.balabs-ui .experience-page[data-chapter="research"] .work-card .work-index{color:#E1B86D!important}
+#app.balabs-ui .experience-page[data-chapter="research"] .work-card .work-card-link,
+#app.balabs-ui .experience-page[data-chapter="research"] .work-explore{color:#E1B86D!important}
+#app.balabs-ui .product-catalogue .product-ref,
+#app.balabs-ui .product-catalogue .product-kind{color:#E1B86D!important}
+#app.balabs-ui .scenehead small,
+#app.balabs-ui .miniintro p,
+#app.balabs-ui .cluster-item small,
+#app.balabs-ui .mini-core small,
+#app.balabs-ui .work-tag,
+#app.balabs-ui .experience-page-label{color:#B9C9D6!important}
+#app.balabs-ui .foot strong{color:#C58A3E!important}
