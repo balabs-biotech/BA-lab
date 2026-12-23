@@ -279,6 +279,9 @@ class MainActivity : ProductShellActivity() {
                     12, MUTED, false,
                 ).apply { setPadding(0, dp(8), 0, dp(4)) })
             }
+            container.addView(nativeButton(getString(R.string.field_notes_button)) {
+                showFieldNotesDialog(site, organizationId)
+            })
             val coordinateEditorExpanded = coordinateEditorState.isExpanded(site.id)
             container.addView(nativeButton(
                 if (coordinateEditorExpanded) getString(R.string.close_position_editor)
@@ -425,6 +428,53 @@ class MainActivity : ProductShellActivity() {
 
 
 
+
+    private fun showFieldNotesDialog(site: GreenTechSite, organizationId: String) {
+        sitesStatus = getString(R.string.field_notes_loading)
+        showPage()
+        sessionRunner.executeAuthenticated(
+            operation = { token -> siteReader.listFieldNotes(token, organizationId, site.id) },
+        ) { result ->
+            when (result) {
+                is ProtectedOperationResult.Success -> {
+                    val notes = result.value
+                    sitesStatus = getString(R.string.field_notes_count, notes.size)
+                    val message = if (notes.isEmpty()) {
+                        getString(R.string.field_notes_empty)
+                    } else {
+                        notes.joinToString("\n\n") { note ->
+                            val category = when (note.category) {
+                                "crop" -> getString(R.string.field_notes_category_crop)
+                                "soil" -> getString(R.string.field_notes_category_soil)
+                                "water" -> getString(R.string.field_notes_category_water)
+                                "weather" -> getString(R.string.field_notes_category_weather)
+                                "equipment" -> getString(R.string.field_notes_category_equipment)
+                                "other" -> getString(R.string.field_notes_category_other)
+                                else -> getString(R.string.field_notes_category_general)
+                            }
+                            val origin = if (note.inputMethod == "external_llm")
+                                getString(R.string.field_notes_origin_external)
+                            else getString(R.string.field_notes_origin_manual)
+                            "${note.title}\n${note.description}\n$category · ${note.observedAt?.substringBefore('T') ?: "—"}\n$origin"
+                        }
+                    }
+                    AlertDialog.Builder(this)
+                        .setTitle(getString(R.string.field_notes_title, site.name))
+                        .setMessage(message)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
+                is ProtectedOperationResult.Failure -> {
+                    sitesStatus = getString(R.string.field_notes_error)
+                    Toast.makeText(this, sitesStatus, Toast.LENGTH_LONG).show()
+                }
+                ProtectedOperationResult.SessionUnavailable -> {
+                    sitesStatus = getString(R.string.session_restore)
+                }
+            }
+            showPage()
+        }
+    }
 
     private data class AssistantImportBatch(
         val sites: List<GreenTechSite>,
