@@ -110,15 +110,19 @@ export function createGreenTechAuth(client, onChange = () => {}) {
       organizationId: "",
       message: "Connexion en cours…",
     });
-    const result = await client.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-    if (result.error) {
-      errorState("Connexion refusée. Vérifiez vos identifiants ou réessayez plus tard.");
-      return { ...state };
+    try {
+      const result = await client.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (result.error) {
+        errorState("Connexion refusée. Vérifiez vos identifiants ou réessayez plus tard.");
+        return { ...state };
+      }
+      await resolveIdentity();
+    } catch {
+      errorState("Le service de connexion est momentanément indisponible.");
     }
-    await resolveIdentity();
     return { ...state };
   }
 
@@ -130,17 +134,21 @@ export function createGreenTechAuth(client, onChange = () => {}) {
       organizationId: "",
       message: "Fermeture de la session…",
     });
-    const result = await client.auth.signOut();
-    if (result.error) {
+    try {
+      const result = await client.auth.signOut();
+      if (result.error) {
+        errorState("La déconnexion n’a pas pu être confirmée. Réessayez.");
+        return { ...state };
+      }
+      publish({
+        status: "signed_out",
+        email: "",
+        organizationId: "",
+        message: "Session fermée.",
+      });
+    } catch {
       errorState("La déconnexion n’a pas pu être confirmée. Réessayez.");
-      return { ...state };
     }
-    publish({
-      status: "signed_out",
-      email: "",
-      organizationId: "",
-      message: "Session fermée.",
-    });
     return { ...state };
   }
 
