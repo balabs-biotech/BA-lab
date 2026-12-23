@@ -976,6 +976,12 @@ private data class AssistantImportBatch(
             accentColor,
             true,
         ))
+        container.addView(nativeText(
+            getString(R.string.weather_provenance_hint),
+            11,
+            MUTED,
+            false,
+        ).apply { setPadding(0, dp(6), 0, dp(12)) })
         val mappedSites = sites.filter { it.latitude != null && it.longitude != null }
         if (mappedSites.isEmpty()) {
             container.addView(nativeText(
