@@ -233,6 +233,20 @@ mod tests {
             .unwrap();
         assert_eq!(context.user_id().as_str(), USER);
         assert_eq!(context.organization_id().as_str(), ORG);
+
+        let requests = adapter.transport.requests.borrow();
+        assert_eq!(requests.len(), 2);
+        assert_eq!(requests[0].0, "https://project.supabase.co/auth/v1/user");
+        assert_eq!(
+            requests[1].0,
+            format!(
+                "https://project.supabase.co/rest/v1/organization_members?select=organization_id&user_id=eq.{USER}&order=created_at.asc&limit=2"
+            )
+        );
+        for (_, key, token) in requests.iter() {
+            assert_eq!(key, "publishable-key");
+            assert_eq!(token, "opaque-user-token");
+        }
     }
 
     #[test]
