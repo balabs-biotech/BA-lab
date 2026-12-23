@@ -94,6 +94,7 @@
     <string name="ndvi_ready">NDVI preview calculated · source: Earth Search / AWS Open Data.</string>
     <string name="ndvi_failed">NDVI calculation is unavailable for this date or site.</string>
     <string name="weather_heading">NASA POWER · DAILY HISTORY · GRID-ESTIMATED DATA</string>
+    <string name="weather_provenance_hint">Daily estimates on a regional grid, not readings from a local sensor. Human reports stay in the field journal; satellite imagery and sensors keep their own sources.</string>
     <string name="weather_no_sites">No georeferenced site is available. Confirm coordinates in the Web register before loading weather series.</string>
     <string name="weather_load_30">Load the last 30 days</string>
     <string name="weather_refreshing">Checking cache and refreshing NASA POWER…</string>
