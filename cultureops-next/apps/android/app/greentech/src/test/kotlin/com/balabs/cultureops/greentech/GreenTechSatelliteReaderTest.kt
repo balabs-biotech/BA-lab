@@ -41,7 +41,7 @@ class GreenTechSatelliteReaderTest {
             GreenTechRestResponse(200, """{"ok":true,"scenes":[]}"""),
             binaryResponse = GreenTechBinaryRestResponse(
                 200,
-                byteArrayOf(1, 2, 3, 4),
+                byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2),
                 "image/png",
                 mapOf(
                     "X-NDVI-Stats" to """{"mean_ndvi":0.42,"valid_pixel_percent":91.5,"cloud_mask_applied":true}""",
@@ -53,7 +53,7 @@ class GreenTechSatelliteReaderTest {
 
         val preview = reader.previewNdvi("access-token", "site-1", "2026-12-10")
 
-        assertEquals(4, preview.png.size)
+        assertEquals(10, preview.png.size)
         assertEquals(0.42, preview.meanNdvi!!, 0.00001)
         assertEquals(91.5, preview.validPixelPercent!!, 0.00001)
         assertEquals(true, preview.cloudMaskApplied)
