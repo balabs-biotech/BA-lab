@@ -107,4 +107,15 @@
     <string name="session_offline">NETWORK UNAVAILABLE  ·  SESSION MUST BE RESTORED</string>
     <string name="session_reauth">SESSION REJECTED  ·  SIGN-IN REQUIRED</string>
     <string name="section_sites_desc">Georeferenced sites and field observations.</string>
+    <string name="assistant_copy_prompt">Copy AI prompt</string>
+    <string name="assistant_paste_json">Paste a JSON response</string>
+    <string name="assistant_json_title">Import with an AI assistant</string>
+    <string name="assistant_json_hint">Paste the JSON provided by your assistant here.</string>
+    <string name="assistant_review_title">Review before import</string>
+    <string name="assistant_import_confirm">Import sites</string>
+    <string name="assistant_prompt_copied">Prompt copied. Paste it into ChatGPT, Gemini or another assistant.</string>
+    <string name="assistant_importing">Importing sites…</string>
+    <string name="assistant_import_result">%1$d site(s) imported · %2$d failed.</string>
+    <string name="assistant_import_invalid">The JSON is invalid or does not match the GreenTech format.</string>
+    <string name="assistant_import_review">Check names, types and coordinates before confirming.</string>
 </resources>
