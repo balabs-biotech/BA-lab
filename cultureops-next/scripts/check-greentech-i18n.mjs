@@ -66,5 +66,6 @@ i18n.setLocale("fr");
 assert.equal(i18n.t("site.saved", { name: "Ferme test" }), "Ferme test : exploitation enregistrée.", "dynamic messages interpolate safe values");
 assert.equal(i18n.t("site.chooseWeather"), "Voir la météo", "site actions are translated");
 assert.equal(i18n.t("weather.table.date"), "DATE", "weather table headings are translated");
+assert.equal(i18n.t("weather.variable.air_temperature_mean"), "Température moyenne de l’air", "weather variable names are translated");
 assert.equal(i18n.t("ndvi.validPixels", { value: "98 %" }), "Pixels valides : 98 %", "NDVI statistics are translated");
 console.log("GreenTech locale selection, dynamic messages, interpolation, persistence and RTL behavior verified.");
