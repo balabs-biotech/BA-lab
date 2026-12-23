@@ -1,8 +1,11 @@
 package com.balabs.cultureops.greentech
 
 import android.graphics.Color
-import com.balabs.cultureops.shared.ProductShellActivity
+import com.balabs.cultureops.shared.AndroidSupabaseSessionFactory
 import com.balabs.cultureops.shared.ProductSection
+import com.balabs.cultureops.shared.ProductShellActivity
+import com.balabs.cultureops.shared.SupabaseSessionOperationRunner
+import java.util.concurrent.Executor
 
 class MainActivity : ProductShellActivity() {
     override val productName = "CultureOps GreenTech"
@@ -16,5 +19,17 @@ class MainActivity : ProductShellActivity() {
         ProductSection("Environnement", "Séries environnementales et provenance des observations."),
         ProductSection("Satellite", "Exploration des données satellitaires."),
         ProductSection("Veille", "Sources et suivi de la veille environnementale."),
+    )
+
+    /** Creates the GreenTech-only session pipeline using this app's public Supabase configuration. */
+    internal fun createSessionOperations(
+        worker: Executor,
+        callbackExecutor: Executor,
+    ): SupabaseSessionOperationRunner = AndroidSupabaseSessionFactory.create(
+        context = applicationContext,
+        projectUrl = BuildConfig.SUPABASE_URL,
+        publishableKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY,
+        worker = worker,
+        callbackExecutor = callbackExecutor,
     )
 }
