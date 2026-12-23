@@ -114,6 +114,38 @@ class GreenTechSiteReaderTest {
     }
 
     @Test
+    fun createsFieldNoteWithLocationAndExternalAssistantProvenance() {
+        val transport = RecordingTransport(GreenTechRestResponse(201, """[{"id":"note-1"}]"""))
+        val reader = GreenTechSiteReader("https://example.supabase.co", "publishable", transport)
+
+        val id = reader.createFieldNote(
+            "access-private", "org-1", "site-1",
+            "Sol humide", "Le sol reste humide le lendemain.",
+            category = "soil",
+            observedAt = "2026-12-22",
+            inputMethod = "external_llm",
+        )
+
+        assertEquals("note-1", id)
+        assertTrue(transport.postUrl?.contains("/rest/v1/greentech_field_notes") == true)
+        assertTrue(transport.postBody?.contains("\"location_id\":\"site-1\"") == true)
+        assertTrue(transport.postBody?.contains("\"input_method\":\"external_llm\"") == true)
+        assertTrue(transport.postBody?.contains("external_llm_user_confirmed") == true)
+        assertTrue(transport.postBody?.contains("2026-12-22T00:00:00Z") == true)
+    }
+
+    @Test
+    fun rejectsInvalidFieldNoteBeforeNetwork() {
+        val transport = RecordingTransport(GreenTechRestResponse(201, """[{"id":"note-1"}]"""))
+        val reader = GreenTechSiteReader("https://example.supabase.co", "publishable", transport)
+
+        assertTrue(runCatching {
+            reader.createFieldNote("access-private", "org-1", "site-1", "Note", "Description", "diagnosis")
+        }.isFailure)
+        assertNull(transport.postUrl)
+    }
+
+    @Test
     fun confirmsCoordinatesOnlyAsAPairAndScopesUpdateToOrganizationAndSite() {
         val transport = RecordingTransport(
             GreenTechRestResponse(
