@@ -28,7 +28,7 @@
     .auth-message[data-state="authenticated"] { color: var(--product-accent-strong); }
     @media (max-width: 850px) { .auth-panel { grid-template-columns: 1fr; } .auth-identity { justify-content: flex-start; } }
     @media (max-width: 560px) { .auth-form { grid-template-columns: 1fr; } .auth-submit, .auth-logout { width: 100%; } }
-    .site-list { display: grid; gap: 8px; margin-top: 14px; }
+    .site-form[hidden] { display: none; }\n    .site-list { display: grid; gap: 8px; margin-top: 14px; }
     .site-record { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); background: rgba(8,15,17,.55); }
     .site-record strong { display: block; color: var(--ivory); font-size: 11px; }
     .site-record small { display: block; margin-top: 5px; color: var(--muted); font-size: 9px; }
