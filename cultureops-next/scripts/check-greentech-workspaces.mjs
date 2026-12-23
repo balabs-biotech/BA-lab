@@ -202,6 +202,11 @@ assert.match(androidGreenTechActivity, /R\.string\.field_notes_description_hint/
 assert.match(androidGreenTechActivity, /R\.string\.field_notes_intro/, "Android explains that field notes are reports rather than diagnoses");
 assert.match(androidGreenTechActivity, /R\.string\.field_notes_date_hint/, "Android supports an optional observation date");
 
+assert.match(androidGreenTechActivity, /DatePickerDialog/, "Android observation dates use a native date picker");
+assert.match(androidGreenTechActivity, /observedDate,\s*inputMethod = "manual"/, "Android manual observations persist the selected date");
+assert.match(androidGreenTechSiteTests, /rejectsImpossibleFieldNoteDateBeforeNetwork/, "Android rejects impossible observation dates before network writes");
+
+
 
 
 assert.match(html, /class="plain-guide"/, "the default workspace explains the first steps in plain language");
