@@ -19,6 +19,12 @@ const androidGreenTechActivity = readFileSync(new URL("../apps/android/app/green
 const androidGreenTechSiteTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechSiteReaderTest.kt", import.meta.url), "utf8");
 const androidCoordinateEditorTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechCoordinateEditorStateTest.kt", import.meta.url), "utf8");
 const androidCoordinateEditorState = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechCoordinateEditorState.kt", import.meta.url), "utf8");
+const androidGreenTechManifest = readFileSync(new URL("../apps/android/app/greentech/src/main/AndroidManifest.xml", import.meta.url), "utf8");
+const androidStringsFr = readFileSync(new URL("../apps/android/app/greentech/src/main/res/values/strings.xml", import.meta.url), "utf8");
+const androidStringsEn = readFileSync(new URL("../apps/android/app/greentech/src/main/res/values-en/strings.xml", import.meta.url), "utf8");
+const androidStringsAr = readFileSync(new URL("../apps/android/app/greentech/src/main/res/values-ar/strings.xml", import.meta.url), "utf8");
+const stringNames = (xml) => [...xml.matchAll(/<string name="([^"]+)">/g)].map((match) => match[1]).sort();
+
 assert.match(androidGreenTechReader, /fun create\(/, "Android GreenTech can create an organization-scoped site");
 assert.match(androidGreenTechReader, /fun updateCoordinates\(/, "Android GreenTech can update a site's coordinates");
 assert.match(androidGreenTechReader, /latitude != null && longitude != null/, "Android coordinate confirmation requires a complete pair");
@@ -29,13 +35,18 @@ assert.match(androidGreenTechActivity, /siteReader\.updateCoordinates\(/, "Andro
 assert.match(androidGreenTechActivity, /coordinateEditorState\.isExpanded\(site\.id\)/, "coordinate fields are collapsed until the user requests them");
 assert.match(androidGreenTechActivity, /coordinateEditorState\.toggle\(site\.id\)/, "site coordinate editor can be expanded and collapsed");
 assert.match(androidGreenTechActivity, /if \(coordinateEditorState\.isExpanded\(site\.id\)\)/, "coordinate inputs are rendered only in the expanded editor");
-assert.match(androidGreenTechActivity, /Enregistrer l’exploitation/, "Android site creation has a clear user action");
-assert.match(androidGreenTechActivity, /Confirmer la position/, "Android coordinate entry has an explicit confirmation action");
+assert.match(androidGreenTechActivity, /getString\(R\.string\.save_farm\)/, "Android site creation uses a localized action");
+assert.match(androidGreenTechActivity, /getString\(R\.string\.confirm_position\)/, "Android coordinate entry uses a localized confirmation action");
 assert.match(androidGreenTechSiteTests, /createsSiteWithoutCoordinatesAndReturnsSavedSite/, "Android site creation without coordinates has a unit test");
 assert.match(androidGreenTechSiteTests, /confirmsCoordinatesOnlyAsAPairAndScopesUpdateToOrganizationAndSite/, "Android coordinate confirmation and organization scoping have a unit test");
 assert.match(androidCoordinateEditorState, /fun toggle\(siteId: String\)/, "coordinate editor state toggles independently by site");
 assert.match(androidCoordinateEditorTests, /coordinateEditorStartsCollapsedAndTogglesIndependentlyPerSite/, "coordinate editor collapse and independent state have a unit test");
 assert.match(androidCoordinateEditorTests, /closingOneEditorDoesNotCloseAnother/, "closing one coordinate editor preserves other open editors");
+assert.deepEqual(stringNames(androidStringsEn), stringNames(androidStringsFr), "English Android resources contain every French string key");
+assert.deepEqual(stringNames(androidStringsAr), stringNames(androidStringsFr), "Arabic Android resources contain every French string key");
+assert.match(androidGreenTechManifest, /android:supportsRtl="true"/, "Android GreenTech opts into native RTL layout support");
+assert.match(androidGreenTechActivity, /getString\(R\.string\.site_name\)/, "Android farm form reads localized labels from resources");
+
 
 assert.match(rustBridge, /Java_com_balabs_cultureops_shared_NativeProductBridge_nativeAuthenticateSupabaseSession/, "Android JNI export matches the Kotlin session bridge");
 assert.doesNotMatch(html, /batch-tracker|legacy-bridge|espace historique/i, "new GreenTech UI must not depend on or link to the legacy application");
