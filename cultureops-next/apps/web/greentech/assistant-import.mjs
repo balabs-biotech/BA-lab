@@ -95,6 +95,7 @@ export function buildGreenTechAssistantPrompt(locale = "fr") {
 export function parseGreenTechAssistantImport(raw) {
   if (typeof raw !== "string" || !raw.trim()) throw new TypeError("Collez le JSON fourni par votre assistant.");
   if (raw.length > 128_000) throw new TypeError("Le JSON dépasse la taille maximale autorisée (128 Ko).");
+  if (raw.length > 128_000) throw new TypeError("Le JSON dépasse la taille autorisée (128 ko).");
   let value;
   try { value = JSON.parse(raw); } catch { throw new TypeError("Le texte collé n’est pas un JSON valide."); }
   if (!value || typeof value !== "object" || Array.isArray(value) ||
@@ -122,7 +123,10 @@ export function parseGreenTechAssistantImport(raw) {
     if (hasLat !== hasLon) throw new TypeError(`Le site ${name} doit avoir les deux coordonnées ou aucune.`);
     let latitude = null, longitude = null;
     if (hasLat) {
-      latitude = Number(site.latitude); longitude = Number(site.longitude);
+      if (typeof site.latitude !== "number" || typeof site.longitude !== "number") {
+        throw new TypeError(`Les coordonnées du site ${name} doivent être des nombres JSON.`);
+      }
+      latitude = site.latitude; longitude = site.longitude;
       if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
           !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
         throw new TypeError(`Les coordonnées du site ${name} sont hors limites.`);
@@ -134,7 +138,8 @@ export function parseGreenTechAssistantImport(raw) {
       if (clean !== undefined) metadata[field] = clean;
     }
     if (site.area_ha !== undefined && site.area_ha !== null && site.area_ha !== "") {
-      const area = Number(site.area_ha);
+      if (typeof site.area_ha !== "number") throw new TypeError(`La surface du site ${name} doit être un nombre JSON.`);
+      const area = site.area_ha;
       if (!Number.isFinite(area) || area <= 0 || area > 1_000_000) {
         throw new TypeError(`La surface du site ${name} doit être un nombre positif en hectares.`);
       }
