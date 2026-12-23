@@ -14,6 +14,8 @@ const nodes = {
   workspaceTitle: $("#workspace-status-title"), workspaceCopy: $("#workspace-status-copy"),
   siteStatus: $("#sites-status"), siteList: $("#sites-list"), siteSummary: $("#site-summary"),
   siteForm: $("#site-form"),
+  fieldNoteForm: $("#field-note-form"), fieldNoteSite: $("#field-note-site"),
+  fieldNoteStatus: $("#field-note-status"), fieldNoteList: $("#field-note-list"),
   assistantPrompt: $("#assistant-prompt"), assistantCopyPrompt: $("#assistant-copy-prompt"),
   assistantJson: $("#assistant-json"), assistantValidate: $("#assistant-validate"),
   assistantImport: $("#assistant-import"), assistantPreview: $("#assistant-preview"),
@@ -48,6 +50,11 @@ function clearWorkspace() {
   nodes.siteList.replaceChildren();
   nodes.siteForm.hidden = true;
   nodes.siteForm.reset();
+  nodes.fieldNoteForm.reset();
+  nodes.fieldNoteSite.replaceChildren(new Option(i18n.t("sites.empty"), ""));
+  nodes.fieldNoteSite.disabled = true;
+  nodes.fieldNoteList.replaceChildren();
+  nodes.fieldNoteStatus.textContent = i18n.t("sites.login");
   validatedAssistantImport = null;
   if (nodes.assistantImport) nodes.assistantImport.disabled = true;
   nodes.weatherSite.replaceChildren(new Option(i18n.t("sites.empty"), ""));
@@ -117,6 +124,7 @@ function renderSites(records) {
   nodes.siteList.replaceChildren();
   nodes.weatherSite.replaceChildren(new Option(i18n.t("site.selectMapped"), ""));
   nodes.satelliteSite.replaceChildren(new Option("Choisir un site géoréférencé", ""));
+  nodes.fieldNoteSite.replaceChildren(new Option(i18n.t("sites.empty"), ""));
   let firstMappable = "";
 
   for (const site of records) {
@@ -195,6 +203,7 @@ function renderSites(records) {
     const option = new Option(`${site.name} · ${site.code}${mapped ? "" : i18n.t("site.noCoordinatesSuffix")}`, site.id);
     option.disabled = !mapped;
     nodes.weatherSite.add(option);
+    nodes.fieldNoteSite.add(new Option(`${site.name} · ${site.code}`, site.id));
     const satelliteOption = new Option(`${site.name} · ${site.code}`, site.id);
     satelliteOption.disabled = !mapped;
     nodes.satelliteSite.add(satelliteOption);
@@ -209,6 +218,10 @@ function renderSites(records) {
       : i18n.t("sites.addFirst")),
   );
   selectedSiteId = firstMappable;
+  nodes.fieldNoteSite.disabled = records.length === 0;
+  nodes.fieldNoteSite.value = records[0]?.id || "";
+  if (records[0]?.id) void refreshFieldNotes(records[0].id);
+  else { nodes.fieldNoteList.replaceChildren(); nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.empty"); }
   nodes.weatherSite.value = firstMappable;
   nodes.weatherSite.disabled = !firstMappable;
   nodes.weatherLoad.disabled = !firstMappable;
@@ -231,6 +244,43 @@ async function refreshSites(organizationId) {
   } catch {
     if (request === siteRequest) nodes.siteStatus.textContent =
       i18n.t("sites.loadError");
+  }
+}
+
+
+function renderFieldNotes(records) {
+  nodes.fieldNoteList.replaceChildren();
+  if (!records.length) {
+    nodes.fieldNoteList.append(el("p", "", i18n.t("fieldNotes.empty")));
+    return;
+  }
+  for (const note of records) {
+    const card = el("article", "field-note-record");
+    const heading = el("div", "field-note-heading");
+    heading.append(el("strong", "", note.title));
+    const date = note.observed_at
+      ? new Date(note.observed_at).toLocaleDateString(i18n.locale, { timeZone: "UTC" })
+      : "—";
+    heading.append(el("small", "", date));
+    card.append(heading);
+    card.append(el("p", "", note.description));
+    card.append(el("small", "field-note-provenance",
+      i18n.t(`fieldNotes.category.${note.category}`) + " · " +
+      i18n.t(note.input_method === "external_llm" ? "fieldNotes.originExternal" : "fieldNotes.originManual")));
+    nodes.fieldNoteList.append(card);
+  }
+}
+
+async function refreshFieldNotes(locationId) {
+  if (!activeOrganizationId || !locationId) return;
+  nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.loading");
+  try {
+    const records = await data.loadFieldNotes(activeOrganizationId, locationId);
+    if (locationId !== nodes.fieldNoteSite.value || !activeOrganizationId) return;
+    renderFieldNotes(records);
+    nodes.fieldNoteStatus.textContent = "";
+  } catch {
+    nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.error");
   }
 }
 
@@ -455,6 +505,8 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
       nodes.assistantPreview.replaceChildren(
         el("strong", "", i18n.t("assistant.valid", { count: lines.length })),
         ...lines.map((line) => el("span", "", line)),
+        el("span", "", i18n.t("assistant.notesCount", { count: validatedAssistantImport.fieldNotes.length })),
+        ...validatedAssistantImport.fieldNotes.map((note) => el("span", "", `${note.title} · ${note.siteCode} · ${note.description}`)),
       );
       nodes.assistantImport.disabled = !activeOrganizationId;
     } catch (error) {
@@ -465,29 +517,45 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
 
   nodes.assistantImport.addEventListener("click", async () => {
     if (!activeOrganizationId || !validatedAssistantImport) return;
-    const importButton = nodes.assistantImport;
     const batch = validatedAssistantImport;
-    importButton.disabled = true;
+    nodes.assistantImport.disabled = true;
     nodes.assistantPreview.textContent = i18n.t("assistant.importing");
-    let success = 0;
+    let savedSites = 0;
+    let savedNotes = 0;
     let failed = 0;
+    const locationByCode = new Map(
+      sites.map((site) => [site.code.toLocaleLowerCase(), site]),
+    );
     for (const site of batch.sites) {
-      if (sites.some((existing) => existing.code.toLocaleLowerCase() === site.code.toLocaleLowerCase())) {
+      const key = site.code.toLocaleLowerCase();
+      if (locationByCode.has(key)) continue;
+      try {
+        const saved = await data.createSite(activeOrganizationId, site);
+        locationByCode.set(key, saved);
+        savedSites++;
+      } catch {
+        failed++;
+      }
+    }
+    for (const note of batch.fieldNotes) {
+      const location = locationByCode.get(note.siteCode.toLocaleLowerCase());
+      if (!location) {
         failed++;
         continue;
       }
       try {
-        await data.createSite(activeOrganizationId, site);
-        success++;
+        await data.createFieldNote(activeOrganizationId, location.id, note, "external_llm");
+        savedNotes++;
       } catch {
         failed++;
       }
     }
     validatedAssistantImport = null;
-    try { await refreshSites(activeOrganizationId); } catch { /* refresh status is rendered by refreshSites */ }
-    nodes.assistantPreview.textContent = failed === 0
-      ? i18n.t("assistant.imported", { count: success })
-      : i18n.t("assistant.partial", { success, failed });
+    await refreshSites(activeOrganizationId);
+    if (nodes.fieldNoteSite.value) await refreshFieldNotes(nodes.fieldNoteSite.value);
+    nodes.assistantPreview.textContent = i18n.t("assistant.importedWithNotes", {
+      sites: savedSites, notes: savedNotes, failed,
+    });
   });
 
 
@@ -510,6 +578,36 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
     } catch (error) {
       nodes.siteStatus.textContent = error instanceof TypeError ? error.message
         : i18n.t("site.saveError");
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+
+  nodes.fieldNoteSite.addEventListener("change", () => {
+    if (nodes.fieldNoteSite.value) void refreshFieldNotes(nodes.fieldNoteSite.value);
+    else nodes.fieldNoteList.replaceChildren();
+  });
+  nodes.fieldNoteForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!activeOrganizationId || !nodes.fieldNoteSite.value) return;
+    const fields = new FormData(nodes.fieldNoteForm);
+    const button = $("#field-note-save");
+    button.disabled = true;
+    nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.loading");
+    try {
+      await data.createFieldNote(activeOrganizationId, String(fields.get("siteId")), {
+        title: fields.get("title"),
+        description: fields.get("description"),
+        category: fields.get("category"),
+        observedAt: fields.get("observedAt") || null,
+      }, "manual");
+      nodes.fieldNoteForm.reset();
+      nodes.fieldNoteSite.value = String(fields.get("siteId"));
+      nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.saved");
+      await refreshFieldNotes(nodes.fieldNoteSite.value);
+    } catch {
+      nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.error");
     } finally {
       button.disabled = false;
     }
