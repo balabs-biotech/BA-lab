@@ -135,12 +135,7 @@ class MainActivity : ProductShellActivity() {
         container.addView(nativeText("SITES & PARCELLES", 11, accentColor, true).apply {
             setPadding(0, dp(26), 0, dp(8))
         })
-        container.addView(nativeText(sitesStatus, 12, MUTED, false))
-        sites.forEach { site ->
-            container.addView(nativeText(siteLine(site), 13, IVORY, false).apply {
-                setPadding(0, dp(8), 0, dp(8))
-            })
-        }
+        renderSitesSection(container)
 
         container.addView(nativeText("ESPACES MÉTIER", 11, accentColor, true).apply {
             setPadding(0, dp(28), 0, dp(8))
@@ -165,14 +160,7 @@ class MainActivity : ProductShellActivity() {
             setPadding(0, dp(22), 0, dp(12))
         })
         when (section.title) {
-            "Sites" -> {
-                container.addView(nativeText(sitesStatus, 12, MUTED, false))
-                sites.forEach { site ->
-                    container.addView(nativeText(siteLine(site), 14, IVORY, false).apply {
-                        setPadding(0, dp(10), 0, dp(10))
-                    })
-                }
-            }
+            "Sites" -> renderSitesSection(container)
             "Environnement" -> renderWeatherSection(container)
             "Satellite" -> renderSatelliteSection(container)
             else -> container.addView(nativeText(
@@ -183,6 +171,134 @@ class MainActivity : ProductShellActivity() {
             ))
         }
         return true
+    }
+
+    private fun renderSitesSection(container: LinearLayout) {
+        container.addView(nativeText(sitesStatus, 12, MUTED, false).apply {
+            setPadding(0, dp(8), 0, dp(12))
+        })
+        val organizationId = (sessionState as? SessionState.Authenticated)?.organizationId
+        if (organizationId == null) {
+            container.addView(nativeText("Connectez-vous pour gérer les exploitations.", 13, MUTED, false))
+            return
+        }
+
+        container.addView(nativeText("AJOUTER UNE EXPLOITATION", 11, accentColor, true).apply {
+            setPadding(0, dp(14), 0, dp(8))
+        })
+        container.addView(nativeText(
+            "Le nom et le code suffisent pour commencer. Les coordonnées pourront être ajoutées ensuite.",
+            12, MUTED, false,
+        ))
+        val nameField = nativeField("Nom de l’exploitation")
+        val codeField = nativeField("Code (ex. FERME-01)")
+        val typeField = nativeField("Type : farm, plot, greenhouse…").apply {
+            setText("farm")
+        }
+        container.addView(nameField)
+        container.addView(codeField)
+        container.addView(typeField)
+        val createButton = nativeButton("Enregistrer l’exploitation") {
+            val name = nameField.text.toString().trim()
+            val code = codeField.text.toString().trim()
+            val type = typeField.text.toString().trim().ifBlank { "farm" }
+            if (name.isBlank() || code.isBlank()) {
+                sitesStatus = "Renseignez le nom et le code pour continuer."
+                showPage()
+                return@nativeButton
+            }
+            sitesStatus = "Enregistrement de l’exploitation…"
+            showPage()
+            sessionRunner.executeAuthenticated(
+                operation = { token ->
+                    siteReader.create(token, organizationId, code, name, type)
+                    siteReader.list(token, organizationId)
+                },
+            ) { result ->
+                when (result) {
+                    is ProtectedOperationResult.Success -> {
+                        sites = result.value
+                        sitesStatus = "Exploitation enregistrée."
+                    }
+                    is ProtectedOperationResult.Failure -> sitesStatus =
+                        "Enregistrement impossible. Vérifiez le code et vos droits d’accès."
+                    ProtectedOperationResult.SessionUnavailable -> sitesStatus =
+                        "Votre session doit être rétablie avant l’enregistrement."
+                }
+                showPage()
+            }
+        }
+        container.addView(createButton)
+
+        if (sites.isEmpty()) {
+            container.addView(nativeText(
+                "Aucune exploitation enregistrée pour le moment.",
+                13, MUTED, false,
+            ).apply { setPadding(0, dp(16), 0, dp(8)) })
+        }
+        sites.forEach { site ->
+            container.addView(nativeText(site.name, 16, IVORY, true).apply {
+                setPadding(0, dp(18), 0, dp(3))
+            })
+            container.addView(nativeText(
+                "${site.code}  ·  ${site.locationType}  ·  " +
+                    if (site.latitude != null && site.longitude != null) "Coordonnées confirmées" else "Sans coordonnées",
+                11, MUTED, false,
+            ))
+            if (site.latitude == null || site.longitude == null) {
+                container.addView(nativeText(
+                    "Ajouter les coordonnées (facultatif, à confirmer sur le terrain)",
+                    12, accentColor, true,
+                ).apply { setPadding(0, dp(10), 0, dp(4)) })
+            } else {
+                container.addView(nativeText(
+                    "Position : ${"%.5f".format(java.util.Locale.US, site.latitude)}, ${"%.5f".format(java.util.Locale.US, site.longitude)}",
+                    12, MUTED, false,
+                ).apply { setPadding(0, dp(8), 0, dp(4)) })
+                container.addView(nativeText("Corriger les coordonnées", 12, accentColor, true))
+            }
+            val latitudeField = nativeField("Latitude (ex. 36.75000)").apply {
+                inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+            }
+            val longitudeField = nativeField("Longitude (ex. 5.08000)").apply {
+                inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+            }
+            container.addView(latitudeField)
+            container.addView(longitudeField)
+            val saveCoordinates = nativeButton("Confirmer la position") {
+                val latitude = latitudeField.text.toString().trim().toDoubleOrNull()
+                val longitude = longitudeField.text.toString().trim().toDoubleOrNull()
+                if (latitude == null || longitude == null ||
+                    !latitude.isFinite() || !longitude.isFinite() ||
+                    latitude !in -90.0..90.0 || longitude !in -180.0..180.0
+                ) {
+                    sitesStatus = "Saisissez une latitude et une longitude valides, ensemble."
+                    showPage()
+                    return@nativeButton
+                }
+                sitesStatus = "Enregistrement des coordonnées confirmées…"
+                showPage()
+                sessionRunner.executeAuthenticated(
+                    operation = { token ->
+                        siteReader.updateCoordinates(token, organizationId, site.id, latitude, longitude)
+                        siteReader.list(token, organizationId)
+                    },
+                ) { result ->
+                    when (result) {
+                        is ProtectedOperationResult.Success -> {
+                            sites = result.value
+                            sitesStatus = "Coordonnées enregistrées pour ${site.name}."
+                        }
+                        is ProtectedOperationResult.Failure -> sitesStatus =
+                            "Coordonnées non enregistrées. Vérifiez les droits d’accès."
+                        ProtectedOperationResult.SessionUnavailable -> sitesStatus =
+                            "Votre session doit être rétablie avant de confirmer la position."
+                    }
+                    showPage()
+                }
+            }
+            container.addView(saveCoordinates)
+        }
     }
 
     private fun submitSignIn() {
