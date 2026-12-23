@@ -276,11 +276,18 @@ function renderFieldNotes(records = currentFieldNotes) {
     const date = note.observed_at
       ? new Date(note.observed_at).toLocaleDateString(i18n.locale, { timeZone: "UTC" })
       : "—";
-    heading.append(el("small", "", date));
+    const time = document.createElement("time");
+    time.textContent = date;
+    if (note.observed_at) time.dateTime = note.observed_at;
+    heading.append(time);
     card.append(heading);
     card.append(el("p", "", note.description));
     card.append(el("small", "field-note-provenance",
-      i18n.t(`fieldNotes.category.${note.category}`) + " · " +
+      i18n.t(`fieldNotes.category.${note.category}`)));
+    const originClass = note.input_method === "external_llm"
+      ? "field-note-origin field-note-origin--external"
+      : "field-note-origin field-note-origin--manual";
+    card.append(el("small", originClass,
       i18n.t(note.input_method === "external_llm" ? "fieldNotes.originExternal" : "fieldNotes.originManual")));
     nodes.fieldNoteList.append(card);
   }
