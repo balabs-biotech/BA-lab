@@ -14,15 +14,15 @@ import javax.crypto.spec.GCMParameterSpec
  * Android-backed refresh-token vault. The AES key never leaves Android Keystore;
  * only the encrypted refresh token and its GCM IV are stored in app-private preferences.
  */
-internal class AndroidKeystoreRefreshTokenVault(context: Context) {
+internal class AndroidKeystoreRefreshTokenVault(context: Context) : RefreshTokenStore {
     private val delegate = RefreshTokenVault(
         cipher = KeystoreAesGcmRefreshTokenCipher(),
         records = SharedPreferencesRefreshTokenRecordStore(context.applicationContext),
     )
 
-    fun save(refreshToken: String) = delegate.save(refreshToken)
-    fun restore(): String? = delegate.restore()
-    fun clear() = delegate.clear()
+    override fun save(refreshToken: String) = delegate.save(refreshToken)
+    override fun restore(): String? = delegate.restore()
+    override fun clear() = delegate.clear()
 }
 
 private class SharedPreferencesRefreshTokenRecordStore(context: Context) : RefreshTokenRecordStore {
