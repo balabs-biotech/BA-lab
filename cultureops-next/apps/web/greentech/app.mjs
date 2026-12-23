@@ -51,7 +51,7 @@ function clearWorkspace() {
   nodes.siteList.replaceChildren();
   nodes.siteForm.hidden = true;
   nodes.siteForm.reset();
-  nodes.weatherSite.replaceChildren(new Option("Aucun site disponible", ""));
+  nodes.weatherSite.replaceChildren(new Option(i18n.t("sites.empty"), ""));
   nodes.weatherSite.disabled = true;
   nodes.weatherLoad.disabled = true;
   nodes.weatherStatus.textContent = i18n.t("weather.login");
@@ -115,7 +115,7 @@ function renderSites(records) {
     ? i18n.t("sites.count", { count: records.length })
     : i18n.t("sites.empty");
   nodes.siteList.replaceChildren();
-  nodes.weatherSite.replaceChildren(new Option("Choisir un site géoréférencé", ""));
+  nodes.weatherSite.replaceChildren(new Option(i18n.t("site.selectMapped"), ""));
   nodes.satelliteSite.replaceChildren(new Option("Choisir un site géoréférencé", ""));
   let firstMappable = "";
 
@@ -125,10 +125,10 @@ function renderSites(records) {
     const card = el("article", "site-record");
     const details = el("div");
     details.append(el("strong", "", site.name));
-    details.append(el("small", "", `${site.code} · ${site.location_type || "Site"} · ${mapped
+    details.append(el("small", "", `${site.code} · ${i18n.t(`site.type.${site.location_type}`, {}) !== `site.type.${site.location_type}` ? i18n.t(`site.type.${site.location_type}`) : i18n.t("site.type.other")} · ${mapped
       ? `${Number(site.latitude).toFixed(5)}, ${Number(site.longitude).toFixed(5)}`
-      : "Coordonnées non renseignées"}`));
-    const choose = el("button", "", mapped ? "Voir la météo" : "Coordonnées requises");
+      : i18n.t("satellite.coordinatesMissing")}`));
+    const choose = el("button", "", mapped ? i18n.t("site.chooseWeather") : i18n.t("site.coordinatesRequired"));
     choose.type = "button";
     choose.disabled = !mapped;
     choose.addEventListener("click", () => {
@@ -138,7 +138,7 @@ function renderSites(records) {
       void loadWeather(site.id);
       $("#observations").scrollIntoView({ behavior: "smooth", block: "start" });
     });
-    const coordinateToggle = el("button", "", mapped ? "Modifier coordonnées" : "Renseigner coordonnées");
+    const coordinateToggle = el("button", "", mapped ? i18n.t("site.editCoordinates") : i18n.t("site.addCoordinates"));
     coordinateToggle.type = "button";
     coordinateToggle.addEventListener("click", () => { coordinateForm.hidden = !coordinateForm.hidden; });
     const actions = el("div", "site-actions");
@@ -146,7 +146,7 @@ function renderSites(records) {
     const coordinateForm = document.createElement("form");
     coordinateForm.className = "coordinate-form";
     coordinateForm.hidden = true;
-    const latitudeLabel = el("label", "", "Latitude");
+    const latitudeLabel = el("label", "", i18n.t("site.latitude"));
     const latitudeInput = document.createElement("input");
     latitudeInput.name = "latitude";
     latitudeInput.type = "number";
@@ -156,7 +156,7 @@ function renderSites(records) {
     latitudeInput.required = true;
     latitudeInput.value = mapped ? String(site.latitude) : "";
     latitudeLabel.append(latitudeInput);
-    const longitudeLabel = el("label", "", "Longitude");
+    const longitudeLabel = el("label", "", i18n.t("site.longitude"));
     const longitudeInput = document.createElement("input");
     longitudeInput.name = "longitude";
     longitudeInput.type = "number";
@@ -166,7 +166,7 @@ function renderSites(records) {
     longitudeInput.required = true;
     longitudeInput.value = mapped ? String(site.longitude) : "";
     longitudeLabel.append(longitudeInput);
-    const saveCoordinates = el("button", "auth-submit", "Confirmer les coordonnées");
+    const saveCoordinates = el("button", "auth-submit", i18n.t("site.confirmCoordinates"));
     saveCoordinates.type = "submit";
     const feedback = el("p", "coordinate-feedback", "");
     feedback.setAttribute("role", "status");
@@ -192,7 +192,7 @@ function renderSites(records) {
     });
     card.append(details, actions, coordinateForm);
     nodes.siteList.append(card);
-    const option = new Option(`${site.name} · ${site.code}${mapped ? "" : " (sans coordonnées)"}`, site.id);
+    const option = new Option(`${site.name} · ${site.code}${mapped ? "" : i18n.t("site.noCoordinatesSuffix")}`, site.id);
     option.disabled = !mapped;
     nodes.weatherSite.add(option);
     const satelliteOption = new Option(`${site.name} · ${site.code}`, site.id);
@@ -244,22 +244,22 @@ function renderWeather(observations) {
   const table = el("table", "weather-table");
   const thead = document.createElement("thead");
   const header = document.createElement("tr");
-  for (const label of ["DATE", "VARIABLE", "VALEUR", "RÉSOLUTION", "QUALITÉ", "SOURCE"]) header.append(el("th", "", label));
+  for (const key of ["date", "variable", "value", "resolution", "quality", "source"]) header.append(el("th", "", i18n.t(`weather.table.${key}`)));
   thead.append(header);
   table.append(thead);
   const tbody = document.createElement("tbody");
   for (const item of observations) {
     const row = document.createElement("tr");
     const date = item.observed_at
-      ? new Date(item.observed_at).toLocaleDateString("fr-FR", { timeZone: "UTC" }) : "—";
+      ? new Date(item.observed_at).toLocaleDateString(i18n.locale, { timeZone: "UTC" }) : "—";
     const metadata = item.metadata && typeof item.metadata === "object" ? item.metadata : {};
     const hasValue = item.value !== null && item.value !== undefined && item.value !== "" && Number.isFinite(Number(item.value));
     const value = hasValue
-      ? `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(Number(item.value))} ${item.unit_code || ""}`.trim() : "—";
+      ? `${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 2 }).format(Number(item.value))} ${item.unit_code || ""}`.trim() : "—";
     const variable = VARIABLE_LABELS[item.variable_code] || item.variable_code || "—";
     const resolution = item.spatial_resolution_m !== null && item.spatial_resolution_m !== undefined && Number.isFinite(Number(item.spatial_resolution_m))
-      ? `≈ ${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(Number(item.spatial_resolution_m) / 1000)} km` : "—";
-    for (const text of [date, variable, value, resolution, item.quality_flag || "non renseignée",
+      ? `≈ ${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 0 }).format(Number(item.spatial_resolution_m) / 1000)} km` : "—";
+    for (const text of [date, variable, value, resolution, item.quality_flag || i18n.t("weather.qualityUnknown"),
       metadata.source_parameter || item.provider_code || "—"]) row.append(el("td", "", text));
     tbody.append(row);
   }
@@ -285,7 +285,7 @@ async function loadWeather(siteId) {
         ? i18n.t("weather.cache", { count: result.observations.length })
         : i18n.t("weather.unavailable");
     } else {
-      nodes.weatherStatus.textContent = `${result.observations.length} observation(s) · ${result.refresh?.cached ? "cache vérifié" : "actualisation terminée"} · NASA POWER / POWER DAILY AGRO · temps solaire local source, horodatage UTC · estimations sur grille, pas des mesures locales.`;
+      nodes.weatherStatus.textContent = i18n.t("weather.refreshSummary", { count: result.observations.length, refresh: result.refresh?.cached ? i18n.t("weather.refresh.cached") : i18n.t("weather.refresh.done") });
     }
   } catch {
     if (request !== weatherRequest) return;
@@ -336,10 +336,10 @@ async function loadSatelliteScenes() {
       const card = el("article", "scene-record");
       const details = el("div");
       const cloud = scene.cloud_cover_percent !== null && scene.cloud_cover_percent !== undefined && Number.isFinite(Number(scene.cloud_cover_percent))
-        ? `${Number(scene.cloud_cover_percent).toFixed(1)} % de couverture nuageuse`
+        ? i18n.t("satellite.cloudPercent", { value: new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(Number(scene.cloud_cover_percent)) })
         : i18n.t("satellite.cloudUnknown");
-      details.append(el("strong", "", date || scene.id || "Acquisition Sentinel-2"));
-      details.append(el("small", "", `${scene.platform || scene.constellation || "Sentinel-2"} · ${cloud} · ${scene.id || "identifiant indisponible"}`));
+      details.append(el("strong", "", date || scene.id || i18n.t("satellite.acquisition")));
+      details.append(el("small", "", `${scene.platform || scene.constellation || "Sentinel-2"} · ${cloud} · ${scene.id || i18n.t("satellite.idUnavailable")}`));
       const actions = el("div", "scene-actions");
       if (scene.browser_url && scene.browser_url.startsWith("https://browser.dataspace.copernicus.eu/")) {
         const link = el("a", "", i18n.t("satellite.open"));
@@ -378,14 +378,14 @@ async function loadNdviPreview(siteId, date, trigger) {
     ndviObjectUrl = URL.createObjectURL(result.blob);
     const image = document.createElement("img");
     image.src = ndviObjectUrl;
-    image.alt = `Aperçu NDVI Sentinel-2 pour le ${date}`;
+    image.alt = i18n.t("ndvi.imageAlt", { date });
     const stats = el("div", "ndvi-stats");
     stats.append(el("span", "", i18n.t("ndvi.mean")));
     stats.append(el("strong", "", Number.isFinite(result.stats.mean_ndvi)
       ? Number(result.stats.mean_ndvi).toFixed(3) : "—"));
-    stats.append(el("span", "", `Pixels valides : ${Number.isFinite(result.stats.valid_pixel_percent) ? result.stats.valid_pixel_percent + " %" : "—"}`));
-    stats.append(el("span", "", `Nuages scène : ${Number.isFinite(result.stats.cloud_cover_scene_percent) ? result.stats.cloud_cover_scene_percent + " %" : "—"}`));
-    stats.append(el("span", "", `Masque nuages SCL : ${result.stats.cloud_mask_applied ? "appliqué" : "non disponible"}`));
+    stats.append(el("span", "", i18n.t("ndvi.validPixels", { value: Number.isFinite(result.stats.valid_pixel_percent) ? `${new Intl.NumberFormat(i18n.locale).format(result.stats.valid_pixel_percent)} %` : "—" })));
+    stats.append(el("span", "", i18n.t("ndvi.sceneCloud", { value: Number.isFinite(result.stats.cloud_cover_scene_percent) ? `${new Intl.NumberFormat(i18n.locale).format(result.stats.cloud_cover_scene_percent)} %` : "—" })));
+    stats.append(el("span", "", i18n.t(result.stats.cloud_mask_applied ? "ndvi.cloudMaskApplied" : "ndvi.cloudMaskUnavailable")));
     stats.append(el("small", "", result.source || "Sentinel-2 L2A · Earth Search"));
     nodes.ndviOutput.append(image, stats);
     nodes.ndviStatus.textContent = i18n.t("ndvi.calculated", { date: result.acquiredAt || date });
@@ -398,7 +398,7 @@ async function loadNdviPreview(siteId, date, trigger) {
 }
 
 if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
-  nodes.message.textContent = "Ce navigateur ne permet pas d’établir une session sécurisée.";
+  nodes.message.textContent = i18n.t("browser.secureUnsupported");
   nodes.message.dataset.state = "error";
 } else {
   const client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
