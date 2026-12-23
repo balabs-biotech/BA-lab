@@ -1,82 +1,141 @@
 <!doctype html>
-<html lang="fr" data-product="greentech" data-domain="greentech">
+<html lang="fr" data-product="greentech" data-domain="greentech" data-ui-version="greentech-console-1">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b111b">
-  <meta name="description" content="CultureOps GreenTech — suivi environnemental, agriculture et télédétection.">
-  <title>CultureOps GreenTech</title>
+  <meta name="theme-color" content="#0b1114">
+  <meta name="description" content="CultureOps GreenTech — console de pilotage environnemental, sites agricoles et télédétection.">
+  <title>GreenTech — CultureOps</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="stylesheet" href="../shared/product-shell.css">
-  <style>:root { --product-accent: #83a9bb; } .workspace-panel { margin-block: 2rem; scroll-margin-top: 5rem; } .workspace-panel [role=status] { border-left: 2px solid var(--product-accent); padding-left: 1rem; }</style>
+  <style>
+    :root { --product-accent: #91ad79; --product-accent-strong: #b0c891; --product-copper: #bd8a62; }
+    .workspace-panel { margin-top: 2.25rem; scroll-margin-top: 2rem; }
+    .workspace-panel [role="status"] { border-left: 2px solid var(--product-accent); padding: .8rem 1rem; }
+  </style>
 </head>
 <body>
-  <div class="shell">
-    <header class="topbar">
-      <a class="brand" href="./" aria-label="CultureOps GreenTech, accueil">
+  <div class="app-frame">
+    <aside class="sidebar" aria-label="Navigation GreenTech">
+      <a class="brand" href="#overview" aria-label="CultureOps GreenTech, accueil">
         <img src="icon.svg" alt="">
-        <span><span class="brand-name">CultureOps</span><span class="brand-kind">GreenTech</span></span>
+        <span><span class="brand-name">CultureOps</span><span class="brand-kind">GreenTech / 03</span></span>
       </a>
-      <nav aria-label="Navigation principale">
-        <a href="#sites">Sites</a><a href="#observations">Observations</a><a href="#satellite">Satellite</a><a href="#osint">Veille</a>
+      <div class="sidebar-rule"></div>
+      <div class="nav-caption">ESPACE DE TRAVAIL</div>
+      <nav class="side-nav" aria-label="Sections GreenTech">
+        <a class="nav-link active" href="#overview"><span class="nav-mark">01</span><span>Vue d'ensemble</span></a>
+        <a class="nav-link" href="#sites"><span class="nav-mark">02</span><span>Sites & parcelles</span></a>
+        <a class="nav-link" href="#observations"><span class="nav-mark">03</span><span>Observations</span></a>
+        <a class="nav-link" href="#satellite"><span class="nav-mark">04</span><span>Satellite & indices</span></a>
+        <a class="nav-link" href="#osint"><span class="nav-mark">05</span><span>Veille OSINT</span></a>
+        <a class="nav-link" href="#devices"><span class="nav-mark">06</span><span>Capteurs</span></a>
+        <a class="nav-link" href="#history"><span class="nav-mark">07</span><span>Historique</span></a>
       </nav>
-    </header>
-    <main>
-      <section class="hero" aria-labelledby="page-title">
-        <div class="eyebrow">CultureOps / 03 — GreenTech</div>
-        <h1>Lire les territoires. Agir sur le terrain.</h1>
-        <p class="lead">Un espace de travail consacré aux sites agricoles, observations environnementales, capteurs, données satellitaires et veille OSINT. Une application indépendante pour relier le terrain aux données.</p>
-        <div class="actions"><a class="action primary" href="#sites">Explorer les sites</a><a class="action" href="#satellite">Données satellitaires</a></div>
-      </section>
-      <section id="operations" aria-labelledby="operations-title">
-        <div class="section-head"><h2 id="operations-title">Espaces de travail</h2><span class="section-note">Domaine GreenTech · application autonome</span></div>
-        <div class="workspace-grid">
-          <a class="workspace-item" href="#sites"><span class="workspace-index">01 / TERRAIN</span><h3>Sites & parcelles</h3><p>Organiser les unités géographiques et leurs contextes.</p></a>
-          <a class="workspace-item" href="#observations"><span class="workspace-index">02 / MESURES</span><h3>Observations environnementales</h3><p>Suivre température, humidité, pH et autres variables terrain.</p></a>
-          <a class="workspace-item" href="#satellite"><span class="workspace-index">03 / TÉLÉDÉTECTION</span><h3>Imagerie & indices</h3><p>Préparer l'analyse des séries satellitaires et indices de végétation.</p></a>
-          <a class="workspace-item" href="#osint"><span class="workspace-index">04 / VEILLE</span><h3>OSINT & sources</h3><p>Relier les informations externes à leur provenance.</p></a>
-          <a class="workspace-item" href="#devices"><span class="workspace-index">05 / INSTRUMENTATION</span><h3>Capteurs & appareils</h3><p>Référencer les équipements et leurs relevés.</p></a>
-          <a class="workspace-item" href="#history"><span class="workspace-index">06 / HISTORIQUE</span><h3>Archives environnementales</h3><p>Construire un historique exploitable et traçable.</p></a>
+      <div class="sidebar-bottom">
+        <span class="connection-dot"></span>
+        <span>Interface locale</span>
+        <span class="sidebar-version">NEXT / 01</span>
+      </div>
+    </aside>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="breadcrumb"><span>BA LABS</span><span class="crumb-sep">/</span><span>CULTUREOPS</span><span class="crumb-sep">/</span><strong>GREENTECH</strong></div>
+        <div class="topbar-right"><span class="environment-label">ENVIRONNEMENT</span><span class="connection-state"><i></i> Données non connectées</span></div>
+      </header>
+
+      <main class="workspace">
+        <section id="overview" class="overview" aria-labelledby="page-title">
+          <div class="overview-copy">
+            <div class="eyebrow"><span class="eyebrow-line"></span> SYSTÈMES ENVIRONNEMENTAUX <span class="eyebrow-code">GT / 001</span></div>
+            <h1 id="page-title">Observer le vivant.<br><em>Comprendre le terrain.</em></h1>
+            <p class="lead">Un poste de pilotage pour relier les sites agricoles, les observations, les capteurs et les données de télédétection — avec une traçabilité claire de chaque source.</p>
+            <div class="overview-meta"><span class="meta-pill">GREEN TECH</span><span>Application indépendante</span><span class="meta-divider"></span><span>Moteur métier Rust partagé</span></div>
+          </div>
+          <div class="overview-visual" aria-hidden="true">
+            <div class="visual-orbit orbit-one"></div><div class="visual-orbit orbit-two"></div>
+            <svg viewBox="0 0 360 260" role="presentation">
+              <defs><linearGradient id="leafFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a8c88c" stop-opacity=".3"/><stop offset="1" stop-color="#6c8d5b" stop-opacity=".02"/></linearGradient></defs>
+              <path d="M180 224 C112 180 75 124 102 62 C159 54 224 83 241 140 C252 181 220 211 180 224Z" fill="url(#leafFill)" stroke="#91ad79" stroke-width="1.4"/>
+              <path d="M180 224 C177 168 160 111 102 62 M178 192 C142 163 125 133 119 104 M183 178 C207 148 222 119 228 96 M166 157 C145 143 130 124 121 107 M193 153 C211 133 224 115 231 98" fill="none" stroke="#91ad79" stroke-opacity=".7" stroke-width="1.2"/>
+              <path d="M180 224 L180 247" stroke="#bd8a62" stroke-width="1.5"/>
+              <circle cx="180" cy="224" r="3" fill="#bd8a62"/>
+              <circle cx="102" cy="62" r="3" fill="#91ad79"/><circle cx="241" cy="140" r="3" fill="#91ad79"/>
+            </svg>
+            <span class="visual-caption">FIELD SIGNAL / BOTANICAL SYSTEMS</span>
+          </div>
+        </section>
+
+        <div class="status-banner" role="status">
+          <span class="status-icon">i</span>
+          <div><strong>Socle d’interface en construction</strong><span>Les écrans et leurs états sont préparés. Aucune donnée de terrain, mesure ou scène satellite n’est simulée : les connexions seront activées après raccordement des adaptateurs.</span></div>
+          <span class="status-tag">PREVIEW</span>
         </div>
-      </section>
-      <section id="sites" aria-labelledby="sites-title" class="workspace-panel">
-        <div class="section-head"><h2 id="sites-title">Sites & parcelles</h2></div>
-        <p>Unités géographiques et contexte des sites.</p>
-        <p role="status">Aucun site chargé. La connexion aux données n’est pas encore disponible dans cette interface.</p>
-        <a href="#operations">Retour aux espaces de travail</a>
-      </section>
-      <section id="observations" aria-labelledby="observations-title" class="workspace-panel">
-        <div class="section-head"><h2 id="observations-title">Observations environnementales</h2></div>
-        <p>Mesures terrain et estimations environnementales.</p>
-        <p role="status">Aucune observation chargée. La connexion aux données n’est pas encore disponible dans cette interface.</p>
-        <a href="#operations">Retour aux espaces de travail</a>
-      </section>
-      <section id="satellite" aria-labelledby="satellite-title" class="workspace-panel">
-        <div class="section-head"><h2 id="satellite-title">Imagerie & indices</h2></div>
-        <p>Produits NDVI et NDMI, dates et provenance.</p>
-        <p role="status">Aucun produit satellitaire chargé. La connexion aux données n’est pas encore disponible dans cette interface.</p>
-        <a href="#operations">Retour aux espaces de travail</a>
-      </section>
-      <section id="osint" aria-labelledby="osint-title" class="workspace-panel">
-        <div class="section-head"><h2 id="osint-title">OSINT & sources</h2></div>
-        <p>Veille et provenance des sources externes.</p>
-        <p role="status">Aucune source chargée. La connexion aux données n’est pas encore disponible dans cette interface.</p>
-        <a href="#operations">Retour aux espaces de travail</a>
-      </section>
-      <section id="devices" aria-labelledby="devices-title" class="workspace-panel">
-        <div class="section-head"><h2 id="devices-title">Capteurs & appareils</h2></div>
-        <p>Équipements et relevés associés.</p>
-        <p role="status">Aucun appareil chargé. La connexion aux données n’est pas encore disponible dans cette interface.</p>
-        <a href="#operations">Retour aux espaces de travail</a>
-      </section>
-      <section id="history" aria-labelledby="history-title" class="workspace-panel">
-        <div class="section-head"><h2 id="history-title">Archives environnementales</h2></div>
-        <p>Chronologie des observations et produits satellitaires.</p>
-        <p role="status">Aucun historique chargé. La connexion aux données n’est pas encore disponible dans cette interface.</p>
-        <a href="#operations">Retour aux espaces de travail</a>
-      </section>
-    </main>
-    <footer class="footer"><span>BA Labs · CultureOps GreenTech</span><span>Socle Rust partagé · domaine isolé</span></footer>
+
+        <section class="metrics-section" aria-label="Indicateurs du périmètre">
+          <div class="section-heading"><div><span class="section-kicker">01 / ÉTAT DU PÉRIMÈTRE</span><h2>Vue opérationnelle</h2></div><span class="section-aside">Valeurs en attente de synchronisation</span></div>
+          <div class="metric-grid">
+            <article class="metric-card"><div class="metric-top"><span>SITES RÉFÉRENCÉS</span><span class="metric-symbol">⌖</span></div><div class="metric-value">—</div><div class="metric-foot">Registre géographique</div></article>
+            <article class="metric-card"><div class="metric-top"><span>OBSERVATIONS</span><span class="metric-symbol">◌</span></div><div class="metric-value">—</div><div class="metric-foot">Mesures & notes terrain</div></article>
+            <article class="metric-card"><div class="metric-top"><span>CAPTEURS DÉCLARÉS</span><span class="metric-symbol">⌁</span></div><div class="metric-value">—</div><div class="metric-foot">Instrumentation connectée</div></article>
+            <article class="metric-card"><div class="metric-top"><span>SCÈNES SATELLITE</span><span class="metric-symbol">◎</span></div><div class="metric-value">—</div><div class="metric-foot">Sentinel-2 / MODIS</div></article>
+          </div>
+        </section>
+
+        <section class="content-grid">
+          <article class="panel site-panel">
+            <div class="panel-heading"><div><span class="section-kicker">02 / TERRAIN</span><h2>Sites & parcelles</h2></div><a href="#sites" class="text-link">Ouvrir le registre <span>↗</span></a></div>
+            <div class="site-empty-state">
+              <div class="empty-cross">＋</div>
+              <strong>Votre territoire de travail apparaîtra ici</strong>
+              <p>Les sites, parcelles et unités de suivi seront organisés dans un registre géographique unique.</p>
+              <a class="outline-action" href="#sites">Accéder aux sites</a>
+            </div>
+          </article>
+          <article class="panel signal-panel">
+            <div class="panel-heading"><div><span class="section-kicker">03 / SIGNAUX</span><h2>Lecture environnementale</h2></div><span class="panel-index">GT—ENV</span></div>
+            <div class="signal-rows">
+              <div class="signal-row"><span class="signal-glyph">T°</span><div><strong>Température</strong><small>Capteurs & NASA POWER</small></div><span class="signal-state">EN ATTENTE</span></div>
+              <div class="signal-row"><span class="signal-glyph">H₂O</span><div><strong>Humidité & bilan hydrique</strong><small>Sol, atmosphère, stress hydrique</small></div><span class="signal-state">EN ATTENTE</span></div>
+              <div class="signal-row"><span class="signal-glyph">pH</span><div><strong>Paramètres du milieu</strong><small>Relevés terrain & laboratoire</small></div><span class="signal-state">EN ATTENTE</span></div>
+            </div>
+          </article>
+        </section>
+
+        <section id="sites" class="workspace-panel panel" aria-labelledby="sites-title">
+          <div class="panel-heading"><div><span class="section-kicker">04 / REGISTRE</span><h2 id="sites-title">Sites & parcelles</h2></div><span class="panel-index">GT—LOC</span></div>
+          <p class="panel-description">Référencer les sites, leurs coordonnées, leur contexte agronomique et les unités de suivi.</p>
+          <p role="status">Le registre sera disponible après raccordement du stockage et de l’identité de l’organisation.</p>
+        </section>
+        <section id="observations" class="workspace-panel panel" aria-labelledby="observations-title">
+          <div class="panel-heading"><div><span class="section-kicker">05 / MESURES</span><h2 id="observations-title">Observations environnementales</h2></div><span class="panel-index">GT—OBS</span></div>
+          <p class="panel-description">Consigner les observations qualitatives et les mesures numériques avec leur unité, leur méthode et leur provenance.</p>
+          <p role="status">Aucune observation n’est chargée. Les données apparaîtront ici après raccordement.</p>
+        </section>
+        <section id="satellite" class="workspace-panel panel" aria-labelledby="satellite-title">
+          <div class="panel-heading"><div><span class="section-kicker">06 / TÉLÉDÉTECTION</span><h2 id="satellite-title">Satellite & indices</h2></div><span class="panel-index">GT—SAT</span></div>
+          <div class="satellite-preview"><div class="satellite-grid"></div><div class="satellite-center"><span>SCÈNES À INDEXER</span><strong>Sentinel-2 · MODIS</strong><small>NDVI / NDMI / séries temporelles</small></div></div>
+          <p role="status">Aucune scène n’est affichée. Les aperçus seront générés à partir de produits réellement récupérés et validés.</p>
+        </section>
+        <section id="osint" class="workspace-panel panel" aria-labelledby="osint-title">
+          <div class="panel-heading"><div><span class="section-kicker">07 / SOURCES EXTERNES</span><h2 id="osint-title">Veille OSINT</h2></div><span class="panel-index">GT—INT</span></div>
+          <p class="panel-description">Qualifier les sources externes, leur date, leur fiabilité et leur relation avec un site ou une observation.</p>
+          <p role="status">Le catalogue de sources et les archives OSINT restent à intégrer.</p>
+        </section>
+        <section id="devices" class="workspace-panel panel" aria-labelledby="devices-title">
+          <div class="panel-heading"><div><span class="section-kicker">08 / INSTRUMENTATION</span><h2 id="devices-title">Capteurs & appareils</h2></div><span class="panel-index">GT—IOT</span></div>
+          <p class="panel-description">Déclarer les capteurs, leurs paramètres, leur site d’installation et leur cycle de vie.</p>
+          <p role="status">Aucun appareil n’est chargé. Les relevés ne seront acceptés qu’avec une provenance et une configuration valides.</p>
+        </section>
+        <section id="history" class="workspace-panel panel" aria-labelledby="history-title">
+          <div class="panel-heading"><div><span class="section-kicker">09 / TRAÇABILITÉ</span><h2 id="history-title">Historique environnemental</h2></div><span class="panel-index">GT—LOG</span></div>
+          <p class="panel-description">Reconstituer l’évolution des observations, des mesures et des produits satellitaires dans le temps.</p>
+          <p role="status">L’historique apparaîtra lorsque les sources et les adaptateurs seront connectés.</p>
+        </section>
+        <footer class="footer"><span>BA LABS · CULTUREOPS NEXT</span><span>GREENTECH / APPLICATION 03</span><span>RUST CORE · DOMAIN ISOLATION</span></footer>
+      </main>
+    </div>
   </div>
 </body>
 </html>
