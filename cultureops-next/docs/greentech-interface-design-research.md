@@ -59,7 +59,66 @@ Define how Web and Android share the same task model and visual principles witho
 ### Track 6 — Final design brief and implementation sequence
 Produce a prioritized screen map, interaction map, component inventory, token specification, technical decisions, risk register and test plan. The design phase begins only after this research package is complete.
 
+## Component-level findings
+
+### Uiverse — community micro-components
+- The library offers copyable HTML/CSS, Tailwind, React and Figma elements, and advertises free personal/commercial use.
+- Appropriate candidates: restrained buttons, switches, loaders, badges and compact status indicators.
+- Selection rule: prefer semantic native controls; use snippets only when they improve feedback or visual clarity. Verify the individual source and attribution/license details before adoption; do not assume every third-party embedded asset or dependency has identical terms.
+- Reject: hover-only controls, tiny hit targets, decorative toggles that obscure state, excessive gradients/glows, and controls whose animation delays the action.
+
+### Bklit UI — environmental charts
+- The chart library is MIT-licensed; Bklit Studio is separately proprietary and must not be treated as part of the MIT grant.
+- Its chart set includes line/area/bar, gauge, heatmap, scatter, choropleth and other visualizations. SVG/D3, Motion and CSS-variable theming are central to the current Web implementation.
+- The tooltip supports crosshair, dots, date/value content and animation controls. The changelog states that reduced motion is respected for tooltip transitions.
+- The globe documentation describes touch interaction, cooperative scrolling, labelled real buttons and an SVG image role/ariaLabel.
+- Useful GreenTech patterns: time-series with explicit units, range and source; compact sparklines only when labels and context remain available; heatmaps only when color is supplemented by numeric/text alternatives; clear tooltips and tap-accessible data points.
+- Important limitations: React/shadcn integration is not drop-in for the current vanilla JS Web app. React Native/Expo support is beta and does not establish compatibility with the existing Android native application. The library should inform chart behavior and visual grammar before any dependency decision.
+- Data integrity rule: preserve missing values and quality flags; do not smooth, interpolate or visually imply certainty unless the method is explicit. Label NASA POWER as gridded estimate and Sentinel-2/NDVI as satellite-derived context.
+
+### Kokonut UI — workflow and feedback patterns
+- Free source components are MIT licensed and distributed for React/Next.js through a shadcn registry; the component source is copied into the project and dependencies are installed. The stack uses Tailwind CSS v4 and commonly Motion, shadcn primitives and lucide-react.
+- The most relevant categories for GreenTech are Inputs, Feedback, Navigation and Cards. The library also contains AI-specific elements, which are not a reason to make GreenTech look like an AI chat product.
+- Strong reusable interaction ideas:
+  - asynchronous action button with working/success/failure states;
+  - undo or retry for recoverable operations;
+  - inline alert that explains the failure and offers a corrective action;
+  - persistent save/sync state that distinguishes saved, pending and offline;
+  - empty state that explains what is missing and gives one clear next action;
+  - file upload progress/retry/cancel if media is introduced later.
+- Use cautiously or reject for field workflows:
+  - magnetic/particle/gradient buttons, tear/break-glass gimmicks and decorative 3D cards;
+  - rotary dials and wheel pickers for precise agronomic values unless a conventional numeric input remains available;
+  - hover-driven navigation and swipe-only actions.
+- A strong accessibility detail in the Detent Dial API is that it exposes a label, controlled value, onValueChange and aria-valuetext; nevertheless its 240px default footprint and motion-heavy rotary interaction make it unsuitable as the only way to enter temperature or other measurements.
+- As with Bklit, the React/Tailwind/Motion dependency stack means direct adoption is not compatible with the current vanilla JS Web without an intentional framework change. Translate selected interaction patterns into native HTML/CSS/JS instead.
+
+### Provisional selection matrix
+
+| Reference | GreenTech value | Adoption decision |
+|---|---|---|
+| Uiverse | Small controls and visual feedback | Select individual semantic snippets; adapt to native HTML/CSS |
+| Bklit UI | Chart grammar and rich data interaction | Learn from it; do not install in current Web or assume Android compatibility |
+| Kokonut UI | Save/error/empty/loading workflows and input patterns | Adapt interaction logic; reject decorative effects and avoid framework migration |
+
 ## Iteration log
+
+### Iteration 2 — Component-level study: Uiverse, Bklit UI and Kokonut UI
+
+Reviewed the official component and installation documentation, including Bklit tooltip and globe interaction documentation, Kokonut button/input/feedback/card documentation, and the current registry installation requirements. The findings above separate transferable interaction principles from framework-specific code.
+
+Sources:
+- Uiverse: https://uiverse.io/
+- Bklit docs: https://bklit.com/docs
+- Bklit tooltip: https://bklit.com/docs/utility/tooltip
+- Bklit globe: https://bklit.com/docs/components/globe-chart
+- Bklit changelog on reduced motion: https://bklit.com/changelog/2026-10-22-tooltips
+- Kokonut installation: https://kokonutui.com/docs
+- Kokonut buttons: https://kokonutui.com/docs/buttons
+- Kokonut inputs: https://kokonutui.com/docs/inputs
+- Kokonut feedback: https://kokonutui.com/docs/feedback
+- Kokonut cards: https://kokonutui.com/docs/cards
+- Kokonut Detent Dial: https://kokonutui.com/docs/inputs/detent-dial
 
 ### Iteration 1 — Source identification and initial compatibility scan
 
