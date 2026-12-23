@@ -3,7 +3,7 @@ package com.balabs.cultureops.shared
 import java.util.concurrent.Executor
 
 /** Result delivered to the UI without exposing either session token. */
-internal sealed interface SessionOperationResult {
+sealed interface SessionOperationResult {
     data class Success(val state: SessionState) : SessionOperationResult
     data class Failure(val cause: Exception) : SessionOperationResult
 }
@@ -12,7 +12,7 @@ internal sealed interface SessionOperationResult {
  * Keeps synchronous HTTP, Keystore and JNI work off the Android main thread.
  * The caller supplies a worker executor and an executor appropriate for UI callbacks.
  */
-internal class SupabaseSessionOperationRunner(
+class SupabaseSessionOperationRunner internal constructor(
     private val coordinator: SupabaseSessionCoordinator,
     private val worker: Executor,
     private val callbackExecutor: Executor,
