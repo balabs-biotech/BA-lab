@@ -12,6 +12,8 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 cultureops-product-runtime = { path = "../cultureops-product-runtime" }
 cultureops-product-config = { path = "../cultureops-product-config" }
+cultureops-core = { path = "../cultureops-core" }
+cultureops-supabase-adapter = { path = "../cultureops-supabase-adapter" }
 cultureops-storage-sqlite = { path = "../cultureops-storage-sqlite" }
 serde_json = "1"
 
