@@ -17,6 +17,8 @@ const rustBridge = readFileSync(new URL("../crates/cultureops-product-bridge/src
 const androidGreenTechReader = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechSiteReader.kt", import.meta.url), "utf8");
 const androidGreenTechActivity = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/MainActivity.kt", import.meta.url), "utf8");
 const androidGreenTechSiteTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechSiteReaderTest.kt", import.meta.url), "utf8");
+const androidCoordinateEditorTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechCoordinateEditorStateTest.kt", import.meta.url), "utf8");
+const androidCoordinateEditorState = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechCoordinateEditorState.kt", import.meta.url), "utf8");
 assert.match(androidGreenTechReader, /fun create\(/, "Android GreenTech can create an organization-scoped site");
 assert.match(androidGreenTechReader, /fun updateCoordinates\(/, "Android GreenTech can update a site's coordinates");
 assert.match(androidGreenTechReader, /latitude != null && longitude != null/, "Android coordinate confirmation requires a complete pair");
@@ -31,6 +33,9 @@ assert.match(androidGreenTechActivity, /Enregistrer l’exploitation/, "Android 
 assert.match(androidGreenTechActivity, /Confirmer la position/, "Android coordinate entry has an explicit confirmation action");
 assert.match(androidGreenTechSiteTests, /createsSiteWithoutCoordinatesAndReturnsSavedSite/, "Android site creation without coordinates has a unit test");
 assert.match(androidGreenTechSiteTests, /confirmsCoordinatesOnlyAsAPairAndScopesUpdateToOrganizationAndSite/, "Android coordinate confirmation and organization scoping have a unit test");
+assert.match(androidCoordinateEditorState, /fun toggle\(siteId: String\)/, "coordinate editor state toggles independently by site");
+assert.match(androidCoordinateEditorTests, /coordinateEditorStartsCollapsedAndTogglesIndependentlyPerSite/, "coordinate editor collapse and independent state have a unit test");
+assert.match(androidCoordinateEditorTests, /closingOneEditorDoesNotCloseAnother/, "closing one coordinate editor preserves other open editors");
 
 assert.match(rustBridge, /Java_com_balabs_cultureops_shared_NativeProductBridge_nativeAuthenticateSupabaseSession/, "Android JNI export matches the Kotlin session bridge");
 assert.doesNotMatch(html, /batch-tracker|legacy-bridge|espace historique/i, "new GreenTech UI must not depend on or link to the legacy application");
