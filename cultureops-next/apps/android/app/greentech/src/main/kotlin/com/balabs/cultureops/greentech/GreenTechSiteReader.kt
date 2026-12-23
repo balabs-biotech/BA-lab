@@ -20,6 +20,12 @@ internal data class GreenTechRestResponse(val statusCode: Int, val body: String)
 
 internal interface GreenTechRestTransport {
     fun get(url: String, publishableKey: String, accessToken: String): GreenTechRestResponse
+    fun post(
+        url: String,
+        publishableKey: String,
+        accessToken: String,
+        jsonBody: String,
+    ): GreenTechRestResponse = throw UnsupportedOperationException("POST is not supported by this transport.")
 }
 
 /** User-scoped PostgREST reader. RLS remains authoritative; organization_id is an additional scope filter. */
@@ -75,16 +81,39 @@ internal class GreenTechSiteReader(
 }
 
 private class UrlConnectionGreenTechRestTransport : GreenTechRestTransport {
-    override fun get(url: String, publishableKey: String, accessToken: String): GreenTechRestResponse {
+    override fun get(url: String, publishableKey: String, accessToken: String): GreenTechRestResponse =
+        execute("GET", url, publishableKey, accessToken, null)
+
+    override fun post(
+        url: String,
+        publishableKey: String,
+        accessToken: String,
+        jsonBody: String,
+    ): GreenTechRestResponse = execute("POST", url, publishableKey, accessToken, jsonBody)
+
+    private fun execute(
+        method: String,
+        url: String,
+        publishableKey: String,
+        accessToken: String,
+        jsonBody: String?,
+    ): GreenTechRestResponse {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
+            requestMethod = method
             connectTimeout = 10_000
             readTimeout = 15_000
             setRequestProperty("apikey", publishableKey)
             setRequestProperty("Authorization", "Bearer $accessToken")
             setRequestProperty("Accept", "application/json")
+            if (jsonBody != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+            }
         }
         try {
+            if (jsonBody != null) {
+                connection.outputStream.use { it.write(jsonBody.toByteArray(Charsets.UTF_8)) }
+            }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
