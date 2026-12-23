@@ -10,7 +10,7 @@ const authModule = readFileSync(new URL("../apps/web/greentech/auth.mjs", import
 const dataAdapter = readFileSync(new URL("../apps/web/greentech/data.mjs", import.meta.url), "utf8");
 const assistantImport = readFileSync(new URL("../apps/web/greentech/assistant-import.mjs", import.meta.url), "utf8");
 
-const fieldNotesMigration = readFileSync(new URL("../../supabase/migrations/20261224090000_add_greentech_field_notes.sql", import.meta.url), "utf8");
+const fieldNotesMigration = readFileSync(new URL("../../supabase/migrations/20261223190000_add_greentech_field_notes.sql", import.meta.url), "utf8");
 const fieldNotesContractTest = readFileSync(new URL("../../supabase/tests/greentech-field-notes-contract.test.mjs", import.meta.url), "utf8");
 
 
