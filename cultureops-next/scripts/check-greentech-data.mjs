@@ -4,6 +4,7 @@ import { createGreenTechData, buildWeatherWindow, buildSatelliteWindow } from ".
 function queryClient({ sites = [], observations = [], refreshData = { ok: true }, refreshError = null, siteError = null, observationError = null } = {}) {
   const calls = [];
   const client = {
+    auth: { async getSession() { return { data: { session: { access_token: "user-session-token" } }, error: null }; } },
     from(table) {
       calls.push({ type: "from", table });
       let selected = null;
@@ -39,6 +40,7 @@ function queryClient({ sites = [], observations = [], refreshData = { ok: true }
 {
   const window = buildWeatherWindow(new Date("2026-12-23T15:00:00.000Z"), 7);
   assert.deepEqual(window, { startDate: "2026-12-16", endDate: "2026-12-22" });
+  assert.deepEqual(buildSatelliteWindow(new Date("2026-12-23T15:00:00.000Z"), 90), { startDate: "2026-09-24", endDate: "2026-12-22" });
 }
 
 {
