@@ -306,3 +306,86 @@ Sources reviewed:
 - Aceternity empty states: https://ui.aceternity.com/blocks/empty-states
 
 Next step: inspect the actual GreenTech Web and Android implementations and their documentation. Map current screens, navigation, data states, localization/RTL, offline behavior and platform constraints. Then compare the implementation with the five user journeys and write evidence-based findings. This remains an audit/research phase; no UI redesign or implementation is started.
+
+
+### Iteration 5 — Existing product audit: GreenTech Web and Android baseline
+
+Inspected the current branch implementation, not the legacy Batch Tracker UI:
+- Web: `apps/web/greentech/index.html`, `app.mjs`, `auth.mjs`, `data.mjs`, `i18n.mjs`, and shared `product-shell.css`.
+- Android: GreenTech `MainActivity.kt`, site/weather/satellite readers, and the shared `ProductShellActivity`.
+- Product documentation: `greentech-interface-integration.md`, `environmental-context-integration.md`, Android workspace README, and the structural workspace check script.
+
+#### Current Web product surface
+
+The existing Web app is a real initial application shell, not an empty project:
+- Instrument-console visual direction: dark ink/graphite surfaces, ivory text, botanical green accent and copper detail.
+- Persistent desktop sidebar and top bar; on narrow screens the sidebar becomes a horizontally scrollable navigation row.
+- Overview/onboarding, Supabase authentication, site register and coordinate editor.
+- NASA POWER weather observations and Sentinel-2 catalogue/NDVI preview.
+- OSINT, devices and environmental history sections exist as explicit placeholders, not completed workflows.
+- Weather and satellite views expose status regions; the UI distinguishes NASA POWER estimates from local measurements and NDVI preview from parcel geometry.
+- The Web runtime has request counters for some asynchronous site/weather/satellite/NDVI operations and clears protected workspace content on sign-out.
+
+#### Current Android product surface
+
+The Android product is a separate native application module, not a WebView:
+- The shared native shell supplies a scrollable product workspace and navigation between product sections.
+- GreenTech has a custom programmatic native Activity, using standard Android TextView, EditText, Button, Spinner and ImageView controls.
+- The connected flows include password sign-in/session restore, site reading, NASA POWER weather retrieval, Sentinel-2 scene search, Copernicus browser handoff and NDVI preview rendering.
+- The app currently uses a single vertical home surface and section destinations rather than a mature mobile information architecture.
+- Sites are currently read-only in the native screen; adding/editing a site and confirming coordinates is not yet a native workflow.
+- The native Capteurs and Veille destinations still display a generic “to be activated” placeholder. OSINT/history are not yet complete native workflows.
+- Native UI strings are hard-coded in French in the Activity and section definitions; no equivalent FR/EN/AR resource catalogue or RTL handling is evidenced in this product slice.
+
+#### Cross-platform comparison
+
+| Capability | Web baseline | Android baseline |
+|---|---|---|
+| Independent product boundary | Yes | Yes |
+| Authentication UI | Connected | Connected |
+| Site register | Read/create and coordinate editing | Read-only display |
+| Weather | Connected, date-range controls and result table | Connected, fixed previous 30-day action and text rows |
+| Sentinel-2 | Search controls, scene list and NDVI image/statistics | Search action, scene list, browser handoff and NDVI image/statistics |
+| Sensors | Placeholder | Placeholder |
+| OSINT / veille | Placeholder | Placeholder |
+| Environmental history | Placeholder | Not implemented as a dedicated connected view |
+| French/English/Arabic | Partial Web message catalogue | French hard-coded strings |
+| RTL | Web document direction is switched for Arabic, but screen-level verification remains | Not evidenced |
+| Offline UX | Auth/session and persisted server observations exist; user-facing offline workflow/cache freshness needs verification | Session has offline state; explicit local domain cache/offline browsing is not evidenced in the GreenTech screen |
+| User task parity | Broader first-run site management | More limited site-management capability |
+
+#### Concrete design and usability findings
+
+1. **The current Web is a connected prototype, not the final interface.** Preserve the functioning data/auth boundaries and replace or reorganize the presentation only after screen/task decisions are made.
+2. **Web and Android currently have different task coverage.** The first design deliverable must define a common task model and a capability-parity matrix; do not force identical layouts or frameworks.
+3. **The user journey should start with a task, not a technical data source.** “Add a farm/site”, “check the weather for this site”, and “see vegetation changes” should remain primary. NASA POWER, Sentinel-2, NDVI, STAC and provider details should be progressively disclosed.
+4. **Site creation and coordinate confirmation are high-priority cross-platform gaps.** The Web supports these; Android currently depends on sites being available already and georeferenced.
+5. **The Web navigation has no dedicated compact mobile menu.** It becomes a horizontally scrolling row. Test discoverability, focus, touch reachability and long translated labels at narrow widths and in RTL before choosing the final mobile navigation.
+6. **The native Android screen needs a real mobile hierarchy.** A long single-column surface is easy to bootstrap but does not yet establish an efficient everyday workflow. The design must prioritize the next action, selected site, current data state and clear navigation.
+7. **Localization is not complete.** The Web catalogue supports fr/en/ar for a substantial but incomplete set of messages; numerous static labels and table metadata remain French. Arabic changes document `lang` and `dir`, but true RTL must be checked for every layout, icon direction, form, table and navigation state. Android has no corresponding multilingual resource layer in the inspected Activity.
+8. **Offline behavior is not yet a product experience.** The code has session/offline state and server-persisted environmental observations, but the inspected GreenTech screens do not yet establish clear stale-data, pending-write, retry, conflict or offline-first site workflows. Do not equate server-side persistence with offline capability.
+9. **Typography and touch sizing require a field-use review.** Several Web labels, metadata and controls are styled at 8–11 CSS pixels. That is too small to accept without testing at real phone scale, zoom/text scaling and outdoor viewing conditions. The native controls also need accessibility and touch-target verification.
+10. **A source-level CSS anomaly needs verification before visual conclusions.** Several rules in the GreenTech HTML inline style block contain literal backslash-`n` sequences rather than actual line breaks. Confirm browser CSS parsing and computed styles in a real browser before treating those rules as active; do not silently rewrite them as part of the design research.
+11. **Existing structural checks are useful but limited.** `check-greentech-workspaces.mjs` checks navigation anchors, explicit state surfaces and key integration contracts. It is not a visual regression, live browser, screen-reader, RTL, low-bandwidth or real-device acceptance test.
+12. **No live acceptance claim is made.** The integration documentation itself says authenticated live login, tenant RLS, deployed Edge Functions and real site/scene availability still require browser/device verification. The current audit is source-level.
+
+#### Proposed shared task model for the final design brief
+
+| Task | Beginner flow | Advanced detail |
+|---|---|---|
+| Start / account | Sign in, understand access state, recover from failure | Session and organization context |
+| Add a site | Name it, choose farm/greenhouse/plot, add coordinates when ready | Coordinate source and accuracy metadata |
+| Select a site | Pick a familiar name and see whether it is mapped | Site identity and geospatial metadata |
+| Check conditions | Read a simple weather summary and date | Variable, unit, provider, resolution, quality and retrieval time |
+| Observe vegetation | Pick a date/image and understand what changed | Scene ID, cloud cover, NDVI method, valid pixels and source |
+| Work without network | See what is available and when it was last updated | Cache provenance, pending operations and synchronization state |
+| Expand capabilities | Clear explanation that sensors/history/veille are not ready yet | Device telemetry, OSINT source registry and historical provenance when implemented |
+
+#### Scope boundaries confirmed
+
+- This audit concerns GreenTech only.
+- The legacy `batch-tracker/` was not treated as the target runtime or as a design template.
+- No application source, Rust domain, Supabase schema, authentication policy, Android module or deployment was changed.
+- The UI design phase has not started. The existing application remains a baseline to learn from, not a visual direction already approved for the final product.
+
+Next iteration: inspect the existing Web and Android tests/build checks and the relevant data/state contracts in detail; then consolidate user journeys, missing states, RTL/mobile requirements and component inventory into the final GreenTech design brief. Keep the final brief separate from implementation work. A live device/browser session will still be required for visual and accessibility acceptance.
