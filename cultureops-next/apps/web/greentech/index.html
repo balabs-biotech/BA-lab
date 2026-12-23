@@ -28,6 +28,29 @@
     .auth-message[data-state="authenticated"] { color: var(--product-accent-strong); }
     @media (max-width: 850px) { .auth-panel { grid-template-columns: 1fr; } .auth-identity { justify-content: flex-start; } }
     @media (max-width: 560px) { .auth-form { grid-template-columns: 1fr; } .auth-submit, .auth-logout { width: 100%; } }
+    .site-list { display: grid; gap: 8px; margin-top: 14px; }
+    .site-record { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); background: rgba(8,15,17,.55); }
+    .site-record strong { display: block; color: var(--ivory); font-size: 11px; }
+    .site-record small { display: block; margin-top: 5px; color: var(--muted); font-size: 9px; }
+    .site-record button { align-self: center; border: 1px solid var(--line); padding: 7px 10px; background: transparent; color: var(--product-accent-strong); font: inherit; font-size: 9px; cursor: pointer; }
+    .site-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+    .site-form[hidden] { display: none; }
+    .site-form-heading { grid-column: 1/-1; display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+    .site-form-heading strong { color: var(--ivory); font-size: 11px; }
+    .site-form-heading span { color: var(--muted); font-size: 9px; }
+    .site-form label,.weather-toolbar label { display: grid; gap: 6px; color: #9da89f; font-size: 9px; }
+    .site-form input,.site-form select,.weather-toolbar select { width: 100%; min-height: 36px; border: 1px solid var(--line); border-radius: 0; padding: 0 9px; background: #0e1719; color: var(--ivory); font: inherit; font-size: 10px; }
+    .site-form button { align-self: end; }
+    .weather-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 16px 0; }
+    .weather-toolbar label { min-width: min(100%,260px); }
+    .weather-results { overflow-x: auto; }
+    .weather-table { width: 100%; border-collapse: collapse; font-size: 10px; }
+    .weather-table th,.weather-table td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+    .weather-table th { color: var(--muted); font-weight: 500; font-size: 8px; letter-spacing: .08em; }
+    .weather-table td { color: var(--ivory); }
+    .weather-table td:last-child { color: var(--muted); }
+    @media(max-width:650px){.site-form{grid-template-columns:1fr}.site-form-heading{display:grid}.site-record{grid-template-columns:1fr}.site-record button{justify-self:start}}
+
 
   </style>
 </head>
@@ -59,7 +82,7 @@
     <div class="app-main">
       <header class="topbar">
         <div class="breadcrumb"><span>BA LABS</span><span class="crumb-sep">/</span><span>CULTUREOPS</span><span class="crumb-sep">/</span><strong>GREENTECH</strong></div>
-        <div class="topbar-right"><span class="environment-label">ENVIRONNEMENT</span><span class="connection-state"><i></i> Données non connectées</span></div>
+        <div class="topbar-right"><span class="environment-label">ENVIRONNEMENT</span><span id="connection-state" class="connection-state"><i></i> Connexion requise</span></div>
       </header>
 
       <main class="workspace">
@@ -109,15 +132,15 @@
 
         <div class="status-banner" role="status">
           <span class="status-icon">i</span>
-          <div><strong>Socle d’interface en construction</strong><span>Les écrans et leurs états sont préparés. Aucune donnée de terrain, mesure ou scène satellite n’est simulée : les connexions seront activées après raccordement des adaptateurs.</span></div>
+          <div><strong id="workspace-status-title">Espace GreenTech sécurisé</strong><span id="workspace-status-copy">Connectez-vous pour charger les sites et les données environnementales autorisées par votre organisation.</span></div>
           <span class="status-tag">PREVIEW</span>
         </div>
 
         <section class="metrics-section" aria-label="Indicateurs du périmètre">
           <div class="section-heading"><div><span class="section-kicker">01 / ÉTAT DU PÉRIMÈTRE</span><h2>Vue opérationnelle</h2></div><span class="section-aside">Valeurs en attente de synchronisation</span></div>
           <div class="metric-grid">
-            <article class="metric-card"><div class="metric-top"><span>SITES RÉFÉRENCÉS</span><span class="metric-symbol">⌖</span></div><div class="metric-value">—</div><div class="metric-foot">Registre géographique</div></article>
-            <article class="metric-card"><div class="metric-top"><span>OBSERVATIONS</span><span class="metric-symbol">◌</span></div><div class="metric-value">—</div><div class="metric-foot">Mesures & notes terrain</div></article>
+            <article class="metric-card"><div class="metric-top"><span>SITES RÉFÉRENCÉS</span><span class="metric-symbol">⌖</span></div><div id="metric-sites" class="metric-value">—</div><div class="metric-foot">Registre géographique</div></article>
+            <article class="metric-card"><div class="metric-top"><span>OBSERVATIONS</span><span class="metric-symbol">◌</span></div><div id="metric-observations" class="metric-value">—</div><div class="metric-foot">Données NASA POWER chargées</div></article>
             <article class="metric-card"><div class="metric-top"><span>CAPTEURS DÉCLARÉS</span><span class="metric-symbol">⌁</span></div><div class="metric-value">—</div><div class="metric-foot">Instrumentation connectée</div></article>
             <article class="metric-card"><div class="metric-top"><span>SCÈNES SATELLITE</span><span class="metric-symbol">◎</span></div><div class="metric-value">—</div><div class="metric-foot">Sentinel-2 / MODIS</div></article>
           </div>
@@ -146,12 +169,12 @@
         <section id="sites" class="workspace-panel panel" aria-labelledby="sites-title">
           <div class="panel-heading"><div><span class="section-kicker">04 / REGISTRE</span><h2 id="sites-title">Sites & parcelles</h2></div><span class="panel-index">GT—LOC</span></div>
           <p class="panel-description">Référencer les sites, leurs coordonnées, leur contexte agronomique et les unités de suivi.</p>
-          <p role="status">Le registre sera disponible après raccordement du stockage et de l’identité de l’organisation.</p>
+          <div id="sites-status" role="status">Connexion requise pour consulter les sites.</div>\n          <div id="sites-list" class="site-list" aria-live="polite"></div>\n          <form id="site-form" class="site-form" hidden>\n            <div class="site-form-heading"><strong>Enregistrer un site</strong><span>Coordonnées facultatives — saisie ou confirmation explicite.</span></div>\n            <label>Code du site<input name="code" maxlength="80" required placeholder="Ex. FERME-01"></label>\n            <label>Nom du site<input name="name" maxlength="160" required placeholder="Ex. Parcelle expérimentale"></label>\n            <label>Type<select name="locationType"><option value="farm">Exploitation</option><option value="greenhouse">Serre</option><option value="plot">Parcelle</option><option value="monitoring">Point de suivi</option><option value="other">Autre</option></select></label>\n            <label>Latitude<input name="latitude" type="number" min="-90" max="90" step="any" placeholder="Facultatif"></label>\n            <label>Longitude<input name="longitude" type="number" min="-180" max="180" step="any" placeholder="Facultatif"></label>\n            <button type="submit" class="auth-submit">Enregistrer le site</button>\n          </form>
         </section>
         <section id="observations" class="workspace-panel panel" aria-labelledby="observations-title">
           <div class="panel-heading"><div><span class="section-kicker">05 / MESURES</span><h2 id="observations-title">Observations environnementales</h2></div><span class="panel-index">GT—OBS</span></div>
           <p class="panel-description">Consigner les observations qualitatives et les mesures numériques avec leur unité, leur méthode et leur provenance.</p>
-          <p role="status">Aucune observation n’est chargée. Les données apparaîtront ici après raccordement.</p>
+          <div class="weather-toolbar"><label>Site suivi<select id="weather-site" disabled><option value="">Aucun site disponible</option></select></label><button id="weather-load" type="button" class="auth-submit" disabled>Charger la météo</button></div>\n          <p id="weather-status" role="status">Les observations NASA POWER apparaîtront après sélection d’un site géoréférencé.</p>\n          <div id="weather-results" class="weather-results" aria-live="polite"></div>
         </section>
         <section id="satellite" class="workspace-panel panel" aria-labelledby="satellite-title">
           <div class="panel-heading"><div><span class="section-kicker">06 / TÉLÉDÉTECTION</span><h2 id="satellite-title">Satellite & indices</h2></div><span class="panel-index">GT—SAT</span></div>
