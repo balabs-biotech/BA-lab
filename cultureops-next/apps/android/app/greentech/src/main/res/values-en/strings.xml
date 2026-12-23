@@ -106,4 +106,5 @@
     <string name="session_signed_out">SIGN-IN REQUIRED</string>
     <string name="session_offline">NETWORK UNAVAILABLE  ·  SESSION MUST BE RESTORED</string>
     <string name="session_reauth">SESSION REJECTED  ·  SIGN-IN REQUIRED</string>
+    <string name="section_sites_desc">Georeferenced sites and field observations.</string>
 </resources>
