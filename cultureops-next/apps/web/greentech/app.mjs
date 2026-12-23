@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { createGreenTechAuth } from "./auth.mjs";
 import { createGreenTechI18n } from "./i18n.mjs";
 import { buildSatelliteWindow, buildWeatherWindow, createGreenTechData } from "./data.mjs";
+import { buildGreenTechAssistantPrompt, parseGreenTechAssistantImport } from "./assistant-import.mjs";
 
 const SUPABASE_URL = "https://axcouwiodqsauwnsiotn.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_8H4XRh8V07Hlo0WwdfOXwg_2RXRX992";
@@ -12,7 +13,11 @@ const nodes = {
   account: $("#auth-account"), logout: $("#auth-logout"), connection: $("#connection-state"),
   workspaceTitle: $("#workspace-status-title"), workspaceCopy: $("#workspace-status-copy"),
   siteStatus: $("#sites-status"), siteList: $("#sites-list"), siteSummary: $("#site-summary"),
-  siteForm: $("#site-form"), weatherSite: $("#weather-site"), weatherLoad: $("#weather-load"),
+  siteForm: $("#site-form"),
+  assistantPrompt: $("#assistant-prompt"), assistantCopyPrompt: $("#assistant-copy-prompt"),
+  assistantJson: $("#assistant-json"), assistantValidate: $("#assistant-validate"),
+  assistantImport: $("#assistant-import"), assistantPreview: $("#assistant-preview"),
+  weatherSite: $("#weather-site"), weatherLoad: $("#weather-load"),
   weatherStatus: $("#weather-status"), weatherResults: $("#weather-results"),
   siteMetric: $("#metric-sites"), observationMetric: $("#metric-observations"),
   weatherStart: $("#weather-start"), weatherEnd: $("#weather-end"),
@@ -36,6 +41,7 @@ let siteRequest = 0;
 let weatherRequest = 0;
 let data;
 let auth;
+let validatedAssistantImport = null;
 
 function clearWorkspace() {
   nodes.siteStatus.textContent = i18n.t("sites.login");
@@ -409,6 +415,75 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
     if (auth.getState().status === "authenticated") nodes.form.reset();
   });
   nodes.logout.addEventListener("click", () => void auth.signOut());
+
+  const updateAssistantPrompt = () => {
+    nodes.assistantPrompt.value = buildGreenTechAssistantPrompt(i18n.locale);
+  };
+  updateAssistantPrompt();
+  $("#language-select")?.addEventListener("change", updateAssistantPrompt);
+
+  nodes.assistantCopyPrompt.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(nodes.assistantPrompt.value);
+      nodes.assistantPreview.textContent = i18n.t("assistant.promptCopied");
+    } catch {
+      nodes.assistantPrompt.focus();
+      nodes.assistantPrompt.select();
+      nodes.assistantPreview.textContent = i18n.t("assistant.promptManual");
+    }
+  });
+
+  nodes.assistantJson.addEventListener("input", () => {
+    validatedAssistantImport = null;
+    nodes.assistantImport.disabled = true;
+    nodes.assistantPreview.textContent = i18n.t("assistant.previewEmpty");
+  });
+
+  nodes.assistantValidate.addEventListener("click", () => {
+    validatedAssistantImport = null;
+    nodes.assistantImport.disabled = true;
+    try {
+      validatedAssistantImport = parseGreenTechAssistantImport(nodes.assistantJson.value);
+      const lines = validatedAssistantImport.sites.map((site) =>
+        `${site.name} · ${site.code} · ${i18n.t(`site.type.${site.locationType}`)}${site.latitude === null ? "" : ` · ${site.latitude}, ${site.longitude}`}`);
+      nodes.assistantPreview.replaceChildren(
+        el("strong", "", i18n.t("assistant.valid", { count: lines.length })),
+        ...lines.map((line) => el("span", "", line)),
+      );
+      nodes.assistantImport.disabled = !activeOrganizationId;
+    } catch (error) {
+      nodes.assistantPreview.textContent = error instanceof TypeError
+        ? error.message : i18n.t("assistant.error");
+    }
+  });
+
+  nodes.assistantImport.addEventListener("click", async () => {
+    if (!activeOrganizationId || !validatedAssistantImport) return;
+    const importButton = nodes.assistantImport;
+    const batch = validatedAssistantImport;
+    importButton.disabled = true;
+    nodes.assistantPreview.textContent = i18n.t("assistant.importing");
+    let success = 0;
+    let failed = 0;
+    for (const site of batch.sites) {
+      if (sites.some((existing) => existing.code.toLocaleLowerCase() === site.code.toLocaleLowerCase())) {
+        failed++;
+        continue;
+      }
+      try {
+        await data.createSite(activeOrganizationId, site);
+        success++;
+      } catch {
+        failed++;
+      }
+    }
+    validatedAssistantImport = null;
+    try { await refreshSites(activeOrganizationId); } catch { /* refresh status is rendered by refreshSites */ }
+    nodes.assistantPreview.textContent = failed === 0
+      ? i18n.t("assistant.imported", { count: success })
+      : i18n.t("assistant.partial", { success, failed });
+  });
+
 
   nodes.siteForm.addEventListener("submit", async (event) => {
     event.preventDefault();
