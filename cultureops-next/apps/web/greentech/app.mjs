@@ -447,8 +447,11 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
     nodes.assistantImport.disabled = true;
     try {
       validatedAssistantImport = parseGreenTechAssistantImport(nodes.assistantJson.value);
-      const lines = validatedAssistantImport.sites.map((site) =>
-        `${site.name} · ${site.code} · ${i18n.t(`site.type.${site.locationType}`)}${site.latitude === null ? "" : ` · ${site.latitude}, ${site.longitude}`}`);
+      const lines = validatedAssistantImport.sites.map((site) => {
+        const coordinates = site.latitude === null ? "" : ` · ${site.latitude}, ${site.longitude}`;
+        const context = Object.entries(site.metadata).map(([key, value]) => `${key}: ${value}`).join(" · ");
+        return `${site.name} · ${site.code} · ${i18n.t(`site.type.${site.locationType}`)}${coordinates}${context ? ` · ${context}` : ""}`;
+      });
       nodes.assistantPreview.replaceChildren(
         el("strong", "", i18n.t("assistant.valid", { count: lines.length })),
         ...lines.map((line) => el("span", "", line)),
