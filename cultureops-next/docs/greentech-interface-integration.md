@@ -70,3 +70,15 @@ The CI workflow `.github/workflows/cultureops-greentech-web.yml` checks Web modu
 ## Validation boundary
 
 Unit and structural tests do not replace a live authenticated browser/device run against the configured Supabase project. The live login, tenant RLS behavior, Edge Function deployment, and real site/scene availability must be verified in an authenticated session before declaring end-to-end acceptance.
+
+## Non-technical user experience
+
+GreenTech is intended for farmers, farm operators, field teams, and first-time users—not only agronomists or technicians. The default workflow therefore starts with plain-language actions:
+
+1. Add an exploitation, greenhouse, or parcel using a name and short code. Coordinates can be added later.
+2. Select the site to consult available weather trends. NASA POWER estimates are clearly distinguished from measurements taken directly on the field.
+3. Browse satellite images to observe vegetation changes. NDVI is introduced as an image-based vegetation indicator, with its limitations explained in ordinary language.
+
+Technical implementation and provenance remain available, but are progressively disclosed rather than required to complete the basic workflow. Labels prioritize everyday terms such as “Mes exploitations”, “Météo & observations”, and “Observer la végétation”. The onboarding explicitly warns that regional satellite estimates do not replace local measurements and that a point-based NDVI preview is not a parcel boundary.
+
+This is an initial usability layer, not a claim of completed accessibility or field-user validation. The next acceptance step is task-based testing with non-technical users, including mobile use, low digital literacy, and Arabic/Darija guidance.
