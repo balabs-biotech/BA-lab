@@ -144,4 +144,10 @@
     <string name="field_notes_category_weather">الطقس الملحوظ</string>
     <string name="field_notes_category_equipment">المعدات</string>
     <string name="field_notes_category_other">أخرى</string>
+    <string name="field_notes_filter_all">عرض الكل</string>
+    <string name="field_notes_filter_category">الفئة</string>
+    <string name="field_notes_filter_origin">مصدر الإدخال</string>
+    <string name="field_notes_filter_manual">إدخال مباشر</string>
+    <string name="field_notes_filter_external">مساعد خارجي</string>
+    <string name="field_notes_filtered_empty">لا توجد ملاحظات تطابق عوامل التصفية هذه.</string>
 </resources>
