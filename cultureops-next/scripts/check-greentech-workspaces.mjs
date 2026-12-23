@@ -52,6 +52,17 @@ assert.match(androidLocaleConfig, /android:name="en"/, "English is declared as a
 assert.match(androidLocaleConfig, /android:name="ar"/, "Arabic is declared as an Android app language");
 assert.match(androidGreenTechActivity, /getString\(R\.string\.site_name\)/, "Android farm form reads localized labels from resources");
 
+const androidResourceKeys = new Set(stringNames(androidStringsFr));
+for (const [, key] of androidGreenTechActivity.matchAll(/R\\.string\\.([a-zA-Z0-9_]+)/g)) {
+  assert.ok(androidResourceKeys.has(key), `Android GreenTech references an existing localized resource: ${key}`);
+}
+for (const key of ["weather_heading", "weather_load_30", "weather_summary", "satellite_heading", "satellite_search_90", "satellite_scene_summary", "ndvi_context", "session_offline"]) {
+  assert.match(androidGreenTechActivity, new RegExp(`getString\\(R\\.string\\.${key}`), `Android GreenTech localizes the ${key} workflow text`);
+}
+assert.match(androidGreenTechActivity, /sectionTitle\\(section\\.title\\)/, "Android workspace navigation labels are localized at render time");
+assert.match(androidGreenTechActivity, /sectionDescription\\(section\\.title\\)/, "Android workspace descriptions are localized at render time");
+
+
 
 assert.match(rustBridge, /Java_com_balabs_cultureops_shared_NativeProductBridge_nativeAuthenticateSupabaseSession/, "Android JNI export matches the Kotlin session bridge");
 assert.doesNotMatch(html, /batch-tracker|legacy-bridge|espace historique/i, "new GreenTech UI must not depend on or link to the legacy application");
