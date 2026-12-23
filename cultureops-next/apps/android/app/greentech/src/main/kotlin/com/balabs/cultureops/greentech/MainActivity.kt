@@ -280,6 +280,7 @@ class MainActivity : ProductShellActivity() {
             weatherSelectedSiteId = site.id
             val end = LocalDate.now(ZoneOffset.UTC).minusDays(1)
             val start = end.minusDays(29)
+            weatherLoading = true
             weatherStatus = "Vérification du cache et actualisation NASA POWER…"
             weatherObservations = emptyList()
             showPage()
