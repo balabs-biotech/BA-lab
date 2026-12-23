@@ -8,6 +8,8 @@ const shellCss = readFileSync(new URL("../apps/web/shared/product-shell.css", im
 const authApp = readFileSync(new URL("../apps/web/greentech/app.mjs", import.meta.url), "utf8");
 const authModule = readFileSync(new URL("../apps/web/greentech/auth.mjs", import.meta.url), "utf8");
 const dataAdapter = readFileSync(new URL("../apps/web/greentech/data.mjs", import.meta.url), "utf8");
+const assistantImport = readFileSync(new URL("../apps/web/greentech/assistant-import.mjs", import.meta.url), "utf8");
+
 const ids = ["sites", "observations", "satellite", "osint", "devices", "history"];
 const nativeBridge = readFileSync(new URL("../apps/android/shared-shell/src/main/kotlin/com/balabs/cultureops/shared/NativeProductBridge.kt", import.meta.url), "utf8");
 assert.match(nativeBridge, /external fun nativeAuthenticateSupabaseSession\(\s*projectUrl: String,\s*publishableKey: String,\s*accessToken: String,\s*\): String\?/, "Android shell exposes the verified Supabase session bridge");
@@ -125,6 +127,18 @@ for (const modulePath of ["../apps/web/greentech/app.mjs", "../apps/web/greentec
   const checked = spawnSync(process.execPath, ["--check", fileURLToPath(new URL(modulePath, import.meta.url))], { encoding: "utf8" });
   assert.equal(checked.status, 0, checked.stderr || `${modulePath} must parse`);
 }
+
+
+assert.match(html, /id="assistant-copy-prompt"/, "GreenTech lets users copy an external LLM prompt");
+assert.match(html, /id="assistant-json"/, "GreenTech provides a paste area for assistant JSON");
+assert.match(html, /id="assistant-validate"/, "assistant JSON is validated before import");
+assert.match(html, /id="assistant-import"/, "assistant data requires an explicit import confirmation");
+assert.match(assistantImport, /cultureops\\.greentech\\.assistant-import/, "assistant import uses a versioned schema identifier");
+assert.match(assistantImport, /Never invent data|N’invente jamais|لا تختلق/, "the external LLM prompt forbids invented facts in all supported languages");
+assert.match(assistantImport, /latitude and longitude must either both be present|La latitude et la longitude doivent être toutes deux présentes|يجب تقديم الإحداثيين/, "the prompt defines paired coordinate handling");
+assert.match(authApp, /parseGreenTechAssistantImport/, "the application validates the external assistant response");
+assert.match(authApp, /data\\.createSite\\(activeOrganizationId, site\\)/, "validated assistant site data uses the existing organization-scoped site writer");
+assert.match(dataAdapter, /metadataInput\\[key\\]/, "validated assistant context is preserved in site metadata");
 
 assert.match(html, /class="plain-guide"/, "the default workspace explains the first steps in plain language");
 assert.match(html, /1\. Ajouter une exploitation/, "the beginner flow starts by adding an agricultural site");
