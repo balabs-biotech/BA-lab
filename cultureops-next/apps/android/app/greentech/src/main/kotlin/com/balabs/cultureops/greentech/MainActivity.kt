@@ -11,7 +11,7 @@ class MainActivity : ProductShellActivity() {
     override val productName = "CultureOps GreenTech"
     override val domainName = "GreenTech"
     override val productCode = 3
-    override val accentColor = Color.parseColor("#83A9BB")
+    override val accentColor = Color.parseColor("#91AD79")
     override val productDescription = "Relier les sites, observations terrain, données satellites et veille."
     override val sections = listOf(
         ProductSection("Sites", "Sites géoréférencés et observations terrain."),
