@@ -3,6 +3,12 @@ package com.balabs.cultureops.shared
 import java.util.concurrent.Executor
 
 /** Result delivered to the UI without exposing either session token. */
+sealed interface ProtectedOperationResult<out T> {
+    data class Success<T>(val value: T) : ProtectedOperationResult<T>
+    data object SessionUnavailable : ProtectedOperationResult<Nothing>
+    data class Failure(val cause: Exception) : ProtectedOperationResult<Nothing>
+}
+
 sealed interface SessionOperationResult {
     data class Success(val state: SessionState) : SessionOperationResult
     data class Failure(val cause: Exception) : SessionOperationResult
@@ -25,6 +31,29 @@ class SupabaseSessionOperationRunner internal constructor(
 
     fun logout(callback: (SessionOperationResult) -> Unit) =
         submit(coordinator::logout, callback)
+
+    /**
+     * Executes a protected request on the worker while keeping the access token inside
+     * the operation boundary. The callback receives only the operation result.
+     */
+    fun <T> executeAuthenticated(
+        operation: (accessToken: String) -> T,
+        callback: (ProtectedOperationResult<T>) -> Unit,
+    ) {
+        worker.execute {
+            val token = coordinator.accessTokenForProtectedRequest()
+            val result: ProtectedOperationResult<T> = if (token.isNullOrBlank()) {
+                ProtectedOperationResult.SessionUnavailable
+            } else {
+                try {
+                    ProtectedOperationResult.Success(operation(token))
+                } catch (error: Exception) {
+                    ProtectedOperationResult.Failure(error)
+                }
+            }
+            callbackExecutor.execute { callback(result) }
+        }
+    }
 
     private fun submit(
         operation: () -> SessionState,
