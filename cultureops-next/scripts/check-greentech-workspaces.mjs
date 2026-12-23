@@ -188,6 +188,13 @@ assert.match(dataAdapter, /metadataInput\[key\]/, "validated assistant context i
 
 assert.match(html, /id="field-note-form"/, "GreenTech exposes a user field journal form");
 assert.match(html, /id="field-note-list"/, "GreenTech displays saved field notes");
+assert.match(html, /id="field-note-filter-category"/, "field journal can be filtered by observation category");
+assert.match(html, /id="field-note-filter-origin"/, "field journal can be filtered by entry origin");
+assert.match(authApp, /currentFieldNotes\.filter\(/, "field journal filters the loaded site notes without losing the source records");
+assert.match(authApp, /fieldNoteFilterCategory\.addEventListener\("change"/, "category filter updates the visible journal");
+assert.match(authApp, /fieldNoteFilterOrigin\.addEventListener\("change"/, "origin filter updates the visible journal");
+assert.match(i18nModule, /"fieldNotes\.filterExternal"/, "field journal filter labels are localized");
+
 assert.match(assistantImport, /"version": 2/, "external assistant prompt uses the extended JSON contract");
 assert.match(assistantImport, /field_notes/, "external assistant contract includes field notes");
 assert.match(assistantImport, /version === 2 && !Array\.isArray\(rawNotes\)/, "web rejects version-two payloads that omit the field_notes array");
