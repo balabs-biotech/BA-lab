@@ -192,12 +192,9 @@ export function createGreenTechData(client, options = {}) {
     if (observedAt !== null && !validDate(observedAt)) {
       throw new TypeError("La date de l’observation est invalide.");
     }
-    const identity = await client.auth.getUser();
-    const recordedBy = identity.error ? null : identity.data?.user?.id ?? null;
     const payload = {
       organization_id: organizationId,
       location_id: locationId,
-      recorded_by: recordedBy,
       title,
       description,
       category,
