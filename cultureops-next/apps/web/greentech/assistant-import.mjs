@@ -139,8 +139,12 @@ export function parseGreenTechAssistantImport(raw) {
       }
       metadata.area_ha = area;
     }
-    if (metadata.planting_date && !/^\d{4}-\d{2}-\d{2}$/.test(metadata.planting_date)) {
-      throw new TypeError(`La date de plantation du site ${name} doit utiliser AAAA-MM-JJ.`);
+    if (metadata.planting_date) {
+      const date = new Date(`${metadata.planting_date}T00:00:00.000Z`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(metadata.planting_date) ||
+          !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== metadata.planting_date) {
+        throw new TypeError(`La date de plantation du site ${name} doit être une date valide au format AAAA-MM-JJ.`);
+      }
     }
     return { code, name, locationType, latitude, longitude, metadata };
   });
