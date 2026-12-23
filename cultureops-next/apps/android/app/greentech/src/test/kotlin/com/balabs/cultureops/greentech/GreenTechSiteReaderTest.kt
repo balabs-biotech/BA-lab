@@ -53,10 +53,83 @@ class GreenTechSiteReaderTest {
         assertEquals(true, failure is IOException)
     }
 
+ 
+    @Test
+    fun createsSiteWithoutCoordinatesAndReturnsSavedSite() {
+        val transport = RecordingTransport(
+            GreenTechRestResponse(
+                201,
+                """[{"id":"site-new","name":"Ferme pilote","code":"F-01","location_type":"farm","latitude":null,"longitude":null}]""",
+            ),
+        )
+        val reader = GreenTechSiteReader("https://example.supabase.co", "publishable", transport)
+
+        val site = reader.create(
+            "access-private",
+            "org-1",
+            code = "F-01",
+            name = "Ferme pilote",
+            locationType = "farm",
+        )
+
+        assertEquals("site-new", site.id)
+        assertNull(site.latitude)
+        assertNull(site.longitude)
+        assertTrue(transport.postUrl?.endsWith("/rest/v1/locations") == true)
+        assertTrue(transport.postBody?.contains("\"organization_id\":\"org-1\"") == true)
+        assertTrue(transport.postBody?.contains("\"coordinate_source\":null") == true)
+        assertEquals("return=representation", transport.preference)
+    }
+
+    @Test
+    fun confirmsCoordinatesOnlyAsAPairAndScopesUpdateToOrganizationAndSite() {
+        val transport = RecordingTransport(
+            GreenTechRestResponse(
+                200,
+                """[{"id":"site-1","name":"Parcelle Nord","code":"N-01","location_type":"plot","latitude":36.75,"longitude":5.08}]""",
+            ),
+        )
+        val reader = GreenTechSiteReader("https://example.supabase.co", "publishable", transport)
+
+        val failure = runCatching {
+            reader.updateCoordinates("access-private", "org-1", "site-1", 36.75, null)
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertNull(transport.patchUrl)
+
+        val updated = reader.updateCoordinates("access-private", "org-1", "site-1", 36.75, 5.08)
+
+        assertEquals(36.75, updated.latitude!!, 0.00001)
+        assertEquals(5.08, updated.longitude!!, 0.00001)
+        assertTrue(transport.patchUrl?.contains("organization_id=eq.org-1") == true)
+        assertTrue(transport.patchUrl?.contains("id=eq.site-1") == true)
+        assertTrue(transport.patchBody?.contains("\"coordinate_source\":\"user_confirmed\"") == true)
+    }
+
     private class RecordingTransport(private val response: GreenTechRestResponse) : GreenTechRestTransport {
         var url: String? = null
         var apiKey: String? = null
         var authorization: String? = null
+        var postUrl: String? = null
+        var patchUrl: String? = null
+        var postBody: String? = null
+        var patchBody: String? = null
+        var preference: String? = null
+
+        override fun post(url: String, publishableKey: String, accessToken: String, jsonBody: String): GreenTechRestResponse {
+            postUrl = url
+            postBody = jsonBody
+            preference = "return=representation"
+            authorization = "Bearer $accessToken"
+            return response
+        }
+
+        override fun patch(url: String, publishableKey: String, accessToken: String, jsonBody: String): GreenTechRestResponse {
+            patchUrl = url
+            patchBody = jsonBody
+            authorization = "Bearer $accessToken"
+            return response
+        }
 
         override fun get(url: String, publishableKey: String, accessToken: String): GreenTechRestResponse {
             this.url = url
