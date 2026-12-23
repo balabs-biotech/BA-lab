@@ -33,7 +33,13 @@ internal interface GreenTechRestTransport {
         accessToken: String,
         jsonBody: String,
     ): GreenTechRestResponse = throw UnsupportedOperationException("POST is not supported by this transport.")
-    fun postBinary(
+    fun patch(
+        url: String,
+        publishableKey: String,
+        accessToken: String,
+        jsonBody: String,
+    ): GreenTechRestResponse = throw UnsupportedOperationException("PATCH is not supported by this transport.")
+        fun postBinary(
         url: String,
         publishableKey: String,
         accessToken: String,
@@ -48,6 +54,98 @@ internal class GreenTechSiteReader(
     private val transport: GreenTechRestTransport = UrlConnectionGreenTechRestTransport(),
 ) {
     private val baseUrl = projectUrl.trimEnd('/')
+
+    fun create(
+        accessToken: String,
+        organizationId: String,
+        code: String,
+        name: String,
+        locationType: String = "farm",
+    ): GreenTechSite {
+        requireSessionAndOrganization(accessToken, organizationId)
+        val cleanCode = code.trim()
+        val cleanName = name.trim()
+        val cleanType = locationType.trim()
+        require(cleanCode.isNotBlank() && cleanName.isNotBlank() && cleanType.isNotBlank()) {
+            "The site code, name, and type are required."
+        }
+        require(listOf(cleanCode, cleanName, cleanType).none { value -> value.any { it.isISOControl() } }) {
+            "The site details contain invalid control characters."
+        }
+        val body = JSONObject()
+            .put("organization_id", organizationId)
+            .put("code", cleanCode)
+            .put("name", cleanName)
+            .put("location_type", cleanType)
+            .put("latitude", JSONObject.NULL)
+            .put("longitude", JSONObject.NULL)
+            .put("coordinate_source", JSONObject.NULL)
+            .put("metadata", JSONObject())
+        val response = transport.post(
+            "$baseUrl/rest/v1/locations?select=id,name,code,location_type,latitude,longitude",
+            publishableKey,
+            accessToken,
+            body.toString(),
+        )
+        if (response.statusCode !in 200..299) throw IOException("The GreenTech site could not be created.")
+        return parseSingleSite(response.body)
+    }
+
+    fun updateCoordinates(
+        accessToken: String,
+        organizationId: String,
+        siteId: String,
+        latitude: Double?,
+        longitude: Double?,
+    ): GreenTechSite {
+        requireSessionAndOrganization(accessToken, organizationId)
+        require(siteId.isNotBlank()) { "An active site is required." }
+        require(latitude != null && longitude != null) {
+            "Latitude and longitude must be confirmed together."
+        }
+        require(latitude.isFinite() && latitude in -90.0..90.0 &&
+            longitude.isFinite() && longitude in -180.0..180.0) {
+            "The geographic coordinates are invalid."
+        }
+        val encodedOrganization = URLEncoder.encode(organizationId, Charsets.UTF_8.name())
+        val encodedSite = URLEncoder.encode(siteId, Charsets.UTF_8.name())
+        val body = JSONObject()
+            .put("latitude", latitude)
+            .put("longitude", longitude)
+            .put("coordinate_source", "user_confirmed")
+        val response = transport.patch(
+            "$baseUrl/rest/v1/locations?organization_id=eq.$encodedOrganization&id=eq.$encodedSite&select=id,name,code,location_type,latitude,longitude",
+            publishableKey,
+            accessToken,
+            body.toString(),
+        )
+        if (response.statusCode !in 200..299) throw IOException("The GreenTech site coordinates could not be saved.")
+        return parseSingleSite(response.body)
+    }
+
+    private fun requireSessionAndOrganization(accessToken: String, organizationId: String) {
+        require(accessToken.isNotBlank()) { "An authenticated access token is required." }
+        require(organizationId.isNotBlank()) { "An active organization is required." }
+        require(baseUrl.startsWith("https://") && publishableKey.isNotBlank()) {
+            "Supabase project configuration is invalid."
+        }
+    }
+
+    private fun parseSingleSite(body: String): GreenTechSite = runCatching {
+        val rows = JSONArray(body)
+        require(rows.length() == 1) { "The site response is empty or ambiguous." }
+        val row = rows.getJSONObject(0)
+        GreenTechSite(
+            id = row.getString("id"),
+            name = row.getString("name"),
+            code = row.optString("code"),
+            locationType = row.optString("location_type"),
+            latitude = row.optionalDouble("latitude"),
+            longitude = row.optionalDouble("longitude"),
+        )
+    }.getOrElse {
+        throw IOException("The GreenTech site write returned an invalid response.", it)
+    }
 
     fun list(accessToken: String, organizationId: String): List<GreenTechSite> {
         require(accessToken.isNotBlank()) { "An authenticated access token is required." }
@@ -104,6 +202,13 @@ internal class UrlConnectionGreenTechRestTransport : GreenTechRestTransport {
         jsonBody: String,
     ): GreenTechRestResponse = execute("POST", url, publishableKey, accessToken, jsonBody)
 
+    override fun patch(
+        url: String,
+        publishableKey: String,
+        accessToken: String,
+        jsonBody: String,
+    ): GreenTechRestResponse = execute("PATCH", url, publishableKey, accessToken, jsonBody)
+
     override fun postBinary(
         url: String,
         publishableKey: String,
@@ -118,6 +223,7 @@ internal class UrlConnectionGreenTechRestTransport : GreenTechRestTransport {
             setRequestProperty("apikey", publishableKey)
             setRequestProperty("Authorization", "Bearer $accessToken")
             setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Prefer", "return=representation")
             setRequestProperty("Accept", "image/png")
         }
         try {
@@ -156,6 +262,7 @@ internal class UrlConnectionGreenTechRestTransport : GreenTechRestTransport {
             if (jsonBody != null) {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
+                if (method == "POST" || method == "PATCH") setRequestProperty("Prefer", "return=representation")
             }
         }
         try {
