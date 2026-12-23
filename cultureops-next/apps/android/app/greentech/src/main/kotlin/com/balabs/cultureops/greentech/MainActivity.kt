@@ -459,7 +459,14 @@ class MainActivity : ProductShellActivity() {
                     val coordinates = if (draft.latitude != null && draft.longitude != null)
                         "\n${draft.latitude}, ${draft.longitude}" else ""
                     val details = draft.metadata.entries.joinToString(" · ") { "${it.key}: ${it.value}" }
-                    "${draft.name} · ${draft.code} · ${draft.locationType}${coordinates}" +
+                    val typeLabel = when (draft.locationType) {
+                        "farm" -> getString(R.string.type_farm)
+                        "greenhouse" -> getString(R.string.type_greenhouse)
+                        "plot" -> getString(R.string.type_plot)
+                        "monitoring" -> getString(R.string.type_monitoring)
+                        else -> getString(R.string.type_other)
+                    }
+                    "${draft.name} · ${draft.code} · $typeLabel${coordinates}" +
                         if (details.isNotBlank()) "\n$details" else ""
                 }
                 AlertDialog.Builder(this)
