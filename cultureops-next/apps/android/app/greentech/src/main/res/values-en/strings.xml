@@ -120,6 +120,13 @@
     <string name="assistant_import_review">Check names, types and coordinates before confirming.</string>
     <string name="assistant_valid">%1$d site(s) detected. Review before importing.</string>
     <string name="assistant_import_notes_result">%1$d field note(s) saved.</string>
+    <string name="field_notes_add">Add a note</string>
+    <string name="field_notes_add_title">New field note</string>
+    <string name="field_notes_title_hint">Short title</string>
+    <string name="field_notes_description_hint">Describe what you actually observed…</string>
+    <string name="field_notes_save">Save note</string>
+    <string name="field_notes_required">This field is required.</string>
+    <string name="field_notes_saved">Field note saved.</string>
     <string name="field_notes_button">View field journal</string>
     <string name="field_notes_title">Field journal · %1$s</string>
     <string name="field_notes_loading">Loading field journal…</string>
