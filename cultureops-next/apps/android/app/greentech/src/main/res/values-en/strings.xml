@@ -120,6 +120,7 @@
     <string name="assistant_import_review">Check names, types and coordinates before confirming.</string>
     <string name="assistant_valid">%1$d site(s) detected. Review before importing.</string>
     <string name="assistant_import_notes_result">%1$d field note(s) saved.</string>
+    <string name="field_notes_intro">These notes report what you observed. They are not diagnoses and remain separate from sensor measurements and satellite data.</string>
     <string name="field_notes_add">Add a note</string>
     <string name="field_notes_add_title">New field note</string>
     <string name="field_notes_title_hint">Short title</string>
