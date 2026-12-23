@@ -259,9 +259,11 @@ class MainActivity : ProductShellActivity() {
             }
             val latitudeField = nativeField("Latitude (ex. 36.75000)").apply {
                 inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+                site.latitude?.let { setText(it.toString()) }
             }
             val longitudeField = nativeField("Longitude (ex. 5.08000)").apply {
                 inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+                site.longitude?.let { setText(it.toString()) }
             }
             container.addView(latitudeField)
             container.addView(longitudeField)
