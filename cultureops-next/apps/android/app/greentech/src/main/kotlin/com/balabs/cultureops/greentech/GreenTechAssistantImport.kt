@@ -20,7 +20,7 @@ internal object GreenTechAssistantImport {
         require(raw.isNotBlank()) { "Collez le JSON fourni par votre assistant." }
         val root = runCatching { JSONObject(raw) }
             .getOrElse { throw IllegalArgumentException("Le texte collé n’est pas un JSON valide.") }
-        require(root.optString("schema") == SCHEMA && root.optInt("version", -1) == 1) {
+        require(root.optString("schema") == SCHEMA && root.opt("version") == 1) {
             "Format non reconnu. Utilisez le modèle JSON GreenTech."
         }
         val rows = root.optJSONArray("sites") ?: throw IllegalArgumentException("La liste des sites est absente.")
@@ -30,8 +30,13 @@ internal object GreenTechAssistantImport {
             val site = rows.optJSONObject(index) ?: throw IllegalArgumentException("Le site ${index + 1} est invalide.")
             val code = cleanText(site, "code", required = true)!!
             val name = cleanText(site, "name", required = true)!!
-            val type = site.optString("location_type", "farm").ifBlank { "farm" }
+            val typeValue = if (!site.has("location_type") || site.isNull("location_type")) "farm" else site.opt("location_type")
+            require(typeValue is String) { "Le type du site $name doit être du texte." }
+            val type = typeValue.trim()
             require(type in siteTypes) { "Le type du site $name n’est pas reconnu." }
+            require(code.length <= 80 && name.length <= 160) {
+                "Le code du site doit faire 80 caractères maximum et son nom 160."
+            }
             require(codes.add(code.lowercase())) { "Le code $code est répété dans le JSON." }
             val hasLatitude = site.has("latitude") && !site.isNull("latitude")
             val hasLongitude = site.has("longitude") && !site.isNull("longitude")
