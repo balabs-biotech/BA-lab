@@ -112,6 +112,21 @@
 
 
 
+  
+    .field-journal{margin-top:2rem;padding-top:1.5rem;border-top:1px solid var(--line,#344044);display:grid;gap:1rem}
+    .field-journal .panel-heading{margin-bottom:0}
+    .field-journal form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem}
+    .field-journal form label{display:grid;gap:.4rem;min-width:0}
+    .field-journal form label:nth-last-of-type(1){grid-column:1/-1}
+    .field-journal textarea{min-height:6rem;resize:vertical}
+    .field-journal form button{justify-self:start}
+    .field-note-list{display:grid;gap:.75rem}
+    .field-note-record{padding:1rem;border:1px solid var(--line,#344044);border-radius:.6rem;background:rgba(255,255,255,.02)}
+    .field-note-heading{display:flex;justify-content:space-between;gap:1rem;align-items:baseline}
+    .field-note-heading small,.field-note-provenance{color:var(--muted,#a5b0ad);font-size:.78rem}
+    .field-note-record p{margin:.6rem 0;white-space:pre-wrap}
+    @media(max-width:640px){.field-journal form{grid-template-columns:1fr}.field-journal form label:nth-last-of-type(1){grid-column:auto}}
+
   </style>
 </head>
 <body>
