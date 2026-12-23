@@ -187,6 +187,8 @@ assert.match(assistantImport, /"version": 2/, "external assistant prompt uses th
 assert.match(assistantImport, /field_notes/, "external assistant contract includes field notes");
 assert.match(authApp, /data\\.createFieldNote\\(/, "assistant field notes are persisted through the GreenTech data adapter");
 assert.match(authApp, /data\\.loadFieldNotes\\(/, "the field journal reads organization-scoped saved notes");
+assert.match(html, /fieldNotes\.intro/, "the web field journal explains that notes are reported observations");
+assert.match(html, /field-note-form/, "the web field journal accepts direct user entries");
 assert.match(dataAdapter, /from\\("greentech_field_notes"\\)/, "field journal uses its dedicated persistence table");
 assert.match(fieldNotesMigration, /ENABLE ROW LEVEL SECURITY/, "field journal storage is protected by RLS");
 assert.match(fieldNotesMigration, /private\\.is_org_member\\(organization_id\\)/, "field journal access is scoped to organization membership");
@@ -197,6 +199,8 @@ assert.match(androidGreenTechActivity, /showCreateFieldNoteDialog/, "Android use
 assert.match(androidGreenTechActivity, /inputMethod = "manual"/, "native field note creation is explicitly attributed to direct user entry");
 assert.match(androidGreenTechActivity, /R\.string\.field_notes_add/, "Android field journal exposes a translated add-note action");
 assert.match(androidGreenTechActivity, /R\.string\.field_notes_description_hint/, "Android field note entry uses a plain-language description prompt");
+assert.match(androidGreenTechActivity, /R\.string\.field_notes_intro/, "Android explains that field notes are reports rather than diagnoses");
+assert.match(androidGreenTechActivity, /R\.string\.field_notes_date_hint/, "Android supports an optional observation date");
 
 
 
