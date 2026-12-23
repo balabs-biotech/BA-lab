@@ -11,7 +11,9 @@ function queryClient({ sites = [], observations = [], refreshData = { ok: true }
       const filters = [];
       const builder = {
         select(columns) { selected = columns; calls.push({ type: "select", columns }); return builder; },
-        eq(column, value) { filters.push([column, value]); return builder; },
+        eq(column, value) { filters.push([column, value]); calls.push({ type: "eq", column, value }); return builder; },
+        gte(column, value) { calls.push({ type: "gte", column, value }); return builder; },
+        lte(column, value) { calls.push({ type: "lte", column, value }); return builder; },
         order(column, options) { calls.push({ type: "order", column, options }); return builder; },
         limit(value) { calls.push({ type: "limit", value }); return builder; },
         insert(value) { inserted = value; calls.push({ type: "insert", value }); return builder; },
@@ -44,7 +46,7 @@ function queryClient({ sites = [], observations = [], refreshData = { ok: true }
   const data = createGreenTechData(client);
   const sites = await data.loadSites("org-1");
   assert.equal(sites.length, 1);
-  assert(calls.some(call => call.type === "eq" && call[0] === "organization_id" && call[1] === "org-1"));
+  assert(calls.some(call => call.type === "eq" && call.column === "organization_id" && call.value === "org-1"));
 }
 
 {
@@ -79,8 +81,8 @@ function queryClient({ sites = [], observations = [], refreshData = { ok: true }
   const result = await data.loadWeather("site-1", { startDate: "2026-12-01", endDate: "2026-12-07" });
   assert.equal(result.observations.length, 1);
   assert(calls.some(call => call.type === "invoke" && call.name === "nasa-power-agroclimate"));
-  assert(calls.some(call => call.type === "eq" && call[0] === "provider_code" && call[1] === "NASA_POWER"));
-  assert(calls.some(call => call.type === "eq" && call[0] === "dataset_code" && call[1] === "POWER_DAILY_AGRO"));
+  assert(calls.some(call => call.type === "eq" && call.column === "provider_code" && call.value === "NASA_POWER"));
+  assert(calls.some(call => call.type === "eq" && call.column === "dataset_code" && call.value === "POWER_DAILY_AGRO"));
 }
 
 console.log("GreenTech data boundary verified.");
