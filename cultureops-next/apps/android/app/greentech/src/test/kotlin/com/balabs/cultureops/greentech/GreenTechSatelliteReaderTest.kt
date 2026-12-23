@@ -29,8 +29,9 @@ class GreenTechSatelliteReaderTest {
         assertEquals("S2A_20261210", scenes.single().id)
         assertEquals(12.5, scenes.single().cloudCoverPercent!!, 0.00001)
         assertTrue(transport.url?.endsWith("/functions/v1/copernicus-sentinel-catalogue") == true)
-        assertTrue(transport.body?.contains("\"max_cloud_cover\":40") == true)
-        assertTrue(transport.body?.contains("\"limit\":8") == true)
+        val request = JSONObject(transport.body!!)
+        assertEquals(40.0, request.optDouble("max_cloud_cover"), 0.00001)
+        assertEquals(8, request.optInt("limit"))
     }
 
     @Test
