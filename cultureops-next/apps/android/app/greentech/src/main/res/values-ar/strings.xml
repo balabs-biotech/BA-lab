@@ -118,4 +118,5 @@
     <string name="assistant_import_result">تم استيراد %1$d موقعاً · تعذر استيراد %2$d.</string>
     <string name="assistant_import_invalid">ملف JSON غير صالح أو لا يطابق تنسيق GreenTech.</string>
     <string name="assistant_import_review">تحقق من الأسماء والأنواع والإحداثيات قبل التأكيد.</string>
+    <string name="assistant_valid">تم العثور على %1$d موقعاً. راجع المعلومات قبل الاستيراد.</string>
 </resources>
