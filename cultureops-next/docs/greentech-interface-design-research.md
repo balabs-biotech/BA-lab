@@ -443,3 +443,200 @@ The documentation commit `0c378b1` triggered the repository's Rust autoformat wo
 - A successful API/reader test is not proof that the user understands the result. The UI acceptance criteria must include plain-language comprehension and task completion.
 
 Next iteration: consolidate the findings into the final design brief: user/task journeys, screen map, information hierarchy, navigation model, component inventory, multilingual/RTL behavior, states, visual tokens, motion policy and prioritized implementation phases. Keep unresolved live browser/device validation items explicit. No interface implementation begins in this step.
+
+
+## Final design brief — GreenTech interface (research phase complete)
+
+Status: design brief prepared. This is a specification and decision record only. It does not authorize UI implementation, framework migration, dependency installation, PR merge or deployment.
+
+### Product promise
+
+GreenTech helps a farmer or field operator answer three questions without needing to understand scientific data systems:
+1. What sites am I following?
+2. What environmental conditions are available for each site?
+3. What can the available satellite observations tell me about vegetation over time?
+
+The technical layer remains accessible for advanced users, but it must not be required to complete the basic workflow. GreenTech is not an AI chat interface, a generic SaaS dashboard, or a GIS expert console.
+
+### Personas and primary jobs
+
+| User | Primary job | Interface requirement |
+|---|---|---|
+| First-time farmer | Register a farm/greenhouse/plot and understand what to do next | Plain language, few fields, clear examples, safe defaults, no required coordinates at first |
+| Field operator | Select a site, check conditions and record/confirm site information | Fast touch workflow, large controls, visible status, recoverable errors |
+| Environmental observer | Compare weather context and vegetation observations over time | Clear date ranges, units, sources, freshness and quality |
+| Technical user | Inspect provenance, spatial resolution, quality flags and acquisition metadata | Progressive technical details and traceable source metadata |
+| Arabic-first user | Complete the same tasks in Arabic | Full RTL layout, correct directionality, translated dynamic/static strings and resilient text expansion |
+
+### Information architecture and screen map
+
+**Primary navigation (mobile-first, four destinations):**
+1. **Accueil** — selected site, important status, next recommended action, concise environmental summary.
+2. **Exploitations** — site list, add/edit site, type, coordinates and coordinate-confirmation status.
+3. **Climat** — selected site, simple weather summary, historical chart/table, date range and data provenance.
+4. **Végétation** — Sentinel-2 scene discovery, acquisition date/cloud cover, NDVI preview and plain-language limitations.
+
+**Secondary navigation / “Plus”:**
+- Capteurs — expose only when a working device registration/telemetry workflow exists.
+- Journal — expose when history records and filters are implemented.
+- Veille — expose when source registry, source quality and collection workflows are implemented.
+- Compte et préférences — language, session, organization/access state and app information.
+
+**Desktop adaptation:** retain a persistent left navigation rail/sidebar with labels and clear active state; the top bar contains the current product, language and account/session context. Do not simply stretch the mobile layout. On mobile, use an explicit bottom navigation or another always-discoverable compact navigation; do not rely on a horizontal strip of tiny labels as the only way to reach sections.
+
+**Important scope decision:** remove unfinished Capteurs, Journal and Veille destinations from the primary navigation until they have a useful end-to-end workflow. Do not present empty placeholders as active capabilities. Their future architecture can remain documented.
+
+### Core journeys
+
+#### Journey A — first use and site creation
+1. Sign in or show a clear access/connection state.
+2. Explain the product in one short sentence.
+3. Ask for the site's familiar name and type (farm, greenhouse or plot).
+4. Save without forcing coordinates.
+5. Offer a clear next step to add coordinates when the user wants weather/satellite context.
+6. Explain why coordinates matter and allow explicit confirmation/editing.
+7. Return the user to the selected site overview.
+
+#### Journey B — check weather
+1. Start from the selected site, not from the provider name.
+2. Show whether the site is georeferenced.
+3. Present the date range and a simple summary before detailed variables.
+4. Show chart and accessible tabular alternative with labels/units.
+5. Distinguish NASA POWER grid estimates from local sensor readings.
+6. Show source, approximate resolution, quality and last retrieval time in expandable details.
+7. On refresh failure, preserve previously persisted observations and clearly mark their age.
+
+#### Journey C — observe vegetation
+1. Start from a selected georeferenced site.
+2. Explain that the system is searching available images for a period.
+3. List available acquisitions with date, cloud cover and source.
+4. Let the user request an NDVI preview for a selected acquisition.
+5. Present the image, concise explanation and relevant statistics.
+6. Explicitly state that the preview is a regional context window around the site point, not a parcel boundary, yield estimate or causal diagnosis.
+7. Make missing imagery, cloud/quality limitations and provider errors understandable.
+
+#### Journey D — offline or interrupted connection
+1. Keep the app shell and previously saved site identity available where safe.
+2. Distinguish “saved on this device”, “waiting to sync”, “synced”, “stale data” and “not available”.
+3. Display the last retrieval/refresh date for external observations.
+4. Offer retry without discarding the user's current context.
+5. Never display stale data as current or imply that a server-side persisted record proves offline-first support.
+
+### Visual direction
+
+**Direction:** scientific field instrument, botanical environmental console.
+
+- Base: deep ink, charcoal and graphite surfaces.
+- Content: warm ivory, high-contrast primary text and clearly differentiated secondary metadata.
+- GreenTech accent: botanical green used for primary action and positive/environmental states, tuned to meet measured contrast requirements.
+- Secondary accent: restrained copper/patinated-gold for provenance, secondary emphasis and instrument-like detail.
+- Avoid generic gradient-heavy SaaS cards, pastel green, decorative glassmorphism, excessive glow, giant hero art and AI-chat visual tropes.
+- Use spacing and typography to communicate hierarchy; do not make every section a bordered card.
+- Keep the identity distinctive but operational. The main dashboard should foreground the selected site and its next useful action, not a decorative marketing hero.
+
+**Typography and density:**
+- Establish readable body text around 14–16 CSS px on Web as a starting target; use smaller text only for non-essential metadata and never for core labels/actions.
+- Avoid all-caps micro-labels as the only name for a feature.
+- Use tabular numerals for comparable measurements and dates.
+- Preserve line-height and wrapping for French, English and Arabic; never hard-code widths based only on French strings.
+- Validate contrast with WCAG measurements rather than relying on visual impression.
+
+**Surface and component language:**
+- Clear page title, selected-site context, primary action and one dominant content region.
+- Use restrained dividers and compact instrument panels for related data.
+- Buttons and form controls use native semantics and visible focus/pressed/disabled states.
+- Status is communicated with text plus color/icon, never color alone.
+- Empty states explain the missing prerequisite and offer one next action.
+- Advanced provenance is expandable, not hidden from technical users.
+
+### Component inventory and source decisions
+
+| Component family | Required behavior | Research source decision |
+|---|---|---|
+| Product shell/navigation | Persistent location, responsive adaptation, keyboard/touch access | Godly for visual study; adapt existing native/Web shell |
+| Site picker and site cards | Clear name/type/georeference state and selection | Native controls; Uiverse only for small verified details |
+| Site form | Minimal fields first, coordinates optional and explicitly confirmed | Adapt Kokonut input patterns, no React dependency |
+| Weather summary/chart | Units, dates, quality, missing values and table alternative | Bklit chart grammar only; implement with stack-compatible rendering |
+| Satellite scene list | Date, cloud cover, source, explicit preview action | Native list/row pattern; no 3D or animated map gimmick |
+| NDVI preview | Image, stats, limitations and provenance | Existing data result contract; no map component substitute |
+| Feedback states | Loading, success, failure, retry, stale/offline and empty | Kokonut/Aceternity interaction patterns translated to native code |
+| Timeline/history | Chronological events with accessible text fallback | Aceternity timeline as inspiration only; wait for real history capability |
+| Motion | Short state transitions, optional explanatory SVG animation | CSS/WAAPI first; Anime.js only if a specific complex case justifies it |
+| Data maps | Accurate location/parcel representation and map controls | Do not use Aceternity World Map as GIS; select a proper map stack only when required |
+
+### Multilingual and RTL specification
+
+- Supported launch locales: French, English and Arabic standard.
+- Locale applies to every visible string: navigation, forms, validation, helper text, units/labels, loading/error/empty/success states, accessibility names, tooltips and technical details.
+- Arabic uses real RTL layout at document and component level. Check sidebar/bottom navigation, icon direction, breadcrumb order, forms, table alignment, date controls, charts, numeric coordinate fields and dialogs.
+- Use logical CSS properties (`margin-inline`, `padding-inline`, `inset-inline`, `border-inline-start`) rather than hard-coded left/right wherever directional layout is intended.
+- Isolate Latin identifiers, coordinates, URLs, numeric values and scientific codes with correct bidirectional handling so they do not reorder inside Arabic sentences.
+- Use locale-aware number/date formatting while preserving canonical machine values and decimal semantics.
+- Test long English labels, Arabic expansion and mixed Arabic/Latin technical strings.
+- Darija is a later language/content layer; do not substitute dialect spellings for standard Arabic without a deliberate localization pass.
+
+### Motion, accessibility and field-use rules
+
+- No animation is required to understand state or complete a task.
+- Respect `prefers-reduced-motion`; replace non-essential motion with immediate state changes.
+- Use CSS transitions/native WAAPI for simple transitions. Add Anime.js only after a measured requirement and dependency review.
+- No hover-only controls, cursor-following elements, magnetic buttons, scroll-jacking, parallax, continuous animated backgrounds or long entrance sequences.
+- All actions must work by touch and keyboard; Android controls must have meaningful TalkBack labels and order.
+- Core labels/actions must remain readable under Android font scaling and browser zoom.
+- Provide visible focus, adequate target sizes, error association, form labels and status announcements.
+- Charts/images require text alternatives and tabular/numeric access to underlying information.
+- Test at low-end Android performance, narrow phones, tablets, desktop, bright/outdoor use and interrupted connectivity.
+
+### Data presentation rules
+
+- Never conflate direct sensor readings, manually entered measurements, NASA POWER gridded estimates and satellite-derived indices.
+- Every external observation carries source, dataset/parameter, units, observation period, retrieval time, spatial/temporal resolution and quality.
+- Preserve missing values and quality flags; do not interpolate/smooth or imply certainty without an explicit method.
+- Do not present NDVI as a diagnosis, yield prediction, disease detector or proof of irrigation status.
+- Avoid charts where a small number of data points gives a false sense of continuous measurement.
+- Provide an accessible table or explicit values for every chart; do not encode categories solely by color.
+
+### Platform and architecture decisions
+
+- Preserve the Rust-first domain/application boundaries and three separate products.
+- Preserve the current vanilla JS/HTML/CSS Web application unless a measured requirement proves otherwise.
+- Preserve the native Android application; do not embed Web screens or force a shared React UI.
+- Share task model, content vocabulary, state semantics, design tokens and data contracts—not necessarily UI implementation code.
+- Reuse existing authenticated data adapters and provider Edge Functions. No provider/schema/auth migration is implied by this brief.
+- Do not introduce Uiverse/Bklit/Kokonut/Aceternity packages wholesale.
+- Keep `batch-tracker/` reference-only and do not import it into the target runtime.
+
+### Prioritized implementation sequence after approval
+
+1. **Foundation and shell:** validate the existing CSS anomaly in a real browser; establish final design tokens, typography, navigation and responsive behavior; define shared state vocabulary.
+2. **Core field workflow:** redesign site overview, site creation/editing and coordinate confirmation for Web and Android. This is the first functional design slice.
+3. **Environmental context:** design weather summary/chart/table and loading/stale/error states; keep provenance progressively disclosed.
+4. **Vegetation observation:** design Sentinel-2 scene discovery and NDVI preview with limitations and quality states.
+5. **Multilingual completion:** translate all static/dynamic UI strings and implement verified Arabic RTL on Web and Android.
+6. **Offline and recovery:** specify and implement local read/cache behavior, freshness, retry and synchronization only after the underlying data contract is approved.
+7. **Future capabilities:** sensors, environmental journal and OSINT become primary destinations only when their domain/data workflows are actually ready.
+
+### Acceptance gates before release
+
+- A first-time farmer can add a site and understand the next step without technical assistance.
+- A user can find a site and understand whether it is georeferenced.
+- Weather and satellite screens clearly communicate source, date, units, freshness and limitations.
+- The same task can be completed in Web and Android, with platform-appropriate layouts.
+- FR/EN/AR have complete visible-string coverage; Arabic RTL works in all core flows.
+- Keyboard, screen-reader, touch, text-scaling, contrast and reduced-motion checks pass.
+- Loading, empty, error, stale, offline and retry states are tested.
+- Browser/device screenshots and task-based user testing support acceptance.
+- Live authenticated provider/RLS checks are performed separately from unit tests.
+
+### Research completion checklist
+
+- [x] Uiverse, Bklit UI and Kokonut UI investigated.
+- [x] Anime.js and Godly investigated.
+- [x] Impeccable and Aceternity UI investigated.
+- [x] Existing GreenTech Web baseline inspected.
+- [x] Existing GreenTech Android baseline inspected.
+- [x] Existing auth/data/i18n/reader tests and verification boundaries inspected.
+- [x] Final user/task model, screen map, visual direction, component strategy, RTL/motion/accessibility rules and implementation sequence consolidated.
+- [ ] Live browser/device inspection and user task testing — requires a real authenticated browser/device session; intentionally not claimed complete.
+
+**Research phase complete.** The next phase is interface design, beginning with the GreenTech shell and the core farm/site workflow. Do not begin code implementation until the user explicitly advances to that phase.
