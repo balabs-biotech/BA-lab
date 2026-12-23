@@ -27,7 +27,9 @@ internal data class GreenTechFieldNote(
     val category: String,
     val observedAt: String?,
     val inputMethod: String,
-)\n\ninternal data class GreenTechRestResponse(val statusCode: Int, val body: String)
+)
+
+internal data class GreenTechRestResponse(val statusCode: Int, val body: String)
 
 internal data class GreenTechBinaryRestResponse(
     val statusCode: Int,
