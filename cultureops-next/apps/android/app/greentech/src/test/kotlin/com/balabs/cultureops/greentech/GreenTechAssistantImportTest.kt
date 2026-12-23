@@ -50,6 +50,12 @@ class GreenTechAssistantImportTest {
         assertThrows(IllegalArgumentException::class.java) { GreenTechAssistantImport.parse(duplicate) }
     }
 
+    @Test fun rejectsOversizedJsonInput() {
+        assertThrows(IllegalArgumentException::class.java) {
+            GreenTechAssistantImport.parse(" ".repeat(128_001))
+        }
+    }
+
     @Test fun rejectsSiteIdentifiersThatExceedTheDatabaseFormLimits() {
         val longCode = validJson.replace("FERME-01", "C".repeat(81))
         assertThrows(IllegalArgumentException::class.java) { GreenTechAssistantImport.parse(longCode) }
