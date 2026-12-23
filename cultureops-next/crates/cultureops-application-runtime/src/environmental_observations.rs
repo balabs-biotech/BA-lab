@@ -1565,4 +1565,59 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
+    #[test]
+    fn restores_nasa_power_parameter_and_unit_from_provider_metadata() {
+        let observation = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("normalized-power").unwrap(),
+            EnvironmentalLocationId::parse("normalized-field").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER_DAILY_AGRO",
+            "wind_speed_mean",
+            2.0,
+            "m/s",
+            1_782_691_200,
+            1_782_777_600,
+            1_782_780_000,
+            Some(55_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/",
+        )
+        .unwrap()
+        .with_source_metadata_json(r#"{"source_parameter":"WS2M"}"#)
+        .unwrap();
+        assert_eq!(
+            nasa_power_daily_parameter(&observation),
+            Some(("WS2M".to_owned(), "m/s".to_owned()))
+        );
+
+        let solar = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("normalized-solar").unwrap(),
+            EnvironmentalLocationId::parse("normalized-field").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER_DAILY_AGRO",
+            "solar_radiation_all_sky",
+            6.0,
+            "kWh/m2/day",
+            1_782_691_200,
+            1_782_777_600,
+            1_782_780_000,
+            Some(111_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/",
+        )
+        .unwrap()
+        .with_source_metadata_json(r#"{"source_parameter":"ALLSKY_SFC_SW_DWN"}"#)
+        .unwrap();
+        assert_eq!(
+            nasa_power_daily_parameter(&solar),
+            Some((
+                "ALLSKY_SFC_SW_DWN".to_owned(),
+                "kW-hr/m^2/day".to_owned()
+            ))
+        );
+    }
+
+
 }
