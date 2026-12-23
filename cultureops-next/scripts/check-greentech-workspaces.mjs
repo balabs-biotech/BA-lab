@@ -123,6 +123,7 @@ for (const id of ids) {
   assert.match(html, new RegExp('<section id="' + id + '"[^>]*>[\\s\\S]*?role="status"[\\s\\S]*?</section>'), `workspace status: ${id}`);
   assert.ok(html.includes(`href="#${id}"`), `navigation target: ${id}`);
 }
+assert.match(dataAdapter, /\.eq\("data_family", "weather"\)/, "NASA POWER history explicitly excludes satellite-family records");
 console.log("GreenTech workspace anchors and explicit data states verified.");
 
 assert.match(html, /class="app-frame"/, "GreenTech uses the new instrument-console application frame");
