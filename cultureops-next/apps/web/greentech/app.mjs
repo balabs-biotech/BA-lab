@@ -48,6 +48,8 @@ function clearWorkspace() {
   nodes.siteList.replaceChildren();
   nodes.siteForm.hidden = true;
   nodes.siteForm.reset();
+  validatedAssistantImport = null;
+  if (nodes.assistantImport) nodes.assistantImport.disabled = true;
   nodes.weatherSite.replaceChildren(new Option(i18n.t("sites.empty"), ""));
   nodes.weatherSite.disabled = true;
   nodes.weatherLoad.disabled = true;
@@ -94,6 +96,7 @@ function renderAuth(state) {
     nodes.workspaceTitle.textContent = i18n.t("workspace.connected");
     nodes.workspaceCopy.textContent = i18n.t("workspace.loaded");
     nodes.siteForm.hidden = false;
+    if (validatedAssistantImport) nodes.assistantImport.disabled = false;
     void refreshSites(state.organizationId);
   } else if (state.status !== "authenticated" && activeOrganizationId) {
     activeOrganizationId = "";
