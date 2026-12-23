@@ -4,7 +4,7 @@ import android.content.Context
 import java.util.concurrent.Executor
 
 /** Assembles the production Android session components without owning executor lifecycle. */
-internal object AndroidSupabaseSessionFactory {
+object AndroidSupabaseSessionFactory {
     fun create(
         context: Context,
         projectUrl: String,
