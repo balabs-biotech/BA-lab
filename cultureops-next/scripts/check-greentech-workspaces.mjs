@@ -193,6 +193,12 @@ assert.match(fieldNotesMigration, /private\\.is_org_member\\(organization_id\\)/
 assert.match(fieldNotesMigration, /input_method IN \\('manual', 'external_llm'\\)/, "field journal preserves input provenance");
 assert.match(fieldNotesContractTest, /GreenTech field-note schema/, "field journal schema and import behavior have a dedicated contract test");
 
+assert.match(androidMain, /showCreateFieldNoteDialog/, "Android users can create field notes without an external assistant");
+assert.match(androidMain, /inputMethod = "manual"/, "native field note creation is explicitly attributed to direct user entry");
+assert.match(androidMain, /R\\.string\\.field_notes_add/, "Android field journal exposes a translated add-note action");
+assert.match(androidMain, /R\\.string\\.field_notes_description_hint/, "Android field note entry uses a plain-language description prompt");
+
+
 
 assert.match(html, /class="plain-guide"/, "the default workspace explains the first steps in plain language");
 assert.match(html, /1\. Ajouter une exploitation/, "the beginner flow starts by adding an agricultural site");
