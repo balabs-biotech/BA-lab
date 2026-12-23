@@ -107,4 +107,15 @@
     <string name="session_offline">الشبكة غير متاحة  ·  يجب استعادة الجلسة</string>
     <string name="session_reauth">تم رفض الجلسة  ·  يلزم تسجيل الدخول مجدداً</string>
     <string name="section_sites_desc">مواقع محددة الإحداثيات وملاحظات ميدانية.</string>
+    <string name="assistant_copy_prompt">نسخ تعليمات الذكاء الاصطناعي</string>
+    <string name="assistant_paste_json">لصق إجابة JSON</string>
+    <string name="assistant_json_title">الاستيراد بمساعدة الذكاء الاصطناعي</string>
+    <string name="assistant_json_hint">الصق هنا ملف JSON الذي قدمه المساعد.</string>
+    <string name="assistant_review_title">المراجعة قبل الاستيراد</string>
+    <string name="assistant_import_confirm">استيراد المواقع</string>
+    <string name="assistant_prompt_copied">تم نسخ التعليمات. الصقها في ChatGPT أو Gemini أو مساعد آخر.</string>
+    <string name="assistant_importing">جارٍ استيراد المواقع…</string>
+    <string name="assistant_import_result">تم استيراد %1$d موقعاً · تعذر استيراد %2$d.</string>
+    <string name="assistant_import_invalid">ملف JSON غير صالح أو لا يطابق تنسيق GreenTech.</string>
+    <string name="assistant_import_review">تحقق من الأسماء والأنواع والإحداثيات قبل التأكيد.</string>
 </resources>
