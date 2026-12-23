@@ -4,7 +4,7 @@
 //! Returned strings are allocated by Rust and must be released with
 //! `cultureops_string_free`. A null pointer indicates an invalid product code.
 
-use cultureops_core::SessionCredential;
+use cultureops_core::{SessionAuthenticationPort, SessionCredential};
 use cultureops_product_config::{Capability, ProductId, ProductProfile};
 use cultureops_product_runtime::ProductRuntimePolicy;
 use cultureops_storage_sqlite::SqliteLocalStore;
