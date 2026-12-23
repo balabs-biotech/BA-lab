@@ -6,6 +6,10 @@ const ids = ["sites", "observations", "satellite", "osint", "devices", "history"
 assert.doesNotMatch(html, /batch-tracker|legacy-bridge|espace historique/i, "new GreenTech UI must not depend on or link to the legacy application");
 assert.match(html, /application autonome/i, "GreenTech is presented as an independent application");
 assert.doesNotMatch(html, /href="\.\.\/\.\.\/\.\.\/\.\.\/batch-tracker/, "no relative route may escape into Batch Tracker");
+const pageIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
+for (const [, target] of html.matchAll(/\bhref="#([^"]+)"/g)) {
+  assert.ok(pageIds.has(target), `internal navigation target exists: ${target}`);
+}
 for (const id of ids) {
   assert.equal((html.match(new RegExp('id="' + id + '"', 'g')) || []).length, 1, `unique target: ${id}`);
   assert.match(html, new RegExp('<section id="' + id + '"[^>]*>[\\s\\S]*?role="status"[\\s\\S]*?</section>'), `workspace status: ${id}`);
