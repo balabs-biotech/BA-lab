@@ -1,6 +1,7 @@
 package com.balabs.cultureops.greentech
 
 import android.app.AlertDialog
+import android.app.DatePickerDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
@@ -492,9 +493,6 @@ class MainActivity : ProductShellActivity() {
             maxLines = 6
             gravity = android.view.Gravity.TOP or android.view.Gravity.START
         }
-        val dateInput = nativeField(getString(R.string.field_notes_date_hint)).apply {
-            inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE
-        }
         val categories = listOf("general", "crop", "soil", "water", "weather", "equipment", "other")
         val categoryLabels = listOf(
             R.string.field_notes_category_general, R.string.field_notes_category_crop,
@@ -509,10 +507,31 @@ class MainActivity : ProductShellActivity() {
                 categoryLabels,
             )
         }
-        form.addView(nativeText(getString(R.string.field_notes_intro), 12, MUTED, false))
+        var observedDate: String? = null
+        val dateSelector = TextView(this).apply {
+            text = getString(R.string.field_notes_date_hint)
+            textSize = 14f
+            setPadding(dp(12), dp(14), dp(12), dp(14))
+            setTextColor(Color.WHITE)
+            setBackgroundResource(android.R.drawable.edit_text)
+            setOnClickListener {
+                val initial = observedDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                    ?: LocalDate.now()
+                DatePickerDialog(
+                    this@MainActivity,
+                    { _, year, month, day ->
+                        observedDate = LocalDate.of(year, month + 1, day).toString()
+                        text = observedDate
+                    },
+                    initial.year,
+                    initial.monthValue - 1,
+                    initial.dayOfMonth,
+                ).show()
+            }
+        }
         form.addView(titleInput)
         form.addView(categorySelector)
-        form.addView(dateInput)
+        form.addView(dateSelector)
         form.addView(descriptionInput)
         val dialog = AlertDialog.Builder(this)
             .setTitle(getString(R.string.field_notes_add_title))
@@ -537,7 +556,7 @@ class MainActivity : ProductShellActivity() {
                         siteReader.createFieldNote(
                             token, organizationId, site.id, title, description,
                             categories.getOrElse(categorySelector.selectedItemPosition) { "general" },
-                            observedAt = dateInput.text.toString().trim().takeIf { it.isNotEmpty() },
+                            observedDate,
                             inputMethod = "manual",
                         )
                         siteReader.listFieldNotes(token, organizationId, site.id)
@@ -546,9 +565,20 @@ class MainActivity : ProductShellActivity() {
                     when (result) {
                         is ProtectedOperationResult.Success -> {
                             sitesStatus = getString(R.string.field_notes_saved)
-                            val refreshed = result.value
-                            val summary = refreshed.take(8).joinToString("\n\n") { note ->
-                                "${note.title}\n${note.description}\n${note.observedAt?.substringBefore('T') ?: "—"}"
+                            val summary = result.value.take(8).joinToString("\n\n") { note ->
+                                val category = when (note.category) {
+                                    "crop" -> getString(R.string.field_notes_category_crop)
+                                    "soil" -> getString(R.string.field_notes_category_soil)
+                                    "water" -> getString(R.string.field_notes_category_water)
+                                    "weather" -> getString(R.string.field_notes_category_weather)
+                                    "equipment" -> getString(R.string.field_notes_category_equipment)
+                                    "other" -> getString(R.string.field_notes_category_other)
+                                    else -> getString(R.string.field_notes_category_general)
+                                }
+                                val origin = if (note.inputMethod == "external_llm")
+                                    getString(R.string.field_notes_origin_external)
+                                else getString(R.string.field_notes_origin_manual)
+                                "${note.title} · $category · $origin\n${note.description}\n${note.observedAt?.substringBefore('T') ?: "—"}"
                             }.ifBlank { getString(R.string.field_notes_empty) }
                             AlertDialog.Builder(this)
                                 .setTitle(getString(R.string.field_notes_title, site.name))
@@ -566,7 +596,7 @@ class MainActivity : ProductShellActivity() {
         dialog.show()
     }
 
-    private data class AssistantImportBatch(
+private data class AssistantImportBatch(
         val sites: List<GreenTechSite>,
         val imported: Int,
         val failed: Int,
