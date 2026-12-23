@@ -754,6 +754,109 @@ class MainActivity : ProductShellActivity() {
     }
 
 
+
+    private fun showAssistantJsonImportDialog(organizationId: String) {
+        val input = EditText(this).apply {
+            hint = getString(R.string.assistant_json_hint)
+            setTextColor(IVORY)
+            setHintTextColor(MUTED)
+            textSize = 13f
+            gravity = android.view.Gravity.TOP or android.view.Gravity.START
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 8
+            maxLines = 14
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setBackgroundColor(Color.rgb(27, 36, 38))
+        }
+        val wrapper = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(nativeText(getString(R.string.assistant_review_title), 13, accentColor, true))
+            addView(nativeText(getString(R.string.assistant_import_review), 11, MUTED, false))
+            addView(input, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(10) })
+        }
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.assistant_json_title))
+            .setView(wrapper)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(getString(R.string.assistant_review_title), null)
+            .create()
+            .also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val drafts = try {
+                            GreenTechAssistantImport.parse(input.text.toString())
+                        } catch (error: IllegalArgumentException) {
+                            input.error = error.message ?: getString(R.string.assistant_import_invalid)
+                            return@setOnClickListener
+                        }
+                        val summary = drafts.joinToString("\\n") { draft ->
+                            "• ${draft.name} · ${draft.code} · ${draft.locationType}" +
+                                if (draft.latitude != null && draft.longitude != null)
+                                    " · ${"%.5f".format(java.util.Locale.US, draft.latitude)}, ${"%.5f".format(java.util.Locale.US, draft.longitude)}"
+                                else " · ${getString(R.string.without_coordinates)}"
+                        }
+                        AlertDialog.Builder(this)
+                            .setTitle(getString(R.string.assistant_review_title))
+                            .setMessage("${getString(R.string.assistant_valid, drafts.size)}\\n\\n$summary\\n\\n${getString(R.string.assistant_import_review)}")
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .setPositiveButton(getString(R.string.assistant_import_confirm)) { _, _ ->
+                                sitesStatus = getString(R.string.assistant_importing)
+                                showPage()
+                                sessionRunner.executeAuthenticated(
+                                    operation = { token ->
+                                        var imported = 0
+                                        var failed = 0
+                                        drafts.forEach { draft ->
+                                            try {
+                                                siteReader.create(
+                                                    token,
+                                                    organizationId,
+                                                    draft.code,
+                                                    draft.name,
+                                                    draft.locationType,
+                                                    draft.latitude,
+                                                    draft.longitude,
+                                                    JSONObject(draft.metadata),
+                                                )
+                                                imported++
+                                            } catch (_: Exception) {
+                                                failed++
+                                            }
+                                        }
+                                        Triple(siteReader.list(token, organizationId), imported, failed)
+                                    },
+                                ) { result ->
+                                    when (result) {
+                                        is ProtectedOperationResult.Success -> {
+                                            sites = result.value.first
+                                            sitesStatus = getString(
+                                                R.string.assistant_import_result,
+                                                result.value.second,
+                                                result.value.third,
+                                            )
+                                        }
+                                        is ProtectedOperationResult.Failure ->
+                                            sitesStatus = getString(R.string.assistant_import_invalid)
+                                        ProtectedOperationResult.SessionUnavailable ->
+                                            sitesStatus = getString(R.string.session_restore)
+                                    }
+                                    showPage()
+                                }
+                            }
+                            .show()
+                        dialog.dismiss()
+                    }
+                }
+                dialog.show()
+            }
+    }
+
     private fun sectionTitle(title: String): String = when (title) {
         "Sites" -> getString(R.string.section_sites)
         "Capteurs" -> getString(R.string.section_sensors)
