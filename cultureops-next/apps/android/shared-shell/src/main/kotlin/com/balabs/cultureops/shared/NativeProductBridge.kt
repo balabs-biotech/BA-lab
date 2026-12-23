@@ -12,4 +12,9 @@ internal object NativeProductBridge {
     external fun nativeProfileJson(productCode: Int): String?
     external fun nativeCanAccess(productCode: Int, capabilityCode: Int): Boolean
     external fun nativeOpenLocalStore(path: String): Boolean
+    external fun nativeAuthenticateSupabaseSession(
+        projectUrl: String,
+        publishableKey: String,
+        accessToken: String,
+    ): String?
 }
