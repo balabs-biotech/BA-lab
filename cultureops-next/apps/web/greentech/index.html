@@ -211,7 +211,7 @@
         <section id="observations" class="workspace-panel panel" aria-labelledby="observations-title">
           <div class="panel-heading"><div><span class="section-kicker">05 / MESURES</span><h2 id="observations-title">Observations environnementales</h2></div><span class="panel-index">GT—OBS</span></div>
           <p class="panel-description">Consigner les observations qualitatives et les mesures numériques avec leur unité, leur méthode et leur provenance.</p>
-          <div class="weather-toolbar"><label>Site suivi<select id="weather-site" disabled><option value="">Aucun site disponible</option></select></label><button id="weather-load" type="button" class="auth-submit" disabled>Charger la météo</button></div>
+          <div class="weather-toolbar"><label>Site suivi<select id="weather-site" disabled><option value="">Aucun site disponible</option></select></label><label>Du<input id="weather-start" type="date"></label><label>Au<input id="weather-end" type="date"></label><button id="weather-load" type="button" class="auth-submit" disabled>Charger la météo</button></div>
           <p id="weather-status" role="status">Les observations NASA POWER apparaîtront après sélection d’un site géoréférencé.</p>
           <div id="weather-results" class="weather-results" aria-live="polite"></div>
         </section>
