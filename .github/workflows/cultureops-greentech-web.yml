@@ -32,3 +32,5 @@ jobs:
           node --check cultureops-next/apps/web/greentech/data.mjs
       - name: Verify authentication, site registry and NASA POWER integration
         run: node cultureops-next/scripts/check-greentech-workspaces.mjs
+      - name: Verify field journal data validation and provenance
+        run: node cultureops-next/scripts/check-greentech-field-notes.mjs
