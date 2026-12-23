@@ -286,6 +286,8 @@ function renderFieldNotes(records = currentFieldNotes) {
 
 async function refreshFieldNotes(locationId) {
   if (!activeOrganizationId || !locationId) return;
+  currentFieldNotes = [];
+  nodes.fieldNoteList.replaceChildren();
   nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.loading");
   try {
     const records = await data.loadFieldNotes(activeOrganizationId, locationId);
@@ -606,7 +608,7 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
 
   nodes.fieldNoteSite.addEventListener("change", () => {
     if (nodes.fieldNoteSite.value) void refreshFieldNotes(nodes.fieldNoteSite.value);
-    else nodes.fieldNoteList.replaceChildren();
+    else { currentFieldNotes = []; nodes.fieldNoteList.replaceChildren(); }
   });
   nodes.fieldNoteFilterCategory.addEventListener("change", () => renderFieldNotes());
   nodes.fieldNoteFilterOrigin.addEventListener("change", () => renderFieldNotes());
