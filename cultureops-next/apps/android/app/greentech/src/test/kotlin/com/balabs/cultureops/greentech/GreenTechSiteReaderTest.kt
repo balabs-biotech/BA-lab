@@ -3,6 +3,7 @@ package com.balabs.cultureops.greentech
 import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GreenTechSiteReaderTest {
@@ -33,8 +34,8 @@ class GreenTechSiteReaderTest {
         val transport = RecordingTransport(GreenTechRestResponse(200, "[]"))
         val reader = GreenTechSiteReader("https://example.supabase.co", "publishable", transport)
 
-        runCatching { reader.list("", "org-1") }.onSuccess { error("expected access token rejection") }
-        runCatching { reader.list("access", "") }.onSuccess { error("expected organization rejection") }
+        assertTrue(runCatching { reader.list("", "org-1") }.isFailure)
+        assertTrue(runCatching { reader.list("access", "") }.isFailure)
 
         assertNull(transport.url)
     }
