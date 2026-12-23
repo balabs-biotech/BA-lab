@@ -144,4 +144,10 @@
     <string name="field_notes_category_weather">Météo constatée</string>
     <string name="field_notes_category_equipment">Équipement</string>
     <string name="field_notes_category_other">Autre</string>
+    <string name="field_notes_filter_all">Tout afficher</string>
+    <string name="field_notes_filter_category">Catégorie</string>
+    <string name="field_notes_filter_origin">Origine de la déclaration</string>
+    <string name="field_notes_filter_manual">Saisie directe</string>
+    <string name="field_notes_filter_external">Assistant externe</string>
+    <string name="field_notes_filtered_empty">Aucune observation ne correspond à ces filtres.</string>
 </resources>
