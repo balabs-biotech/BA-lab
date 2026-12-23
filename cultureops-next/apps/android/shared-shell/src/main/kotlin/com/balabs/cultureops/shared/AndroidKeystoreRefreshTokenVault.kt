@@ -29,8 +29,13 @@ private class SharedPreferencesRefreshTokenRecordStore(context: Context) : Refre
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
     override fun read(): EncryptedRefreshTokenRecord? {
-        val iv = preferences.getString(KEY_IV, null) ?: return null
-        val ciphertext = preferences.getString(KEY_CIPHERTEXT, null) ?: return null
+        val iv = preferences.getString(KEY_IV, null)
+        val ciphertext = preferences.getString(KEY_CIPHERTEXT, null)
+        if (iv == null && ciphertext == null) return null
+        if (iv == null || ciphertext == null) {
+            delete()
+            return null
+        }
         return try {
             EncryptedRefreshTokenRecord(
                 Base64.decode(iv, Base64.NO_WRAP),
@@ -65,6 +70,15 @@ private class SharedPreferencesRefreshTokenRecordStore(context: Context) : Refre
 
 private class KeystoreAesGcmRefreshTokenCipher : RefreshTokenCipher {
     override fun encrypt(plaintext: String): EncryptedRefreshTokenRecord {
+        return try {
+            encryptWithKey(plaintext)
+        } catch (error: Exception) {
+            deleteKey()
+            encryptWithKey(plaintext)
+        }
+    }
+
+    private fun encryptWithKey(plaintext: String): EncryptedRefreshTokenRecord {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
         return EncryptedRefreshTokenRecord(
@@ -75,18 +89,26 @@ private class KeystoreAesGcmRefreshTokenCipher : RefreshTokenCipher {
 
     override fun decrypt(record: EncryptedRefreshTokenRecord): String {
         require(record.initializationVector.size == GCM_IV_LENGTH_BYTES) { "invalid GCM IV" }
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(
-            Cipher.DECRYPT_MODE,
-            getOrCreateKey(),
-            GCMParameterSpec(GCM_TAG_LENGTH_BITS, record.initializationVector),
-        )
-        return cipher.doFinal(record.ciphertext).toString(Charsets.UTF_8)
+        return try {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                getOrCreateKey(),
+                GCMParameterSpec(GCM_TAG_LENGTH_BITS, record.initializationVector),
+            )
+            cipher.doFinal(record.ciphertext).toString(Charsets.UTF_8)
+        } catch (error: Exception) {
+            // A damaged record or invalidated key cannot be recovered; force a fresh sign-in.
+            deleteKey()
+            throw error
+        }
     }
 
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        runCatching { keyStore.getKey(KEY_ALIAS, null) as? SecretKey }
+            .getOrNull()?.let { return it }
+        if (keyStore.containsAlias(KEY_ALIAS)) keyStore.deleteEntry(KEY_ALIAS)
 
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         generator.init(
@@ -101,6 +123,11 @@ private class KeystoreAesGcmRefreshTokenCipher : RefreshTokenCipher {
                 .build(),
         )
         return generator.generateKey()
+    }
+
+    private fun deleteKey() {
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        if (keyStore.containsAlias(KEY_ALIAS)) keyStore.deleteEntry(KEY_ALIAS)
     }
 
     private companion object {
