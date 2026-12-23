@@ -120,6 +120,7 @@
     <string name="assistant_import_review">تحقق من الأسماء والأنواع والإحداثيات قبل التأكيد.</string>
     <string name="assistant_valid">تم العثور على %1$d موقعاً. راجع المعلومات قبل الاستيراد.</string>
     <string name="assistant_import_notes_result">تم حفظ %1$d ملاحظة ميدانية.</string>
+    <string name="field_notes_intro">تنقل هذه الملاحظات ما لاحظته. وهي ليست تشخيصات، وتبقى منفصلة عن قياسات المستشعرات وبيانات الأقمار الصناعية.</string>
     <string name="field_notes_add">إضافة ملاحظة</string>
     <string name="field_notes_add_title">ملاحظة ميدانية جديدة</string>
     <string name="field_notes_title_hint">عنوان قصير</string>
