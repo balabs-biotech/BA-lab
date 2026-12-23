@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { createGreenTechI18n } from "../apps/web/greentech/i18n.mjs";
+
+function harness(savedLocale = null, navigatorLanguage = "fr-FR") {
+  const values = new Map();
+  const attributes = new Map();
+  const selector = {
+    value: "",
+    listener: null,
+    addEventListener(type, listener) { if (type === "change") this.listener = listener; },
+  };
+  const nodes = [
+    { dataset: { i18n: "nav.sites" }, textContent: "" },
+    { dataset: { i18n: "guide.title" }, textContent: "" },
+    { dataset: { i18n: "guide.intro" }, textContent: "" },
+  ];
+  const documentRef = {
+    documentElement: { lang: "", dir: "" },
+    querySelectorAll(query) {
+      if (query === "[data-i18n]") return nodes;
+      if (query === "[data-i18n-aria]") return [];
+      return [];
+    },
+    querySelector(query) { return query === "#language-select" ? selector : null; },
+  };
+  const storage = {
+    getItem(key) { return savedLocale ?? values.get(key) ?? null; },
+    setItem(key, value) { values.set(key, value); },
+  };
+  return { documentRef, storage, selector, nodes, values, locale: navigatorLanguage };
+}
+
+const first = harness();
+const i18n = createGreenTechI18n({
+  documentRef: first.documentRef, storage: first.storage, navigatorLanguage: first.locale,
+});
+assert.equal(i18n.locale, "fr", "French is the default for unsupported browser languages");
+assert.equal(first.nodes[0].textContent, "Mes exploitations", "French text is applied on startup");
+assert.equal(first.selector.value, "fr", "the selector reflects the active locale");
+
+assert.equal(i18n.setLocale("en"), true, "English can be selected");
+assert.equal(first.documentRef.documentElement.lang, "en", "the document language follows the selection");
+assert.equal(first.documentRef.documentElement.dir, "ltr", "English uses left-to-right layout");
+assert.equal(first.nodes[0].textContent, "My farms", "navigation text changes to English");
+assert.equal(first.values.get("cultureops.greentech.locale"), "en", "the selected language is persisted");
+
+assert.equal(i18n.setLocale("ar"), true, "Arabic can be selected");
+assert.equal(first.documentRef.documentElement.lang, "ar", "Arabic language metadata is applied");
+assert.equal(first.documentRef.documentElement.dir, "rtl", "Arabic enables right-to-left layout");
+assert.equal(first.nodes[1].textContent, "متابعة عملك في ثلاث خطوات", "Arabic onboarding is applied");
+assert.equal(i18n.setLocale("de"), false, "unsupported languages are rejected");
+
+const restored = harness("ar");
+const restoredI18n = createGreenTechI18n({
+  documentRef: restored.documentRef, storage: restored.storage, navigatorLanguage: restored.locale,
+});
+assert.equal(restoredI18n.locale, "ar", "a saved language is restored");
+assert.equal(restored.selector.value, "ar", "the selector reflects the restored language");
+
+console.log("GreenTech locale selection, translation, persistence and RTL behavior verified.");
