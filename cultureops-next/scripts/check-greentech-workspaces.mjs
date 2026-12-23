@@ -84,7 +84,7 @@ assert.match(androidAssistantImportTests, /rejectsInvalidCoordinatesAndUnknownTy
 
 const androidResourceKeys = new Set(stringNames(androidStringsFr));
 
-const androidActivityStringRefs = [...androidGreenTechActivity.matchAll(/(?<!android\\.)R\\.string\\.([A-Za-z0-9_]+)/g)].map((match) => match[1]);
+const androidActivityStringRefs = [...androidGreenTechActivity.matchAll(/(?<!android\.)R\.string\.([A-Za-z0-9_]+)/g)].map((match) => match[1]);
 assert.deepEqual(
   [...new Set(androidActivityStringRefs.filter((key) => !androidResourceKeys.has(key)))],
   [],
@@ -96,10 +96,10 @@ for (const [, key] of androidGreenTechActivity.matchAll(/(?<!android\.)R\.string
   assert.ok(androidResourceKeys.has(key), `Android GreenTech references an existing localized resource: ${key}`);
 }
 for (const key of ["weather_heading", "weather_load_30", "weather_summary", "satellite_heading", "satellite_search_90", "satellite_scene_summary", "ndvi_context", "session_offline"]) {
-  assert.match(androidGreenTechActivity, new RegExp(`getString\\(R\\.string\\.${key}`), `Android GreenTech localizes the ${key} workflow text`);
+  assert.match(androidGreenTechActivity, new RegExp(`getString\\(R\.string\.${key}`), `Android GreenTech localizes the ${key} workflow text`);
 }
-assert.match(androidGreenTechActivity, /sectionTitle\\(section\\.title\\)/, "Android workspace navigation labels are localized at render time");
-assert.match(androidGreenTechActivity, /sectionDescription\\(section\\.title\\)/, "Android workspace descriptions are localized at render time");
+assert.match(androidGreenTechActivity, /sectionTitle\\(section\.title\\)/, "Android workspace navigation labels are localized at render time");
+assert.match(androidGreenTechActivity, /sectionDescription\\(section\.title\\)/, "Android workspace descriptions are localized at render time");
 
 
 
@@ -170,11 +170,11 @@ assert.match(html, /id="assistant-copy-prompt"/, "GreenTech lets users copy an e
 assert.match(html, /id="assistant-json"/, "GreenTech provides a paste area for assistant JSON");
 assert.match(html, /id="assistant-validate"/, "assistant JSON is validated before import");
 assert.match(html, /id="assistant-import"/, "assistant data requires an explicit import confirmation");
-assert.match(assistantImport, /cultureops\\.greentech\\.assistant-import/, "assistant import uses a versioned schema identifier");
+assert.match(assistantImport, /cultureops\.greentech\.assistant-import/, "assistant import uses a versioned schema identifier");
 assert.match(assistantImport, /Never invent data|N’invente jamais|لا تختلق/, "the external LLM prompt forbids invented facts in all supported languages");
 assert.match(assistantImport, /latitude and longitude must either both be present|La latitude et la longitude doivent être toutes deux présentes|يجب تقديم الإحداثيين/, "the prompt defines paired coordinate handling");
 assert.match(authApp, /parseGreenTechAssistantImport/, "the application validates the external assistant response");
-assert.match(authApp, /data\\.createSite\\(activeOrganizationId, site\\)/, "validated assistant site data uses the existing organization-scoped site writer");
+assert.match(authApp, /data\.createSite\\(activeOrganizationId, site\\)/, "validated assistant site data uses the existing organization-scoped site writer");
 assert.match(dataAdapter, /metadataInput\\[key\\]/, "validated assistant context is preserved in site metadata");
 
 assert.match(html, /class="plain-guide"/, "the default workspace explains the first steps in plain language");
