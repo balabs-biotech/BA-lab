@@ -37,6 +37,7 @@ const valid = {
 
 for (const invalid of [
   "{",
+  " ".repeat(128_001),
   JSON.stringify({ ...valid, schema: "other" }),
   JSON.stringify({ ...valid, version: 2 }),
   JSON.stringify({ ...valid, sites: [] }),
