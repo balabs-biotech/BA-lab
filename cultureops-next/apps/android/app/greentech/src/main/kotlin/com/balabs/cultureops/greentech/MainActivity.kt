@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.balabs.cultureops.shared.AndroidSupabaseSessionFactory
 import com.balabs.cultureops.shared.PasswordSignInResult
+import com.balabs.cultureops.shared.ProtectedOperationResult
 import com.balabs.cultureops.shared.ProductSection
 import com.balabs.cultureops.shared.ProductShellActivity
 import com.balabs.cultureops.shared.SessionOperationResult
@@ -41,7 +42,7 @@ class MainActivity : ProductShellActivity() {
     private val callbackExecutor = Executor { command ->
         Handler(Looper.getMainLooper()).post(command)
     }
-    private val passwordClient by lazy {
+    private val siteReader by lazy {\n        GreenTechSiteReader(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY)\n    }\n    private val passwordClient by lazy {
         SupabasePasswordAuthClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY)
     }
     private val sessionRunner: SupabaseSessionOperationRunner by lazy {
@@ -60,7 +61,7 @@ class MainActivity : ProductShellActivity() {
     private var emailInput: EditText? = null
     private var passwordInput: EditText? = null
     private var signInButton: Button? = null
-    private var signOutButton: Button? = null
+    private var signOutButton: Button? = null\n    private var sites: List<GreenTechSite> = emptyList()\n    private var sitesStatus = "Connexion requise pour consulter les sites."\n    private var siteLoadStartedForOrganization: String? = null
 
     override fun renderProductHome(container: LinearLayout): Boolean {
         container.addView(nativeText("BA LABS  /  CULTUREOPS NEXT", 11, COPPER, true))
@@ -184,6 +185,34 @@ class MainActivity : ProductShellActivity() {
         when (result) {
             is SessionOperationResult.Success -> {
                 sessionState = result.state
+                val organizationId = (result.state as? SessionState.Authenticated)?.organizationId
+                if (organizationId == null) {
+                    siteLoadStartedForOrganization = null
+                    sites = emptyList()
+                    sitesStatus = "Connexion requise pour consulter les sites."
+                } else if (siteLoadStartedForOrganization != organizationId) {
+                    siteLoadStartedForOrganization = organizationId
+                    sites = emptyList()
+                    sitesStatus = "Chargement des sites autorisés par RLS…"
+                    sessionRunner.executeAuthenticated(
+                        operation = { accessToken -> siteReader.list(accessToken, organizationId) },
+                    ) { protectedResult ->
+                        when (protectedResult) {
+                            is ProtectedOperationResult.Success -> {
+                                sites = protectedResult.value
+                                sitesStatus = if (sites.isEmpty()) "Aucun site enregistré pour cette organisation."
+                                    else "${sites.size} site(s) chargé(s) depuis Supabase."
+                            }
+                            is ProtectedOperationResult.Failure -> {
+                                sitesStatus = "Le registre des sites est indisponible."
+                            }
+                            ProtectedOperationResult.SessionUnavailable -> {
+                                sitesStatus = "La session n’autorise pas la lecture des sites."
+                            }
+                        }
+                        showPage()
+                    }
+                }
                 showPage()
             }
             is SessionOperationResult.Failure -> {
@@ -194,7 +223,7 @@ class MainActivity : ProductShellActivity() {
         }
     }
 
-    private fun sessionDescription(state: SessionState): String = when (state) {
+    private fun siteLine(site: GreenTechSite): String {\n        val coordinates = if (site.latitude != null && site.longitude != null)\n            "${"%.5f".format(site.latitude)}, ${"%.5f".format(site.longitude)}" else "Coordonnées non renseignées"\n        return "${site.name}  ·  ${site.code}  ·  $coordinates"\n    }\n\n    private fun sessionDescription(state: SessionState): String = when (state) {
         is SessionState.Authenticated -> "SESSION VALIDÉE PAR RUST  ·  ORGANISATION AUTORISÉE"
         SessionState.SignedOut -> "CONNEXION REQUISE"
         SessionState.Offline -> "RÉSEAU INDISPONIBLE  ·  SESSION À RESTAURER"
