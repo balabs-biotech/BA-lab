@@ -11,7 +11,13 @@
   <link rel="stylesheet" href="../shared/product-shell.css">
   <style>
     :root { --product-accent: #91ad79; --product-accent-strong: #b0c891; --product-copper: #bd8a62; }
-\n    .plain-guide { display:grid; grid-template-columns:minmax(220px,.75fr) minmax(0,1.6fr); gap:18px 28px; margin:24px 0 20px; padding:20px; border:1px solid rgba(145,173,121,.28); background:linear-gradient(110deg,rgba(145,173,121,.08),rgba(20,29,32,.75)); }\n    .plain-guide-heading h2 { margin:7px 0; font-size:17px; font-weight:560; }\n    .plain-guide-heading p,.plain-guide-steps p,.plain-guide-note,.technical-details p { color:var(--muted); font-size:11px; line-height:1.65; }\n    .plain-guide-heading p,.plain-guide-steps p,.plain-guide-note { margin:6px 0 0; }\n    .plain-guide-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:0; padding:0; list-style:none; }\n    .plain-guide-steps li { display:flex; gap:10px; padding:12px; border:1px solid var(--line); background:rgba(8,15,17,.45); }\n    .plain-guide-steps li>span { color:var(--product-accent); font-size:10px; }\n    .plain-guide-steps strong { font-size:11px; line-height:1.5; }\n    .plain-guide-note { grid-column:1/-1; padding-top:12px; border-top:1px solid var(--line); }\n    .technical-details { margin-top:5px; }\n    .technical-details summary { color:var(--product-accent-strong); font-size:10px; cursor:pointer; }\n    .technical-details p { margin:7px 0 0; }\n    @media(max-width:850px){.plain-guide{grid-template-columns:1fr}.plain-guide-steps{grid-template-columns:1fr}}\n    .workspace-panel { margin-top: 2.25rem; scroll-margin-top: 2rem; }
+\n    .plain-guide { display:grid; grid-template-columns:minmax(220px,.75fr) minmax(0,1.6fr); gap:18px 28px; margin:24px 0 20px; padding:20px; border:1px solid rgba(145,173,121,.28); background:linear-gradient(110deg,rgba(145,173,121,.08),rgba(20,29,32,.75)); }\n    .plain-guide-heading h2 { margin:7px 0; font-size:17px; font-weight:560; }\n    .plain-guide-heading p,.plain-guide-steps p,.plain-guide-note,.technical-details p { color:var(--muted); font-size:11px; line-height:1.65; }\n    .plain-guide-heading p,.plain-guide-steps p,.plain-guide-note { margin:6px 0 0; }\n    .plain-guide-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:0; padding:0; list-style:none; }\n    .plain-guide-steps li { display:flex; gap:10px; padding:12px; border:1px solid var(--line); background:rgba(8,15,17,.45); }\n    .plain-guide-steps li>span { color:var(--product-accent); font-size:10px; }\n    .plain-guide-steps strong { font-size:11px; line-height:1.5; }\n    .plain-guide-note { grid-column:1/-1; padding-top:12px; border-top:1px solid var(--line); }\n    .technical-details { margin-top:5px; }\n    .technical-details summary { color:var(--product-accent-strong); font-size:10px; cursor:pointer; }\n    .technical-details p { margin:7px 0 0; }\n    @media(max-width:850px){.plain-guide{grid-template-columns:1fr}.plain-guide-steps{grid-template-columns:1fr}}\n
+    .language-picker { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:9px; }
+    .language-picker select { min-height:30px; border:1px solid var(--line); border-radius:0; padding:0 8px; background:#0e1719; color:var(--ivory); font:inherit; font-size:10px; }
+    [dir="rtl"] .plain-guide, [dir="rtl"] .auth-panel, [dir="rtl"] .workspace { text-align:right; }
+    [dir="rtl"] .workspace-panel [role="status"], [dir="rtl"] .status-banner { border-left:0; border-right:2px solid var(--product-accent); }
+    [dir="rtl"] .side-nav, [dir="rtl"] .sidebar { text-align:right; }
+    .workspace-panel { margin-top: 2.25rem; scroll-margin-top: 2rem; }
     .workspace-panel [role="status"] { border-left: 2px solid var(--product-accent); padding: .8rem 1rem; }
     .auth-panel { display: grid; grid-template-columns: minmax(0,1fr) minmax(260px,.8fr); gap: 24px; align-items: center; margin: 0 0 22px; padding: 18px 20px; border: 1px solid var(--line); background: rgba(20,29,32,.88); }
     .auth-copy { display: grid; gap: 7px; }
@@ -89,15 +95,15 @@
         <span><span class="brand-name">CultureOps</span><span class="brand-kind">GreenTech / 03</span></span>
       </a>
       <div class="sidebar-rule"></div>
-      <div class="nav-caption">ESPACE DE TRAVAIL</div>
+      <div class="nav-caption" data-i18n="nav.caption">ESPACE DE TRAVAIL</div>
       <nav class="side-nav" aria-label="Sections GreenTech">
-        <a class="nav-link active" href="#overview"><span class="nav-mark">01</span><span>Vue d'ensemble</span></a>
-        <a class="nav-link" href="#sites"><span class="nav-mark">02</span><span>Mes exploitations</span></a>
-        <a class="nav-link" href="#observations"><span class="nav-mark">03</span><span>Météo & observations</span></a>
-        <a class="nav-link" href="#satellite"><span class="nav-mark">04</span><span>Images satellite</span></a>
-        <a class="nav-link" href="#osint"><span class="nav-mark">05</span><span>Veille OSINT</span></a>
-        <a class="nav-link" href="#devices"><span class="nav-mark">06</span><span>Mes capteurs</span></a>
-        <a class="nav-link" href="#history"><span class="nav-mark">07</span><span>Mon journal</span></a>
+        <a class="nav-link active" href="#overview"><span class="nav-mark">01</span><span data-i18n="nav.overview">Vue d'ensemble</span></a>
+        <a class="nav-link" href="#sites"><span class="nav-mark">02</span><span data-i18n="nav.sites">Mes exploitations</span></a>
+        <a class="nav-link" href="#observations"><span class="nav-mark">03</span><span data-i18n="nav.weather">Météo & observations</span></a>
+        <a class="nav-link" href="#satellite"><span class="nav-mark">04</span><span data-i18n="nav.satellite">Images satellite</span></a>
+        <a class="nav-link" href="#osint"><span class="nav-mark">05</span><span data-i18n="nav.osint">Veille OSINT</span></a>
+        <a class="nav-link" href="#devices"><span class="nav-mark">06</span><span data-i18n="nav.devices">Mes capteurs</span></a>
+        <a class="nav-link" href="#history"><span class="nav-mark">07</span><span data-i18n="nav.history">Mon journal</span></a>
       </nav>
       <div class="sidebar-bottom">
         <span class="connection-dot"></span>
@@ -109,7 +115,7 @@
     <div class="app-main">
       <header class="topbar">
         <div class="breadcrumb"><span>BA LABS</span><span class="crumb-sep">/</span><span>CULTUREOPS</span><span class="crumb-sep">/</span><strong>GREENTECH</strong></div>
-        <div class="topbar-right"><span class="environment-label">ENVIRONNEMENT</span><span id="connection-state" class="connection-state"><i></i> Connexion requise</span></div>
+        <div class="topbar-right"><label class="language-picker"><span data-i18n="language.label">Langue</span><select id="language-select" aria-label="Language"><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select></label><span class="environment-label">ENVIRONNEMENT</span><span id="connection-state" class="connection-state"><i></i> Connexion requise</span></div>
       </header>
 
       <main class="workspace">
@@ -117,7 +123,7 @@
           <div class="overview-copy">
             <div class="eyebrow"><span class="eyebrow-line"></span> SYSTÈMES ENVIRONNEMENTAUX <span class="eyebrow-code">GT / 001</span></div>
             <h1 id="page-title">Observer le vivant.<br><em>Comprendre le terrain.</em></h1>
-            <p class="lead">Un outil simple pour suivre vos exploitations, comprendre la météo et observer l’évolution de vos cultures. Les explications techniques restent accessibles, sans être nécessaires pour commencer.</p>
+            <p class="lead" data-i18n="overview.lead">Un outil simple pour suivre vos exploitations, comprendre la météo et observer l’évolution de vos cultures. Les explications techniques restent accessibles, sans être nécessaires pour commencer.</p>
             <div class="overview-meta"><span class="meta-pill">GREEN TECH</span><span>Application autonome pour les agriculteurs et les équipes de terrain</span><span class="meta-divider"></span><span>Simple à prendre en main</span></div>
           </div>
           <div class="overview-visual" aria-hidden="true">
@@ -135,21 +141,21 @@
         </section>
 
 
-        <section class="plain-guide" aria-labelledby="plain-guide-title"><div class="plain-guide-heading"><span class="section-kicker">POUR BIEN COMMENCER</span><h2 id="plain-guide-title">Votre suivi en trois étapes</h2><p>Pas besoin de connaissances informatiques ou satellitaires. Suivez simplement ces étapes.</p></div><ol class="plain-guide-steps"><li><span>01</span><div><strong>1. Ajouter une exploitation</strong><p>Donnez un nom à votre ferme, votre serre ou votre parcelle. Vous pourrez ajouter sa position ensuite.</p></div></li><li><span>02</span><div><strong>2. Consulter la météo</strong><p>Choisissez un site pour voir les températures, les pluies et les autres informations météo disponibles.</p></div></li><li><span>03</span><div><strong>3. Observer la végétation</strong><p>Consultez les images satellite pour repérer les changements de végétation au fil du temps.</p></div></li></ol><p class="plain-guide-note">Les données météo par satellite donnent une tendance sur une zone : elles ne remplacent pas un thermomètre ou une mesure directement dans votre parcelle.</p></section>\n\n        <section class="auth-panel" aria-labelledby="auth-title">
+        <section class="plain-guide" aria-labelledby="plain-guide-title"><div class="plain-guide-heading"><span class="section-kicker" data-i18n="guide.kicker">POUR BIEN COMMENCER</span><h2 id="plain-guide-title" data-i18n="guide.title">Votre suivi en trois étapes</h2><p data-i18n="guide.intro">Pas besoin de connaissances informatiques ou satellitaires. Suivez simplement ces étapes.</p></div><ol class="plain-guide-steps"><li><span>01</span><div><strong data-i18n="guide.step1.title">1. Ajouter une exploitation</strong><p data-i18n="guide.step1.body">Donnez un nom à votre ferme, votre serre ou votre parcelle. Vous pourrez ajouter sa position ensuite.</p></div></li><li><span>02</span><div><strong data-i18n="guide.step2.title">2. Consulter la météo</strong><p data-i18n="guide.step2.body">Choisissez un site pour voir les températures, les pluies et les autres informations météo disponibles.</p></div></li><li><span>03</span><div><strong data-i18n="guide.step3.title">3. Observer la végétation</strong><p data-i18n="guide.step3.body">Consultez les images satellite pour repérer les changements de végétation au fil du temps.</p></div></li></ol><p class="plain-guide-note" data-i18n="guide.note">Les données météo par satellite donnent une tendance sur une zone : elles ne remplacent pas un thermomètre ou une mesure directement dans votre parcelle.</p></section>\n\n        <section class="auth-panel" aria-labelledby="auth-title">
           <div class="auth-copy">
             <span class="section-kicker">IDENTITÉ / ACCÈS</span>
-            <strong id="auth-title">Connexion à l’espace GreenTech</strong>
+            <strong id="auth-title" data-i18n="auth.title">Connexion à l’espace GreenTech</strong>
             <details class="technical-details" aria-label="Explications techniques"><summary>Comment la connexion protège vos données</summary><p>Votre compte donne accès uniquement aux exploitations autorisées pour votre organisation. Les contrôles de sécurité sont effectués côté serveur.</p></details>
             <p id="auth-message" class="auth-message" role="status" aria-live="polite" data-state="initializing">Vérification de la session…</p>
           </div>
           <form id="auth-form" class="auth-form">
-            <label class="auth-field">ADRESSE E-MAIL
+            <label class="auth-field"><span data-i18n="auth.email">ADRESSE E-MAIL</span>
               <input name="email" type="email" autocomplete="username" required>
             </label>
-            <label class="auth-field">MOT DE PASSE
+            <label class="auth-field"><span data-i18n="auth.password">MOT DE PASSE</span>
               <input name="password" type="password" autocomplete="current-password" required>
             </label>
-            <button class="auth-submit" type="submit">Se connecter</button>
+            <button class="auth-submit" type="submit" data-i18n="auth.signin">Se connecter</button>
           </form>
           <div id="auth-identity" class="auth-identity" hidden>
             <span id="auth-account" class="auth-message"></span>
@@ -249,6 +255,7 @@
       </main>
     </div>
   </div>
+  <script type="module" src="i18n.mjs"></script>
   <script type="module" src="app.mjs"></script>
 </body>
 </html>
