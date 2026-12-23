@@ -12,7 +12,7 @@ const nodes = {
   siteStatus: $("#sites-status"), siteList: $("#sites-list"), siteSummary: $("#site-summary"),
   siteForm: $("#site-form"), weatherSite: $("#weather-site"), weatherLoad: $("#weather-load"),
   weatherStatus: $("#weather-status"), weatherResults: $("#weather-results"),
-  siteMetric: $("#metric-sites"), observationMetric: $("#metric-observations"),
+  siteMetric: $("#metric-sites"), observationMetric: $("#metric-observations"),\n  weatherStart: $("#weather-start"), weatherEnd: $("#weather-end"),
   satelliteSite: $("#satellite-site"), satelliteStart: $("#satellite-start"), satelliteEnd: $("#satellite-end"),
   satelliteCloud: $("#satellite-cloud"), satelliteSearch: $("#satellite-search"), satelliteStatus: $("#satellite-status"),
   satelliteScenes: $("#satellite-scenes"), ndviStatus: $("#ndvi-status"), ndviOutput: $("#ndvi-output"),
@@ -270,7 +270,7 @@ async function loadWeather(siteId) {
   nodes.weatherStatus.textContent = "Vérification du cache et actualisation NASA POWER…";
   nodes.weatherLoad.disabled = true;
   try {
-    const result = await data.loadWeather(siteId, buildWeatherWindow());
+    const result = await data.loadWeather(siteId, {\n      startDate: nodes.weatherStart.value,\n      endDate: nodes.weatherEnd.value,\n    });
     if (request !== weatherRequest || siteId !== selectedSiteId) return;
     renderWeather(result.observations);
     if (result.refreshError) {
@@ -291,7 +291,7 @@ async function loadWeather(siteId) {
 }
 
 
-function initSatelliteDates() {
+function initWeatherDates() {\n  const window = buildWeatherWindow();\n  nodes.weatherStart.value = window.startDate;\n  nodes.weatherEnd.value = window.endDate;\n}\n\nfunction initSatelliteDates() {
   const window = buildSatelliteWindow();
   nodes.satelliteStart.value = window.startDate;
   nodes.satelliteEnd.value = window.endDate;
@@ -392,7 +392,7 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
     auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false },
   });
   data = createGreenTechData(client, { supabaseUrl: SUPABASE_URL, publishableKey: SUPABASE_PUBLISHABLE_KEY });
-  initSatelliteDates();
+  initWeatherDates();\n  initSatelliteDates();
   auth = createGreenTechAuth(client, renderAuth);
 
   nodes.form.addEventListener("submit", async (event) => {
