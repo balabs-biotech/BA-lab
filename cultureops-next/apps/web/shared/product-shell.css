@@ -135,7 +135,7 @@ h1 em { color: var(--product-accent-strong); font-style: normal; }
 }
 
 
-/* GreenTech hybrid navigation: keep the four everyday tasks discoverable. */
+/* greentech-mobile-nav: GreenTech hybrid navigation: keep the four everyday tasks discoverable. */
 html[data-product="greentech"] .side-nav > .nav-link:nth-child(n + 5) { display: none; }
 html[data-product="greentech"] .nav-link {
   min-height: 46px;
