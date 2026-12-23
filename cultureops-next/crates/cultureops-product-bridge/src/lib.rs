@@ -4,11 +4,13 @@
 //! Returned strings are allocated by Rust and must be released with
 //! `cultureops_string_free`. A null pointer indicates an invalid product code.
 
+use cultureops_core::SessionCredential;
 use cultureops_product_config::{Capability, ProductId, ProductProfile};
 use cultureops_product_runtime::ProductRuntimePolicy;
-use cultureops_core::SessionCredential;
-use cultureops_supabase_adapter::{SupabaseSessionAuthenticationAdapter, UreqSupabaseEdgeFunctionTransport};
 use cultureops_storage_sqlite::SqliteLocalStore;
+use cultureops_supabase_adapter::{
+    SupabaseSessionAuthenticationAdapter, UreqSupabaseEdgeFunctionTransport,
+};
 use std::ffi::{c_char, CStr, CString};
 use std::path::Path;
 
