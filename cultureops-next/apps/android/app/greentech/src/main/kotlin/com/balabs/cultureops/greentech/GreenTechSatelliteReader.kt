@@ -14,6 +14,16 @@ internal data class GreenTechSatelliteScene(
     val browserUrl: String,
 )
 
+internal data class GreenTechNdviPreview(
+    val png: ByteArray,
+    val meanNdvi: Double?,
+    val validPixelPercent: Double?,
+    val cloudCoverScenePercent: Double?,
+    val cloudMaskApplied: Boolean,
+    val acquiredAt: String,
+    val source: String,
+)
+
 internal class GreenTechSatelliteReader(
     projectUrl: String,
     private val publishableKey: String,
@@ -84,6 +94,51 @@ internal class GreenTechSatelliteReader(
         }.getOrElse {
             throw IOException("The Copernicus catalogue returned an invalid response.", it)
         }
+    }
+
+
+    fun previewNdvi(
+        accessToken: String,
+        locationId: String,
+        date: String,
+    ): GreenTechNdviPreview {
+        require(accessToken.isNotBlank()) { "An authenticated access token is required." }
+        require(locationId.isNotBlank()) { "A GreenTech site is required." }
+        require(baseUrl.startsWith("https://") && publishableKey.isNotBlank()) {
+            "Supabase project configuration is invalid."
+        }
+        val acquisitionDate = parseDate(date)
+        require(acquisitionDate.isBefore(LocalDate.now(ZoneOffset.UTC))) {
+            "NDVI preview requires a completed acquisition date."
+        }
+        val body = JSONObject()
+            .put("location_id", locationId)
+            .put("date", date)
+            .put("mode", "ndvi")
+            .toString()
+        val response = transport.postBinary(
+            "$baseUrl/functions/v1/earth-search-sentinel2-ndvi-preview",
+            publishableKey,
+            accessToken,
+            body,
+        )
+        if (response.statusCode !in 200..299 || response.contentType != "image/png" || response.png.isEmpty()) {
+            throw IOException("The Sentinel-2 NDVI raster preview is unavailable.")
+        }
+        val stats = runCatching {
+            JSONObject(response.headers["X-NDVI-Stats"].orEmpty())
+        }.getOrElse { JSONObject() }
+        fun optionalStat(name: String): Double? =
+            stats.optDouble(name, Double.NaN).takeIf { it.isFinite() }
+        return GreenTechNdviPreview(
+            png = response.png,
+            meanNdvi = optionalStat("mean_ndvi"),
+            validPixelPercent = optionalStat("valid_pixel_percent"),
+            cloudCoverScenePercent = optionalStat("cloud_cover_scene_percent"),
+            cloudMaskApplied = stats.optBoolean("cloud_mask_applied"),
+            acquiredAt = response.headers["X-Image-Date"].orEmpty(),
+            source = response.headers["X-Image-Source"].orEmpty(),
+        )
     }
 
     private fun parseDate(value: String): LocalDate = try {
