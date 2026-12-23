@@ -187,12 +187,6 @@ class MainActivity : ProductShellActivity() {
         container.addView(nativeText(sitesStatus, 12, MUTED, false).apply {
             setPadding(0, dp(8), 0, dp(12))
         })
-        val organizationId = (sessionState as? SessionState.Authenticated)?.organizationId
-        if (organizationId == null) {
-            container.addView(nativeText(getString(R.string.login_to_manage), 13, MUTED, false))
-            return
-        }
-
         container.addView(nativeButton(getString(R.string.assistant_copy_prompt)) {
             val language = resources.configuration.locales[0]?.language ?: "fr"
             val prompt = GreenTechAssistantImport.prompt(language)
@@ -200,6 +194,12 @@ class MainActivity : ProductShellActivity() {
             clipboard.setPrimaryClip(ClipData.newPlainText("CultureOps GreenTech prompt", prompt))
             Toast.makeText(this, getString(R.string.assistant_prompt_copied), Toast.LENGTH_LONG).show()
         })
+        val organizationId = (sessionState as? SessionState.Authenticated)?.organizationId
+        if (organizationId == null) {
+            container.addView(nativeText(getString(R.string.login_to_manage), 13, MUTED, false))
+            return
+        }
+
         container.addView(nativeButton(getString(R.string.assistant_paste_json)) {
             showAssistantJsonImportDialog(organizationId)
         })
