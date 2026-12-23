@@ -20,16 +20,7 @@ const nodes = {
   satelliteCloud: $("#satellite-cloud"), satelliteSearch: $("#satellite-search"), satelliteStatus: $("#satellite-status"),
   satelliteScenes: $("#satellite-scenes"), ndviStatus: $("#ndvi-status"), ndviOutput: $("#ndvi-output"),
 };
-const VARIABLE_LABELS = Object.freeze({
-  air_temperature_mean: "Température moyenne de l’air",
-  air_temperature_min: "Température minimale de l’air",
-  air_temperature_max: "Température maximale de l’air",
-  precipitation_corrected: "Précipitations corrigées",
-  solar_radiation_all_sky: "Rayonnement solaire global",
-  uv_index_daily_mean: "Indice UV moyen quotidien",
-  relative_humidity_mean: "Humidité relative moyenne",
-  wind_speed_mean: "Vitesse moyenne du vent",
-});
+
 
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -256,7 +247,9 @@ function renderWeather(observations) {
     const hasValue = item.value !== null && item.value !== undefined && item.value !== "" && Number.isFinite(Number(item.value));
     const value = hasValue
       ? `${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 2 }).format(Number(item.value))} ${item.unit_code || ""}`.trim() : "—";
-    const variable = VARIABLE_LABELS[item.variable_code] || item.variable_code || "—";
+    const variableKey = `weather.variable.${item.variable_code}`;
+    const translatedVariable = i18n.t(variableKey);
+    const variable = translatedVariable === variableKey ? item.variable_code || "—" : translatedVariable;
     const resolution = item.spatial_resolution_m !== null && item.spatial_resolution_m !== undefined && Number.isFinite(Number(item.spatial_resolution_m))
       ? `≈ ${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 0 }).format(Number(item.spatial_resolution_m) / 1000)} km` : "—";
     for (const text of [date, variable, value, resolution, item.quality_flag || i18n.t("weather.qualityUnknown"),
