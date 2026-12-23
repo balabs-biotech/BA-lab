@@ -30,11 +30,11 @@ Contrat obligatoire :
   ],
   "field_notes": [
     {
-      "site_code": "exact code of a site in this response or already registered",
-      "title": "short title",
-      "description": "faithful description of what the person reported",
+      "site_code": "code exact d’un site de cette réponse ou déjà enregistré",
+      "title": "titre court",
+      "description": "description fidèle de ce que la personne a rapporté",
       "category": "general | crop | soil | water | weather | equipment | other",
-      "observed_at": "YYYY-MM-DD if known, otherwise null"
+      "observed_at": "AAAA-MM-JJ si connu, sinon null"
     }
   ]
 }
@@ -63,11 +63,11 @@ Required contract:
   ],
   "field_notes": [
     {
-      "site_code": "رمز موقع وارد في هذه الإجابة أو مسجل مسبقاً",
-      "title": "عنوان قصير",
-      "description": "وصف دقيق لما ذكر المستخدم أنه شاهده",
+      "site_code": "exact code of a site in this response or already registered",
+      "title": "short title",
+      "description": "faithful description of what the user reported observing",
       "category": "general | crop | soil | water | weather | equipment | other",
-      "observed_at": "YYYY-MM-DD إذا كان التاريخ معروفاً، وإلا null"
+      "observed_at": "YYYY-MM-DD if known, otherwise null"
     }
   ]
 }
@@ -96,11 +96,11 @@ Rules: Never invent data. Use null or omit unknown fields. Never infer coordinat
   ],
   "field_notes": [
     {
-      "site_code": "code exact d’un site de la liste ou déjà enregistré",
-      "title": "titre court",
-      "description": "description fidèle à ce que la personne a raconté",
+      "site_code": "رمز الموقع الدقيق في هذه الإجابة أو موقع مسجل مسبقاً",
+      "title": "عنوان قصير",
+      "description": "وصف أمين لما أفاد المستخدم أنه لاحظه فعلياً",
       "category": "general | crop | soil | water | weather | equipment | other",
-      "observed_at": "AAAA-MM-JJ si la date est connue, sinon null"
+      "observed_at": "YYYY-MM-DD إذا كان معروفاً، وإلا null"
     }
   ]
 }
