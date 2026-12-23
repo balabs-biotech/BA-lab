@@ -1,6 +1,8 @@
 const SCHEMA = "cultureops.greentech.assistant-import";
 const SITE_TYPES = new Set(["farm", "greenhouse", "plot", "monitoring", "other"]);
 const MAX_SITES = 25;
+const MAX_FIELD_NOTES = 100;
+const NOTE_CATEGORIES = new Set(["general", "crop", "soil", "water", "weather", "equipment", "other"]);
 const TEXT_LIMIT = 500;
 
 const PROMPTS = Object.freeze({
@@ -10,7 +12,7 @@ Quand les informations sont suffisantes, réponds avec un seul objet JSON valide
 Contrat obligatoire :
 {
   "schema": "cultureops.greentech.assistant-import",
-  "version": 1,
+  "version": 2,
   "sites": [
     {
       "code": "identifiant court proposé, unique dans cette réponse",
@@ -25,16 +27,25 @@ Contrat obligatoire :
       "planting_date": "AAAA-MM-JJ si connue",
       "notes": "autres informations utiles"
     }
+  ],
+  "field_notes": [
+    {
+      "site_code": "code exact d’un site de la liste ou déjà enregistré",
+      "title": "titre court",
+      "description": "description fidèle à ce que la personne a raconté",
+      "category": "general | crop | soil | water | weather | equipment | other",
+      "observed_at": "AAAA-MM-JJ si la date est connue, sinon null"
+    }
   ]
 }
-Règles : N’invente jamais une donnée. Mets null ou omets les champs inconnus. Ne déduis jamais des coordonnées depuis un nom de lieu ; si elles ne sont pas fournies explicitement, garde latitude et longitude à null. La latitude et la longitude doivent être toutes deux présentes ou toutes deux nulles. Les surfaces sont en hectares. Les dates utilisent AAAA-MM-JJ. Un code court peut être proposé à partir du nom, mais ne doit pas être présenté comme un identifiant officiel. Si plusieurs sites sont décrits, crée une entrée par site. Ne crée aucune observation météo ou mesure fictive.`,
+Règles : N’invente jamais une donnée. Mets null ou omets les champs inconnus. Ne déduis jamais des coordonnées depuis un nom de lieu ; si elles ne sont pas fournies explicitement, garde latitude et longitude à null. La latitude et la longitude doivent être toutes deux présentes ou toutes deux nulles. Les surfaces sont en hectares. Les dates utilisent AAAA-MM-JJ. Un code court peut être proposé à partir du nom, mais ne doit pas être présenté comme un identifiant officiel. Si plusieurs sites sont décrits, crée une entrée par site. N’invente aucune observation. Ajoute une note de terrain uniquement si la personne a décrit un fait réellement observé. Relie chaque note au code exact d’un site décrit ou déjà enregistré. Une note est une déclaration de l’utilisateur, pas un diagnostic. Ne formule aucune conclusion phytosanitaire.`,
   en: `You help a person describe their farms and growing sites for registration in CultureOps GreenTech.
 Talk with them in natural language, using their language. Ask simple questions when essential information is missing. Avoid technical terms when everyday wording is enough.
 When the information is sufficient, reply with exactly one valid JSON object, with no Markdown, no code fence, and no surrounding explanation.
 Required contract:
 {
   "schema": "cultureops.greentech.assistant-import",
-  "version": 1,
+  "version": 2,
   "sites": [
     {
       "code": "short identifier proposed, unique within this response",
@@ -49,16 +60,25 @@ Required contract:
       "planting_date": "YYYY-MM-DD if known",
       "notes": "other useful information"
     }
+  ],
+  "field_notes": [
+    {
+      "site_code": "code exact d’un site de la liste ou déjà enregistré",
+      "title": "titre court",
+      "description": "description fidèle à ce que la personne a raconté",
+      "category": "general | crop | soil | water | weather | equipment | other",
+      "observed_at": "AAAA-MM-JJ si la date est connue, sinon null"
+    }
   ]
 }
-Rules: Never invent data. Use null or omit unknown fields. Never infer coordinates from a place name; unless explicitly provided, keep latitude and longitude null. Latitude and longitude must either both be present or both be null. Area is in hectares. Dates use YYYY-MM-DD. You may suggest a short code from the name, but never describe it as an official identifier. Create one entry per site when several are described. Do not create fictional weather observations or measurements.`,
+Rules: Never invent data. Use null or omit unknown fields. Never infer coordinates from a place name; unless explicitly provided, keep latitude and longitude null. Latitude and longitude must either both be present or both be null. Area is in hectares. Dates use YYYY-MM-DD. You may suggest a short code from the name, but never describe it as an official identifier. Create one entry per site when several are described. Never invent an observation. Add a field note only when the person has described something they actually observed. Link each note to the exact code of a described or already registered site. A note is the user's report, not a diagnosis. Do not make phytosanitary conclusions.`,
   ar: `ساعد المستخدم على وصف مزارعه ومواقع الزراعة لتسجيلها في CultureOps GreenTech.
 تحدث معه باللغة الطبيعية التي يستخدمها. اطرح أسئلة بسيطة عند نقص المعلومات الأساسية، وتجنب المصطلحات التقنية غير الضرورية.
 عندما تصبح المعلومات كافية، أجب بكائن JSON صالح واحد فقط، دون Markdown أو كتلة برمجية أو شرح خارج JSON.
 العقد المطلوب:
 {
   "schema": "cultureops.greentech.assistant-import",
-  "version": 1,
+  "version": 2,
   "sites": [
     {
       "code": "رمز قصير مقترح وفريد ضمن هذه الإجابة",
@@ -73,9 +93,18 @@ Rules: Never invent data. Use null or omit unknown fields. Never infer coordinat
       "planting_date": "YYYY-MM-DD إن كان معروفاً",
       "notes": "معلومات مفيدة أخرى"
     }
+  ],
+  "field_notes": [
+    {
+      "site_code": "code exact d’un site de la liste ou déjà enregistré",
+      "title": "titre court",
+      "description": "description fidèle à ce que la personne a raconté",
+      "category": "general | crop | soil | water | weather | equipment | other",
+      "observed_at": "AAAA-MM-JJ si la date est connue, sinon null"
+    }
   ]
 }
-القواعد: لا تختلق أي معلومة. استخدم null أو احذف الحقول غير المعروفة. لا تستنتج الإحداثيات من اسم المكان؛ إذا لم يقدّمها المستخدم صراحةً فاترك خط العرض وخط الطول بقيمة null. يجب تقديم الإحداثيين معاً أو تركهما null معاً. المساحة بالهكتار والتاريخ بصيغة YYYY-MM-DD. يمكن اقتراح رمز قصير من الاسم، لكن لا تقدمه على أنه رمز رسمي. أنشئ مدخلاً مستقلاً لكل موقع. لا تنشئ بيانات طقس أو قياسات وهمية.`
+القواعد: لا تختلق أي معلومة. استخدم null أو احذف الحقول غير المعروفة. لا تستنتج الإحداثيات من اسم المكان؛ إذا لم يقدّمها المستخدم صراحةً فاترك خط العرض وخط الطول بقيمة null. يجب تقديم الإحداثيين معاً أو تركهما null معاً. المساحة بالهكتار والتاريخ بصيغة YYYY-MM-DD. يمكن اقتراح رمز قصير من الاسم، لكن لا تقدمه على أنه رمز رسمي. أنشئ مدخلاً مستقلاً لكل موقع. لا تختلق أي ملاحظة. أضف ملاحظة ميدانية فقط إذا وصف المستخدم أمراً شاهده فعلاً. اربط كل ملاحظة بالرمز الدقيق لموقع موصوف أو مسجل مسبقاً. الملاحظة تصريح من المستخدم وليست تشخيصاً. لا تقدم استنتاجات للصحة النباتية.`
 });
 
 function cleanOptionalText(value, field) {
@@ -95,11 +124,10 @@ export function buildGreenTechAssistantPrompt(locale = "fr") {
 export function parseGreenTechAssistantImport(raw) {
   if (typeof raw !== "string" || !raw.trim()) throw new TypeError("Collez le JSON fourni par votre assistant.");
   if (raw.length > 128_000) throw new TypeError("Le JSON dépasse la taille maximale autorisée (128 Ko).");
-  if (raw.length > 128_000) throw new TypeError("Le JSON dépasse la taille autorisée (128 ko).");
   let value;
   try { value = JSON.parse(raw); } catch { throw new TypeError("Le texte collé n’est pas un JSON valide."); }
   if (!value || typeof value !== "object" || Array.isArray(value) ||
-      value.schema !== SCHEMA || value.version !== 1 || !Array.isArray(value.sites)) {
+      value.schema !== SCHEMA || ![1, 2].includes(value.version) || !Array.isArray(value.sites) || (value.version === 2 && !Array.isArray(value.field_notes))) {
     throw new TypeError("Format non reconnu. Utilisez le modèle JSON GreenTech fourni dans l’application.");
   }
   if (value.sites.length < 1 || value.sites.length > MAX_SITES) {
@@ -154,5 +182,38 @@ export function parseGreenTechAssistantImport(raw) {
     }
     return { code, name, locationType, latitude, longitude, metadata };
   });
-  return Object.freeze({ schema: SCHEMA, version: 1, sites: Object.freeze(sites) });
+
+  const rawNotes = value.version === 2 ? value.field_notes : [];
+  if (rawNotes.length > MAX_FIELD_NOTES) throw new TypeError(`Le JSON ne peut pas contenir plus de ${MAX_FIELD_NOTES} notes de terrain.`);
+  const fieldNotes = rawNotes.map((note, index) => {
+    if (!note || typeof note !== "object" || Array.isArray(note)) {
+      throw new TypeError(`La note de terrain ${index + 1} est invalide.`);
+    }
+    const siteCode = cleanOptionalText(note.site_code, "site_code");
+    const title = cleanOptionalText(note.title, "title");
+    const description = cleanOptionalText(note.description, "description");
+    const category = note.category ?? "general";
+    if (!siteCode || siteCode.length > 80 || !title || title.length > 120 ||
+        !description || description.length > 4000 || !NOTE_CATEGORIES.has(category)) {
+      throw new TypeError(`La note de terrain ${index + 1} doit avoir un site, un titre, une description et une catégorie valides.`);
+    }
+    let observedAt = null;
+    if (note.observed_at !== undefined && note.observed_at !== null && note.observed_at !== "") {
+      if (typeof note.observed_at !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(note.observed_at)) {
+        throw new TypeError(`La date de la note ${index + 1} doit utiliser AAAA-MM-JJ.`);
+      }
+      const date = new Date(`${note.observed_at}T00:00:00.000Z`);
+      if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== note.observed_at) {
+        throw new TypeError(`La date de la note ${index + 1} est invalide.`);
+      }
+      observedAt = note.observed_at;
+    }
+    return Object.freeze({ siteCode, title, description, category, observedAt });
+  });
+  return Object.freeze({
+    schema: SCHEMA,
+    version: value.version,
+    sites: Object.freeze(sites),
+    fieldNotes: Object.freeze(fieldNotes),
+  });
 }
