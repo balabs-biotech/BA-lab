@@ -85,6 +85,6 @@ assert.match(authApp, /createGreenTechI18n\(\)/, "the application initializes th
 assert.match(i18nModule, /"fr"/, "French is a supported locale");
 assert.match(i18nModule, /"en"/, "English is a supported locale");
 assert.match(i18nModule, /"ar"/, "Arabic is a supported locale");
-assert.match(i18nModule, /documentRef\\.documentElement\\.dir\\s*=\\s*locale\\s*===\\s*"ar"\\s*\\?\\s*"rtl"\\s*:\\s*"ltr"/, "Arabic switches the document to right-to-left layout");
+assert.match(i18nModule, /documentRef\.documentElement\.dir\s*=\s*locale\s*===\s*"ar"\s*\?\s*"rtl"\s*:\s*"ltr"/, "Arabic switches the document to right-to-left layout");
 assert.match(i18nModule, /storage\?\.setItem/, "the chosen language preference is persisted");
 assert.match(authApp, /from "\.\/i18n\.mjs"/, "the application imports the locale runtime");
