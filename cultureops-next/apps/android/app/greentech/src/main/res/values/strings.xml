@@ -120,6 +120,7 @@
     <string name="assistant_import_review">Vérifiez les noms, types et coordonnées avant de confirmer.</string>
     <string name="assistant_valid">%1$d exploitation(s) détectée(s). Vérifiez avant d’importer.</string>
     <string name="assistant_import_notes_result">%1$d note(s) de terrain enregistrée(s).</string>
+    <string name="field_notes_intro">Ces notes rapportent ce que vous avez observé. Ce ne sont pas des diagnostics et elles restent distinctes des mesures des capteurs et des données satellite.</string>
     <string name="field_notes_add">Ajouter une note</string>
     <string name="field_notes_add_title">Nouvelle note de terrain</string>
     <string name="field_notes_title_hint">Titre court</string>
