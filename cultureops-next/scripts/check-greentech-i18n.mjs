@@ -3,7 +3,6 @@ import { createGreenTechI18n } from "../apps/web/greentech/i18n.mjs";
 
 function harness(savedLocale = null, navigatorLanguage = "fr-FR") {
   const values = new Map();
-  const attributes = new Map();
   const selector = {
     value: "",
     listener: null,
@@ -62,7 +61,7 @@ assert.equal(i18n.t("sites.loading"), "Chargement des exploitations…", "dynami
 i18n.setLocale("en");
 assert.equal(i18n.t("weather.loading"), "Checking weather data and refreshing NASA POWER…", "dynamic weather loading has an English translation");
 i18n.setLocale("ar");
-assert.equal(i18n.t("satellite.empty"), "لا توجد صور تطابق هذه الفترة.", "dynamic empty states have an Arabic translation");
+assert.equal(i18n.t("satellite.empty"), "لا توجد صور تطابق هذه الفترة وحدّ الغطاء السحابي.", "dynamic empty states have an Arabic translation");
 i18n.setLocale("fr");
 assert.equal(i18n.t("site.saved", { name: "Ferme test" }), "Ferme test : exploitation enregistrée.", "dynamic messages interpolate safe values");
 console.log("GreenTech locale selection, dynamic messages, interpolation, persistence and RTL behavior verified.");
