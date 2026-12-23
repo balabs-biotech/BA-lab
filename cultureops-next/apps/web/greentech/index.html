@@ -11,7 +11,21 @@
   <link rel="stylesheet" href="../shared/product-shell.css">
   <style>
     :root { --product-accent: #91ad79; --product-accent-strong: #b0c891; --product-copper: #bd8a62; }
-\n    .plain-guide { display:grid; grid-template-columns:minmax(220px,.75fr) minmax(0,1.6fr); gap:18px 28px; margin:24px 0 20px; padding:20px; border:1px solid rgba(145,173,121,.28); background:linear-gradient(110deg,rgba(145,173,121,.08),rgba(20,29,32,.75)); }\n    .plain-guide-heading h2 { margin:7px 0; font-size:17px; font-weight:560; }\n    .plain-guide-heading p,.plain-guide-steps p,.plain-guide-note,.technical-details p { color:var(--muted); font-size:11px; line-height:1.65; }\n    .plain-guide-heading p,.plain-guide-steps p,.plain-guide-note { margin:6px 0 0; }\n    .plain-guide-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:0; padding:0; list-style:none; }\n    .plain-guide-steps li { display:flex; gap:10px; padding:12px; border:1px solid var(--line); background:rgba(8,15,17,.45); }\n    .plain-guide-steps li>span { color:var(--product-accent); font-size:10px; }\n    .plain-guide-steps strong { font-size:11px; line-height:1.5; }\n    .plain-guide-note { grid-column:1/-1; padding-top:12px; border-top:1px solid var(--line); }\n    .technical-details { margin-top:5px; }\n    .technical-details summary { color:var(--product-accent-strong); font-size:10px; cursor:pointer; }\n    .technical-details p { margin:7px 0 0; }\n    @media(max-width:850px){.plain-guide{grid-template-columns:1fr}.plain-guide-steps{grid-template-columns:1fr}}\n
+
+    .plain-guide { display:grid; grid-template-columns:minmax(220px,.75fr) minmax(0,1.6fr); gap:18px 28px; margin:24px 0 20px; padding:20px; border:1px solid rgba(145,173,121,.28); background:linear-gradient(110deg,rgba(145,173,121,.08),rgba(20,29,32,.75)); }
+    .plain-guide-heading h2 { margin:7px 0; font-size:17px; font-weight:560; }
+    .plain-guide-heading p,.plain-guide-steps p,.plain-guide-note,.technical-details p { color:var(--muted); font-size:11px; line-height:1.65; }
+    .plain-guide-heading p,.plain-guide-steps p,.plain-guide-note { margin:6px 0 0; }
+    .plain-guide-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:0; padding:0; list-style:none; }
+    .plain-guide-steps li { display:flex; gap:10px; padding:12px; border:1px solid var(--line); background:rgba(8,15,17,.45); }
+    .plain-guide-steps li>span { color:var(--product-accent); font-size:10px; }
+    .plain-guide-steps strong { font-size:11px; line-height:1.5; }
+    .plain-guide-note { grid-column:1/-1; padding-top:12px; border-top:1px solid var(--line); }
+    .technical-details { margin-top:5px; }
+    .technical-details summary { color:var(--product-accent-strong); font-size:10px; cursor:pointer; }
+    .technical-details p { margin:7px 0 0; }
+    @media(max-width:850px){.plain-guide{grid-template-columns:1fr}.plain-guide-steps{grid-template-columns:1fr}}
+
     .language-picker { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:9px; }
     .language-picker select { min-height:30px; border:1px solid var(--line); border-radius:0; padding:0 8px; background:#0e1719; color:var(--ivory); font:inherit; font-size:10px; }
     [dir="rtl"] .plain-guide, [dir="rtl"] .auth-panel, [dir="rtl"] .workspace { text-align:right; }
