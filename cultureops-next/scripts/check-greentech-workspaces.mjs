@@ -23,6 +23,8 @@ const rustBridge = readFileSync(new URL("../crates/cultureops-product-bridge/src
 const androidGreenTechReader = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechSiteReader.kt", import.meta.url), "utf8");
 const androidGreenTechActivity = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/MainActivity.kt", import.meta.url), "utf8");
 const androidGreenTechSiteTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechSiteReaderTest.kt", import.meta.url), "utf8");
+const androidFieldNoteFilters = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechFieldNoteFilters.kt", import.meta.url), "utf8");
+const androidFieldNoteFilterTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechFieldNoteFilterTest.kt", import.meta.url), "utf8");
 const androidAssistantImport = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechAssistantImport.kt", import.meta.url), "utf8");
 const androidAssistantImportTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechAssistantImportTest.kt", import.meta.url), "utf8");
 
@@ -224,6 +226,12 @@ assert.match(androidGreenTechActivity, /R\.string\.field_notes_intro[\s\S]*?R\.s
 assert.match(androidGreenTechActivity, /R\.string\.field_notes_date_hint/, "Android supports an optional observation date");
 
 assert.match(androidGreenTechActivity, /DatePickerDialog/, "Android observation dates use a native date picker");
+assert.match(androidGreenTechActivity, /filterGreenTechFieldNotes\(/, "Android field journal applies category and origin filters");
+assert.match(androidFieldNoteFilters, /category == "all" \|\| note\.category == category/, "Android field-note category filter has an explicit all state");
+assert.match(androidFieldNoteFilters, /origin == "all" \|\| note\.inputMethod == origin/, "Android field-note origin filter preserves provenance distinctions");
+assert.match(androidFieldNoteFilterTests, /categoryAndOriginFiltersCanBeCombined/, "Android verifies combined journal filters");
+assert.match(androidFieldNoteFilterTests, /externalAssistantFilterDoesNotMislabelManualNotes/, "Android verifies assistant-origin filtering");
+assert.match(androidStringsFr, /name="field_notes_filtered_empty"/, "Android localizes the empty filtered-journal state");
 assert.match(androidGreenTechActivity, /observedDate,\s*inputMethod = "manual"/, "Android manual observations persist the selected date");
 assert.match(androidGreenTechSiteTests, /rejectsImpossibleFieldNoteDateBeforeNetwork/, "Android rejects impossible observation dates before network writes");
 
