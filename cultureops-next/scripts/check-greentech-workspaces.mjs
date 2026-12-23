@@ -195,8 +195,8 @@ assert.match(fieldNotesContractTest, /GreenTech field-note schema/, "field journ
 
 assert.match(androidGreenTechActivity, /showCreateFieldNoteDialog/, "Android users can create field notes without an external assistant");
 assert.match(androidGreenTechActivity, /inputMethod = "manual"/, "native field note creation is explicitly attributed to direct user entry");
-assert.match(androidGreenTechActivity, /R\\.string\\.field_notes_add/, "Android field journal exposes a translated add-note action");
-assert.match(androidGreenTechActivity, /R\\.string\\.field_notes_description_hint/, "Android field note entry uses a plain-language description prompt");
+assert.match(androidGreenTechActivity, /R\.string\.field_notes_add/, "Android field journal exposes a translated add-note action");
+assert.match(androidGreenTechActivity, /R\.string\.field_notes_description_hint/, "Android field note entry uses a plain-language description prompt");
 
 
 
