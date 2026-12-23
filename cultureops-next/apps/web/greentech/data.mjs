@@ -100,14 +100,19 @@ export function createGreenTechData(client) {
     const days = Math.round((Date.parse(window.endDate + "T00:00:00Z") - Date.parse(window.startDate + "T00:00:00Z")) / 86_400_000) + 1;
     if (days > 366) throw new TypeError("La période NASA POWER est limitée à 366 jours.");
 
-    const refresh = await client.functions.invoke("nasa-power-agroclimate", {
-      body: {
-        location_id: locationId,
-        start_date: window.startDate,
-        end_date: window.endDate,
-        refresh: false,
-      },
-    });
+    let refresh;
+    try {
+      refresh = await client.functions.invoke("nasa-power-agroclimate", {
+        body: {
+          location_id: locationId,
+          start_date: window.startDate,
+          end_date: window.endDate,
+          refresh: false,
+        },
+      });
+    } catch (error) {
+      refresh = { data: null, error };
+    }
 
     const { data, error } = await client
       .from("environmental_observations")
