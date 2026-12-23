@@ -152,7 +152,14 @@ const MESSAGES = Object.freeze({
     "fieldNotes.category.equipment": "Équipement",
     "fieldNotes.category.other": "Autre",
     "fieldNotes.originExternal": "Déclarée via assistant IA externe · confirmée par vous",
-    "fieldNotes.originManual": "Saisie directement dans CultureOps"
+    "fieldNotes.originManual": "Saisie directement dans CultureOps",
+    "fieldNotes.filterCategory": "Filtrer par catégorie",
+    "fieldNotes.filterOrigin": "Origine de la saisie",
+    "fieldNotes.filterAll": "Toutes les catégories",
+    "fieldNotes.filterAllOrigins": "Toutes les origines",
+    "fieldNotes.filterManual": "Saisie directe",
+    "fieldNotes.filterExternal": "Assistant externe confirmé",
+    "fieldNotes.filterEmpty": "Aucune observation ne correspond à ces filtres."
   },
   en: {
     "language.label": "Language",
@@ -304,7 +311,14 @@ const MESSAGES = Object.freeze({
     "fieldNotes.category.equipment": "Equipment",
     "fieldNotes.category.other": "Other",
     "fieldNotes.originExternal": "Reported through an external AI assistant · confirmed by you",
-    "fieldNotes.originManual": "Entered directly in CultureOps"
+    "fieldNotes.originManual": "Entered directly in CultureOps",
+    "fieldNotes.filterCategory": "Filter by category",
+    "fieldNotes.filterOrigin": "Entry source",
+    "fieldNotes.filterAll": "All categories",
+    "fieldNotes.filterAllOrigins": "All sources",
+    "fieldNotes.filterManual": "Entered directly",
+    "fieldNotes.filterExternal": "Confirmed external assistant",
+    "fieldNotes.filterEmpty": "No observations match these filters."
   },
   ar: {
     "language.label": "اللغة",
@@ -456,7 +470,14 @@ const MESSAGES = Object.freeze({
     "fieldNotes.category.equipment": "المعدات",
     "fieldNotes.category.other": "أخرى",
     "fieldNotes.originExternal": "أُدخلت عبر مساعد ذكاء اصطناعي خارجي · وأكدتها أنت",
-    "fieldNotes.originManual": "أُدخلت مباشرة في CultureOps"
+    "fieldNotes.originManual": "أُدخلت مباشرة في CultureOps",
+    "fieldNotes.filterCategory": "التصفية حسب الفئة",
+    "fieldNotes.filterOrigin": "مصدر الإدخال",
+    "fieldNotes.filterAll": "كل الفئات",
+    "fieldNotes.filterAllOrigins": "كل المصادر",
+    "fieldNotes.filterManual": "إدخال مباشر",
+    "fieldNotes.filterExternal": "مساعد خارجي تم تأكيده",
+    "fieldNotes.filterEmpty": "لا توجد ملاحظات تطابق عوامل التصفية."
   }
 });
 
