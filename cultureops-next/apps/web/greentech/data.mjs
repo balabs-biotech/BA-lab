@@ -240,6 +240,7 @@ export function createGreenTechData(client, options = {}) {
       .from("environmental_observations")
       .select(WEATHER_COLUMNS)
       .eq("location_id", locationId)
+      .eq("data_family", "weather")
       .eq("provider_code", WEATHER_PROVIDER)
       .eq("dataset_code", WEATHER_DATASET)
       .gte("observed_at", window.startDate + "T00:00:00.000Z")
