@@ -65,7 +65,7 @@ where
         .load_environmental_observations(sites)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
 
-    const REQUIRED: [&str; 6] = [
+    const REQUIRED: [&str; 7] = [
         "T2M",
         "T2M_MIN",
         "T2M_MAX",
@@ -174,7 +174,7 @@ where
         .load_environmental_observations(sites)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
 
-    const WEATHER: [&str; 6] = [
+    const WEATHER: [&str; 7] = [
         "T2M",
         "T2M_MIN",
         "T2M_MAX",
