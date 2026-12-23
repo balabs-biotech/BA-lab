@@ -20,7 +20,14 @@ internal data class GreenTechSite(
     val longitude: Double?,
 )
 
-internal data class GreenTechRestResponse(val statusCode: Int, val body: String)
+internal data class GreenTechFieldNote(
+    val id: String,
+    val title: String,
+    val description: String,
+    val category: String,
+    val observedAt: String?,
+    val inputMethod: String,
+)\n\ninternal data class GreenTechRestResponse(val statusCode: Int, val body: String)
 
 internal data class GreenTechBinaryRestResponse(
     val statusCode: Int,
@@ -106,6 +113,37 @@ internal class GreenTechSiteReader(
         )
         if (response.statusCode !in 200..299) throw IOException("The GreenTech site could not be created.")
         return parseSingleSite(response.body)
+    }
+
+    fun listFieldNotes(
+        accessToken: String,
+        organizationId: String,
+        locationId: String,
+    ): List<GreenTechFieldNote> {
+        requireSessionAndOrganization(accessToken, organizationId)
+        require(locationId.isNotBlank()) { "An active site is required." }
+        val encodedOrganization = URLEncoder.encode(organizationId, Charsets.UTF_8.name())
+        val encodedLocation = URLEncoder.encode(locationId, Charsets.UTF_8.name())
+        val query = "select=id,title,description,category,observed_at,input_method" +
+            "&organization_id=eq.$encodedOrganization&location_id=eq.$encodedLocation" +
+            "&order=observed_at.desc.nullslast,created_at.desc&limit=100"
+        val response = transport.get("$baseUrl/rest/v1/greentech_field_notes?$query", publishableKey, accessToken)
+        if (response.statusCode !in 200..299) throw IOException("The GreenTech field journal is unavailable.")
+        return runCatching {
+            val rows = JSONArray(response.body)
+            (0 until rows.length()).mapNotNull { index ->
+                val row = rows.optJSONObject(index) ?: return@mapNotNull null
+                val id = row.optString("id").takeIf(String::isNotBlank) ?: return@mapNotNull null
+                GreenTechFieldNote(
+                    id = id,
+                    title = row.optString("title"),
+                    description = row.optString("description"),
+                    category = row.optString("category", "general"),
+                    observedAt = row.optString("observed_at").takeIf { it.isNotBlank() && it != "null" },
+                    inputMethod = row.optString("input_method", "manual"),
+                )
+            }
+        }.getOrElse { throw IOException("The GreenTech field journal returned invalid data.", it) }
     }
 
     fun createFieldNote(
