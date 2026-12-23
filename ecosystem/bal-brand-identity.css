@@ -985,3 +985,46 @@ body>.chapter-rail.neural-rail .neural-node.is-active .neural-node-core{
   body>.chapter-rail.neural-rail .neural-network .axon-progress,
   body>.chapter-rail.neural-rail .neural-node-core{transition:none!important}
 }
+
+
+/* Header identity correction — one coherent institutional lockup. */
+#app.balabs-ui>.top .brand{gap:0!important;flex:0 1 auto!important}
+#app.balabs-ui>.top .brand-lockup{
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;
+  gap:13px!important;width:auto!important;min-width:0!important;max-width:min(390px,62vw)!important;
+  padding:7px 15px 7px 8px!important;border:1px solid rgba(225,184,109,.48)!important;
+  border-radius:5px!important;background:rgba(243,238,227,.98)!important;
+  box-shadow:0 7px 22px rgba(0,0,0,.22)!important;text-decoration:none!important;
+}
+#app.balabs-ui>.top .brand-logo{
+  width:58px!important;height:58px!important;flex:0 0 58px!important;
+  object-fit:contain!important;background:var(--bal-ivory)!important;
+}
+#app.balabs-ui>.top .brand-wordmark{
+  display:flex!important;flex-direction:column!important;justify-content:center!important;
+  gap:3px!important;min-width:0!important;color:var(--bal-navy)!important;text-align:left!important;
+}
+#app.balabs-ui>.top .brand-wordmark strong{
+  display:block!important;color:var(--bal-navy)!important;
+  font:800 27px/.95 Inter,system-ui,sans-serif!important;letter-spacing:.12em!important;
+}
+#app.balabs-ui>.top .brand-wordmark small{
+  display:block!important;color:var(--bal-blue-deep)!important;
+  font:800 9px/1.3 Inter,system-ui,sans-serif!important;letter-spacing:.105em!important;
+  white-space:nowrap!important;
+}
+#app.balabs-ui>.top .brand-wordmark em{
+  display:block!important;color:#946329!important;font:700 8px/1.3 Inter,system-ui,sans-serif!important;
+  font-style:normal!important;letter-spacing:.2em!important;
+}
+@media(max-width:760px){
+  #app.balabs-ui>.top .brand{width:auto!important;flex:1 1 auto!important}
+  #app.balabs-ui>.top .brand-lockup{max-width:min(390px,78vw)!important}
+}
+@media(max-width:390px){
+  #app.balabs-ui>.top .brand-lockup{gap:8px!important;padding:6px 9px 6px 6px!important}
+  #app.balabs-ui>.top .brand-logo{width:48px!important;height:48px!important;flex-basis:48px!important}
+  #app.balabs-ui>.top .brand-wordmark strong{font-size:23px!important}
+  #app.balabs-ui>.top .brand-wordmark small{font-size:7px!important;letter-spacing:.07em!important}
+  #app.balabs-ui>.top .brand-wordmark em{font-size:7px!important}
+}
