@@ -123,6 +123,7 @@
     <string name="field_notes_add">إضافة ملاحظة</string>
     <string name="field_notes_add_title">ملاحظة ميدانية جديدة</string>
     <string name="field_notes_title_hint">عنوان قصير</string>
+    <string name="field_notes_date_hint">تاريخ الملاحظة (اختياري · YYYY-MM-DD)</string>
     <string name="field_notes_description_hint">صف ما لاحظته فعلياً…</string>
     <string name="field_notes_save">حفظ الملاحظة</string>
     <string name="field_notes_required">هذا الحقل مطلوب.</string>
