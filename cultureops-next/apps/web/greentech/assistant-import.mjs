@@ -30,11 +30,11 @@ Contrat obligatoire :
   ],
   "field_notes": [
     {
-      "site_code": "code exact d’un site de la liste ou déjà enregistré",
-      "title": "titre court",
-      "description": "description fidèle à ce que la personne a raconté",
+      "site_code": "exact code of a site in this response or already registered",
+      "title": "short title",
+      "description": "faithful description of what the person reported",
       "category": "general | crop | soil | water | weather | equipment | other",
-      "observed_at": "AAAA-MM-JJ si la date est connue, sinon null"
+      "observed_at": "YYYY-MM-DD if known, otherwise null"
     }
   ]
 }
@@ -63,11 +63,11 @@ Required contract:
   ],
   "field_notes": [
     {
-      "site_code": "code exact d’un site de la liste ou déjà enregistré",
-      "title": "titre court",
-      "description": "description fidèle à ce que la personne a raconté",
+      "site_code": "رمز موقع وارد في هذه الإجابة أو مسجل مسبقاً",
+      "title": "عنوان قصير",
+      "description": "وصف دقيق لما ذكر المستخدم أنه شاهده",
       "category": "general | crop | soil | water | weather | equipment | other",
-      "observed_at": "AAAA-MM-JJ si la date est connue, sinon null"
+      "observed_at": "YYYY-MM-DD إذا كان التاريخ معروفاً، وإلا null"
     }
   ]
 }
@@ -130,7 +130,7 @@ export function parseGreenTechAssistantImport(raw) {
       value.schema !== SCHEMA || ![1, 2].includes(value.version) || !Array.isArray(value.sites) || (value.version === 2 && !Array.isArray(value.field_notes))) {
     throw new TypeError("Format non reconnu. Utilisez le modèle JSON GreenTech fourni dans l’application.");
   }
-  if (value.sites.length < 1 || value.sites.length > MAX_SITES) {
+  if (value.sites.length > MAX_SITES) {
     throw new TypeError(`Le JSON doit contenir entre 1 et ${MAX_SITES} sites.`);
   }
   const codes = new Set();
@@ -184,6 +184,7 @@ export function parseGreenTechAssistantImport(raw) {
   });
 
   const rawNotes = value.version === 2 ? value.field_notes : [];
+  if (sites.length === 0 && rawNotes.length === 0) throw new TypeError("Le JSON doit contenir au moins un site ou une note de terrain.");
   if (rawNotes.length > MAX_FIELD_NOTES) throw new TypeError(`Le JSON ne peut pas contenir plus de ${MAX_FIELD_NOTES} notes de terrain.`);
   const fieldNotes = rawNotes.map((note, index) => {
     if (!note || typeof note !== "object" || Array.isArray(note)) {
