@@ -1510,7 +1510,11 @@ mod tests {
 
         assert!(matches!(
             load_authenticated_nasa_power_fao56_series(
-                &sessions, &credential, &store, &sites, &forged
+                &sessions,
+                &credential,
+                &store,
+                &sites,
+                &forged
             ),
             Err(EnvironmentalObservationRuntimeError::UnknownSite)
         ));
@@ -1530,5 +1534,4 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
-
 }
