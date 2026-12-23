@@ -52,7 +52,7 @@ assert.match(dataAdapter, /eq\("organization_id", organizationId\)/, "site reads
 assert.match(dataAdapter, /coordinate_source: hasLatitude \? "user_confirmed"/, "site coordinates require explicit user entry");
 assert.match(dataAdapter, /async function updateSiteCoordinates/, "existing sites can receive explicitly confirmed coordinates");
 assert.match(authApp, /updateSiteCoordinates\(/, "GreenTech UI wires coordinate confirmation to Supabase");
-assert.match(html, /class="coordinate-form"/, "site cards expose a coordinate confirmation form");
+assert.match(authApp, /coordinate-form/, "site cards expose a coordinate confirmation form");
 assert.match(html, /Content-Security-Policy/, "the web entrypoint declares a restrictive content policy");
 assert.match(authApp, /persistSession:\s*false/, "web session tokens are not persisted in browser storage");
 assert.match(authModule, /signInWithPassword/, "the sign-in boundary uses the Supabase Auth client");
