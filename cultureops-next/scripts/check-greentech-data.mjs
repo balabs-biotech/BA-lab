@@ -9,6 +9,7 @@ function queryClient({ sites = [], observations = [], refreshData = { ok: true }
       calls.push({ type: "from", table });
       let selected = null;
       let inserted = null;
+      let updated = null;
       const filters = [];
       const builder = {
         select(columns) { selected = columns; calls.push({ type: "select", columns }); return builder; },
@@ -18,7 +19,8 @@ function queryClient({ sites = [], observations = [], refreshData = { ok: true }
         order(column, options) { calls.push({ type: "order", column, options }); return builder; },
         limit(value) { calls.push({ type: "limit", value }); return builder; },
         insert(value) { inserted = value; calls.push({ type: "insert", value }); return builder; },
-        single() { return Promise.resolve({ data: inserted ? { ...inserted, id: "site-new" } : null, error: siteError }); },
+        update(value) { updated = value; calls.push({ type: "update", value }); return builder; },
+        single() { return Promise.resolve({ data: inserted ? { ...inserted, id: "site-new" } : updated ? { ...updated, id: "site-1" } : null, error: siteError }); },
         then(resolve, reject) {
           const rows = table === "locations" ? sites : observations;
           const error = table === "locations" ? siteError : observationError;
@@ -73,6 +75,21 @@ function queryClient({ sites = [], observations = [], refreshData = { ok: true }
   assert.equal(insert.value.organization_id, "org-1");
   assert.equal(insert.value.latitude, 36.75);
   assert.equal(insert.value.longitude, 5.08);
+}
+
+{
+  const { client, calls } = queryClient();
+  const data = createGreenTechData(client);
+  const updated = await data.updateSiteCoordinates("org-1", "site-1", {
+    latitude: 36.75, longitude: 5.08,
+  });
+  assert.equal(updated.id, "site-1");
+  const update = calls.find(call => call.type === "update");
+  assert.equal(update.value.latitude, 36.75);
+  assert.equal(update.value.longitude, 5.08);
+  assert.equal(update.value.coordinate_source, "user_confirmed");
+  assert(calls.some(call => call.type === "eq" && call.column === "organization_id" && call.value === "org-1"));
+  assert(calls.some(call => call.type === "eq" && call.column === "id" && call.value === "site-1"));
 }
 
 {
