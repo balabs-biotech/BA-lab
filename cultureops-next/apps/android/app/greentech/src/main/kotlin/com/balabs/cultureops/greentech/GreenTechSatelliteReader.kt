@@ -122,7 +122,10 @@ internal class GreenTechSatelliteReader(
             accessToken,
             body,
         )
-        if (response.statusCode !in 200..299 || response.contentType != "image/png" || response.png.isEmpty()) {
+        val pngSignature = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        val hasPngSignature = response.png.size >= pngSignature.size &&
+            pngSignature.indices.all { response.png[it] == pngSignature[it] }
+        if (response.statusCode !in 200..299 || response.contentType != "image/png" || !hasPngSignature) {
             throw IOException("The Sentinel-2 NDVI raster preview is unavailable.")
         }
         val stats = runCatching {
