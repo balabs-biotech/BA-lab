@@ -69,3 +69,9 @@ for (const modulePath of ["../apps/web/greentech/app.mjs", "../apps/web/greentec
   const checked = spawnSync(process.execPath, ["--check", fileURLToPath(new URL(modulePath, import.meta.url))], { encoding: "utf8" });
   assert.equal(checked.status, 0, checked.stderr || `${modulePath} must parse`);
 }
+
+assert.match(html, /class="plain-guide"/, "the default workspace explains the first steps in plain language");
+assert.match(html, /1\. Ajouter une exploitation/, "the beginner flow starts by adding an agricultural site");
+assert.match(html, /2\. Consulter la météo/, "the beginner flow explains the weather step without API terminology");
+assert.match(html, /3\. Observer la végétation/, "the beginner flow explains satellite imagery in everyday language");
+assert.match(html, /aria-label="Explications techniques"/, "technical details are explicitly separated from the beginner workflow");
