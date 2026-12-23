@@ -53,6 +53,8 @@ jobs:
         run: bash scripts/build-android-rust.sh
       - name: Build three independent Android applications
         run: gradle -p apps/android :app:mycology:assembleDebug :app:laboratory:assembleDebug :app:greentech:assembleDebug
+      - name: Test shared Android session vault
+        run: gradle -p apps/android :shared-shell:testDebugUnitTest
       - name: Publish Mycology debug APK
         uses: actions/upload-artifact@v4
         with:
