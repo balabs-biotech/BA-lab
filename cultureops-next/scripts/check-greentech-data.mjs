@@ -4,7 +4,10 @@ import { createGreenTechData, buildWeatherWindow, buildSatelliteWindow } from ".
 function queryClient({ sites = [], observations = [], refreshData = { ok: true }, refreshError = null, siteError = null, observationError = null } = {}) {
   const calls = [];
   const client = {
-    auth: { async getSession() { return { data: { session: { access_token: "user-session-token" } }, error: null }; } },
+    auth: {
+      async getSession() { return { data: { session: { access_token: "user-session-token" } }, error: null }; },
+      async getUser() { return { data: { user: { id: "user-1" } }, error: null }; },
+    },
     from(table) {
       calls.push({ type: "from", table });
       let selected = null;
@@ -105,6 +108,55 @@ function queryClient({ sites = [], observations = [], refreshData = { ok: true }
   assert.equal(update.value.coordinate_source, "user_confirmed");
   assert(calls.some(call => call.type === "eq" && call.column === "organization_id" && call.value === "org-1"));
   assert(calls.some(call => call.type === "eq" && call.column === "id" && call.value === "site-1"));
+}
+
+{
+  const { client, calls } = queryClient({
+    observations: [{
+      id: "note-1", organization_id: "org-1", location_id: "site-1",
+      title: "Sol humide", description: "Le sol reste humide.",
+      category: "soil", observed_at: "2026-12-22T00:00:00.000Z",
+      input_method: "manual", recorded_by: "user-1",
+    }],
+  });
+  const data = createGreenTechData(client);
+  const notes = await data.loadFieldNotes("org-1", "site-1");
+  assert.equal(notes.length, 1);
+  assert(calls.some(call => call.type === "from" && call.table === "greentech_field_notes"));
+  assert(calls.some(call => call.type === "eq" && call.column === "organization_id" && call.value === "org-1"));
+  assert(calls.some(call => call.type === "eq" && call.column === "location_id" && call.value === "site-1"));
+  assert(calls.some(call => call.type === "limit" && call.value === 100));
+}
+
+{
+  const { client, calls } = queryClient();
+  const data = createGreenTechData(client);
+  const note = await data.createFieldNote("org-1", "site-1", {
+    title: "Feuilles jaunies",
+    description: "Quelques feuilles jaunissent sur le rang nord.",
+    category: "crop",
+    observedAt: "2026-12-22",
+  }, "external_llm");
+  assert.equal(note.id, "site-new");
+  const insert = calls.find(call => call.type === "insert");
+  assert.equal(insert.value.organization_id, "org-1");
+  assert.equal(insert.value.location_id, "site-1");
+  assert.equal(insert.value.recorded_by, "user-1");
+  assert.equal(insert.value.observed_at, "2026-12-22T00:00:00.000Z");
+  assert.equal(insert.value.input_method, "external_llm");
+  assert.deepEqual(insert.value.metadata, { origin: "external_llm_user_confirmed" });
+}
+
+{
+  const { client, calls } = queryClient();
+  const data = createGreenTechData(client);
+  await assert.rejects(data.createFieldNote("org-1", "site-1", {
+    title: "Observation", description: "Texte", category: "diagnosis",
+  }), /informations invalides/i);
+  await assert.rejects(data.createFieldNote("org-1", "site-1", {
+    title: "Observation", description: "Texte", observedAt: "2026-99-99",
+  }), /date/i);
+  assert.equal(calls.some(call => call.type === "insert"), false);
 }
 
 {
