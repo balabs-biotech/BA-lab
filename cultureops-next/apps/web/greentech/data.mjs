@@ -50,7 +50,7 @@ function validateSite(input) {
   for (const key of ["crop", "soil_type", "irrigation", "planting_date", "notes"]) {
     const value = metadataInput[key];
     if (value === undefined || value === null || value === "") continue;
-    if (typeof value !== "string" || value.length > 500 || /[\\u0000-\\u001f\\u007f]/.test(value)) {
+    if (typeof value !== "string" || value.length > 500 || /[\u0000-\u001f\u007f]/.test(value)) {
       throw new TypeError(`La métadonnée ${key} est invalide.`);
     }
     metadata[key] = value.trim();
