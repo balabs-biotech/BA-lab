@@ -105,6 +105,16 @@ jobs:
         run: |
           [ -f .gitignore ] && echo "✓ .gitignore" || exit 1
 
+  cultureops-greentech-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify standalone GreenTech application workspaces
+        run: node cultureops-next/scripts/check-greentech-workspaces.mjs
+
   batch-tracker-audit:
     runs-on: ubuntu-latest
     steps:
@@ -118,7 +128,6 @@ jobs:
           node scripts/check-i18n.mjs
           node scripts/test-environmental-fallback.mjs
           node scripts/test-greentech-ndvi-chart.mjs
-          node cultureops-next/scripts/check-greentech-workspaces.mjs
           node scripts/test-laboratory-measurement-history-ui.mjs
           node scripts/test-workspace-visual-system.mjs
           node --check batch-tracker/cultureops-pixi-scenes.js
