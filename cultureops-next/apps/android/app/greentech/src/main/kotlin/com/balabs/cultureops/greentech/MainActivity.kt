@@ -430,6 +430,7 @@ class MainActivity : ProductShellActivity() {
         val sites: List<GreenTechSite>,
         val imported: Int,
         val failed: Int,
+        val importedNotes: Int,
     )
 
     private fun showAssistantJsonImportDialog(organizationId: String) {
@@ -449,13 +450,13 @@ class MainActivity : ProductShellActivity() {
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val drafts = runCatching { GreenTechAssistantImport.parse(jsonInput.text.toString()) }
+                val importDraft = runCatching { GreenTechAssistantImport.parse(jsonInput.text.toString()) }
                     .getOrElse {
                         jsonInput.error = getString(R.string.assistant_import_invalid)
                         return@setOnClickListener
                     }
                 dialog.dismiss()
-                val summary = drafts.joinToString("\n\n") { draft ->
+                val summary = importDraft.sites.joinToString("\n\n") { draft ->
                     val coordinates = if (draft.latitude != null && draft.longitude != null)
                         "\n${draft.latitude}, ${draft.longitude}" else ""
                     val details = draft.metadata.entries.joinToString(" · ") { "${it.key}: ${it.value}" }
@@ -469,9 +470,16 @@ class MainActivity : ProductShellActivity() {
                     "${draft.name} · ${draft.code} · $typeLabel${coordinates}" +
                         if (details.isNotBlank()) "\n$details" else ""
                 }
+                val notesSummary = importDraft.fieldNotes.joinToString("\n") { note ->
+                    "${note.title} · ${note.siteCode} · ${note.description}"
+                }
+                val reviewSummary = summary +
+                    (if (notesSummary.isNotBlank()) "\n\n$notesSummary" else "") +
+                    "\n\n" + getString(R.string.assistant_valid, importDraft.sites.size) +
+                    "\n" + getString(R.string.assistant_import_review)
                 AlertDialog.Builder(this)
                     .setTitle(getString(R.string.assistant_review_title))
-                    .setMessage(summary + "\n\n" + getString(R.string.assistant_import_review))
+                    .setMessage(reviewSummary)
                     .setNegativeButton(android.R.string.cancel, null)
                     .setPositiveButton(getString(R.string.assistant_import_confirm)) { _, _ ->
                         sitesStatus = getString(R.string.assistant_importing)
@@ -479,19 +487,47 @@ class MainActivity : ProductShellActivity() {
                         sessionRunner.executeAuthenticated(
                             operation = { token ->
                                 var imported = 0
+                                var importedNotes = 0
                                 var failed = 0
-                                drafts.forEach { draft ->
-                                    try {
-                                        siteReader.create(
-                                            token, organizationId, draft.code, draft.name, draft.locationType,
-                                            draft.latitude, draft.longitude, JSONObject(draft.metadata),
-                                        )
-                                        imported++
-                                    } catch (_: Exception) {
-                                        failed++
+                                val locationsByCode = siteReader.list(token, organizationId)
+                                    .associateBy { it.code.lowercase() }.toMutableMap()
+                                importDraft.sites.forEach { draft ->
+                                    val key = draft.code.lowercase()
+                                    val existing = locationsByCode[key]
+                                    if (existing != null) {
+                                        if (!existing.name.equals(draft.name, ignoreCase = true)) failed++
+                                    } else {
+                                        try {
+                                            val created = siteReader.create(
+                                                token, organizationId, draft.code, draft.name, draft.locationType,
+                                                draft.latitude, draft.longitude, JSONObject(draft.metadata),
+                                            )
+                                            locationsByCode[key] = created
+                                            imported++
+                                        } catch (_: Exception) {
+                                            failed++
+                                        }
                                     }
                                 }
-                                AssistantImportBatch(siteReader.list(token, organizationId), imported, failed)
+                                importDraft.fieldNotes.forEach { note ->
+                                    val location = locationsByCode[note.siteCode.lowercase()]
+                                    if (location == null) {
+                                        failed++
+                                    } else {
+                                        try {
+                                            siteReader.createFieldNote(
+                                                token, organizationId, location.id, note.title, note.description,
+                                                note.category, note.observedAt, "external_llm",
+                                            )
+                                            importedNotes++
+                                        } catch (_: Exception) {
+                                            failed++
+                                        }
+                                    }
+                                }
+                                AssistantImportBatch(
+                                    siteReader.list(token, organizationId), imported, failed, importedNotes,
+                                )
                             },
                         ) { result ->
                             when (result) {
@@ -501,7 +537,7 @@ class MainActivity : ProductShellActivity() {
                                         R.string.assistant_import_result,
                                         result.value.imported,
                                         result.value.failed,
-                                    )
+                                    ) + " · " + getString(R.string.assistant_import_notes_result, result.value.importedNotes)
                                 }
                                 is ProtectedOperationResult.Failure -> sitesStatus = getString(R.string.farm_save_failed)
                                 ProtectedOperationResult.SessionUnavailable -> sitesStatus = getString(R.string.session_restore)
