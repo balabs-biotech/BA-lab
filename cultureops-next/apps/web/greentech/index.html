@@ -121,6 +121,10 @@
     .field-journal textarea{min-height:6rem;resize:vertical}
     .field-journal form button{justify-self:start}
     .field-note-list{display:grid;gap:.75rem}
+    .field-note-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+    .field-note-filters label{display:grid;gap:.35rem;min-width:0}
+    .field-note-filters select{width:100%;min-width:0}
+    @media(max-width:640px){.field-note-filters{grid-template-columns:1fr}}
     .field-note-record{padding:1rem;border:1px solid var(--line,#344044);border-radius:.6rem;background:rgba(255,255,255,.02)}
     .field-note-heading{display:flex;justify-content:space-between;gap:1rem;align-items:baseline}
     .field-note-heading small,.field-note-provenance{color:var(--muted,#a5b0ad);font-size:.78rem}
@@ -331,6 +335,23 @@
               <button id="field-note-save" type="submit" class="auth-submit" data-i18n="fieldNotes.save">Enregistrer la note</button>
             </form>
             <p id="field-note-status" role="status" aria-live="polite"></p>
+            <div class="field-note-filters">
+              <label><span data-i18n="fieldNotes.filterCategory">Filtrer par catégorie</span><select id="field-note-filter-category">
+                <option value="all" data-i18n="fieldNotes.filterAll">Toutes les catégories</option>
+                <option value="general" data-i18n="fieldNotes.category.general">Général</option>
+                <option value="crop" data-i18n="fieldNotes.category.crop">Culture</option>
+                <option value="soil" data-i18n="fieldNotes.category.soil">Sol</option>
+                <option value="water" data-i18n="fieldNotes.category.water">Eau</option>
+                <option value="weather" data-i18n="fieldNotes.category.weather">Météo ressentie ou constatée</option>
+                <option value="equipment" data-i18n="fieldNotes.category.equipment">Équipement</option>
+                <option value="other" data-i18n="fieldNotes.category.other">Autre</option>
+              </select></label>
+              <label><span data-i18n="fieldNotes.filterOrigin">Origine de la saisie</span><select id="field-note-filter-origin">
+                <option value="all" data-i18n="fieldNotes.filterAllOrigins">Toutes les origines</option>
+                <option value="manual" data-i18n="fieldNotes.filterManual">Saisie directe</option>
+                <option value="external_llm" data-i18n="fieldNotes.filterExternal">Assistant externe confirmé</option>
+              </select></label>
+            </div>
             <div id="field-note-list" class="field-note-list" aria-live="polite"></div>
           </div>
         </section>
