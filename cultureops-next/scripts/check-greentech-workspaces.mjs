@@ -102,8 +102,8 @@ for (const [, key] of androidGreenTechActivity.matchAll(/(?<!android\.)R\.string
 for (const key of ["weather_heading", "weather_load_30", "weather_summary", "satellite_heading", "satellite_search_90", "satellite_scene_summary", "ndvi_context", "session_offline"]) {
   assert.match(androidGreenTechActivity, new RegExp(`getString\\(R\.string\.${key}`), `Android GreenTech localizes the ${key} workflow text`);
 }
-assert.match(androidGreenTechActivity, /sectionTitle\\(section\.title\\)/, "Android workspace navigation labels are localized at render time");
-assert.match(androidGreenTechActivity, /sectionDescription\\(section\.title\\)/, "Android workspace descriptions are localized at render time");
+assert.match(androidGreenTechActivity, /sectionTitle\(section\.title\)/, "Android workspace navigation labels are localized at render time");
+assert.match(androidGreenTechActivity, /sectionDescription\(section\.title\)/, "Android workspace descriptions are localized at render time");
 
 
 
@@ -178,21 +178,21 @@ assert.match(assistantImport, /cultureops\.greentech\.assistant-import/, "assist
 assert.match(assistantImport, /Never invent data|N’invente jamais|لا تختلق/, "the external LLM prompt forbids invented facts in all supported languages");
 assert.match(assistantImport, /latitude and longitude must either both be present|La latitude et la longitude doivent être toutes deux présentes|يجب تقديم الإحداثيين/, "the prompt defines paired coordinate handling");
 assert.match(authApp, /parseGreenTechAssistantImport/, "the application validates the external assistant response");
-assert.match(authApp, /data\.createSite\\(activeOrganizationId, site\\)/, "validated assistant site data uses the existing organization-scoped site writer");
+assert.match(authApp, /data\.createSite\(activeOrganizationId, site\)/, "validated assistant site data uses the existing organization-scoped site writer");
 assert.match(dataAdapter, /metadataInput\\[key\\]/, "validated assistant context is preserved in site metadata");
 
 assert.match(html, /id="field-note-form"/, "GreenTech exposes a user field journal form");
 assert.match(html, /id="field-note-list"/, "GreenTech displays saved field notes");
 assert.match(assistantImport, /"version": 2/, "external assistant prompt uses the extended JSON contract");
 assert.match(assistantImport, /field_notes/, "external assistant contract includes field notes");
-assert.match(authApp, /data\\.createFieldNote\\(/, "assistant field notes are persisted through the GreenTech data adapter");
-assert.match(authApp, /data\\.loadFieldNotes\\(/, "the field journal reads organization-scoped saved notes");
+assert.match(authApp, /data\.createFieldNote\(/, "assistant field notes are persisted through the GreenTech data adapter");
+assert.match(authApp, /data\.loadFieldNotes\(/, "the field journal reads organization-scoped saved notes");
 assert.match(html, /fieldNotes\.intro/, "the web field journal explains that notes are reported observations");
 assert.match(html, /field-note-form/, "the web field journal accepts direct user entries");
-assert.match(dataAdapter, /from\\("greentech_field_notes"\\)/, "field journal uses its dedicated persistence table");
+assert.match(dataAdapter, /from\("greentech_field_notes"\)/, "field journal uses its dedicated persistence table");
 assert.match(fieldNotesMigration, /ENABLE ROW LEVEL SECURITY/, "field journal storage is protected by RLS");
-assert.match(fieldNotesMigration, /private\\.is_org_member\\(organization_id\\)/, "field journal access is scoped to organization membership");
-assert.match(fieldNotesMigration, /input_method IN \\('manual', 'external_llm'\\)/, "field journal preserves input provenance");
+assert.match(fieldNotesMigration, /private\.is_org_member\(organization_id\)/, "field journal access is scoped to organization membership");
+assert.match(fieldNotesMigration, /input_method IN \('manual', 'external_llm'\)/, "field journal preserves input provenance");
 assert.match(fieldNotesContractTest, /GreenTech field-note schema/, "field journal schema and import behavior have a dedicated contract test");
 
 assert.match(androidGreenTechActivity, /showCreateFieldNoteDialog/, "Android users can create field notes without an external assistant");
