@@ -15,6 +15,7 @@ const nodes = {
   siteStatus: $("#sites-status"), siteList: $("#sites-list"), siteSummary: $("#site-summary"),
   siteForm: $("#site-form"),
   fieldNoteForm: $("#field-note-form"), fieldNoteSite: $("#field-note-site"),
+  fieldNoteFilterCategory: $("#field-note-filter-category"), fieldNoteFilterOrigin: $("#field-note-filter-origin"),
   fieldNoteStatus: $("#field-note-status"), fieldNoteList: $("#field-note-list"),
   assistantPrompt: $("#assistant-prompt"), assistantCopyPrompt: $("#assistant-copy-prompt"),
   assistantJson: $("#assistant-json"), assistantValidate: $("#assistant-validate"),
@@ -44,6 +45,7 @@ let weatherRequest = 0;
 let data;
 let auth;
 let validatedAssistantImport = null;
+let currentFieldNotes = [];
 
 function clearWorkspace() {
   nodes.siteStatus.textContent = i18n.t("sites.login");
@@ -54,6 +56,9 @@ function clearWorkspace() {
   nodes.fieldNoteSite.replaceChildren(new Option(i18n.t("sites.empty"), ""));
   nodes.fieldNoteSite.disabled = true;
   nodes.fieldNoteList.replaceChildren();
+  currentFieldNotes = [];
+  nodes.fieldNoteFilterCategory.value = "all";
+  nodes.fieldNoteFilterOrigin.value = "all";
   nodes.fieldNoteStatus.textContent = i18n.t("sites.login");
   validatedAssistantImport = null;
   if (nodes.assistantImport) nodes.assistantImport.disabled = true;
@@ -248,13 +253,21 @@ async function refreshSites(organizationId) {
 }
 
 
-function renderFieldNotes(records) {
+function renderFieldNotes(records = currentFieldNotes) {
+  currentFieldNotes = records;
   nodes.fieldNoteList.replaceChildren();
-  if (!records.length) {
-    nodes.fieldNoteList.append(el("p", "", i18n.t("fieldNotes.empty")));
+  const categoryFilter = nodes.fieldNoteFilterCategory.value || "all";
+  const originFilter = nodes.fieldNoteFilterOrigin.value || "all";
+  const visibleNotes = currentFieldNotes.filter((note) =>
+    (categoryFilter === "all" || note.category === categoryFilter) &&
+    (originFilter === "all" || note.input_method === originFilter));
+  if (!visibleNotes.length) {
+    nodes.fieldNoteList.append(el("p", "", currentFieldNotes.length
+      ? i18n.t("fieldNotes.filterEmpty")
+      : i18n.t("fieldNotes.empty")));
     return;
   }
-  for (const note of records) {
+  for (const note of visibleNotes) {
     const card = el("article", "field-note-record");
     const heading = el("div", "field-note-heading");
     heading.append(el("strong", "", note.title));
@@ -595,6 +608,8 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
     if (nodes.fieldNoteSite.value) void refreshFieldNotes(nodes.fieldNoteSite.value);
     else nodes.fieldNoteList.replaceChildren();
   });
+  nodes.fieldNoteFilterCategory.addEventListener("change", () => renderFieldNotes());
+  nodes.fieldNoteFilterOrigin.addEventListener("change", () => renderFieldNotes());
   nodes.fieldNoteForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!activeOrganizationId || !nodes.fieldNoteSite.value) return;
