@@ -545,7 +545,7 @@ class MainActivity : ProductShellActivity() {
                                     val key = draft.code.lowercase()
                                     val existing = locationsByCode[key]
                                     if (existing != null) {
-                                        if (!existing.name.equals(draft.name, ignoreCase = true)) failed++
+                                        if (!existing.name.equals(draft.name, ignoreCase = true)) { locationsByCode.remove(key); failed++ }
                                     } else {
                                         try {
                                             val created = siteReader.create(
