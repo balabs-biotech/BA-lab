@@ -7,7 +7,7 @@ internal interface RefreshTokenStore {
     fun clear()
 }
 
-internal data class SessionTokens(
+data class SessionTokens(
     val accessToken: String,
     val refreshToken: String,
 )
@@ -32,7 +32,7 @@ internal interface SupabaseSessionValidator {
     fun validate(accessToken: String): SessionValidation
 }
 
-internal sealed interface SessionState {
+sealed interface SessionState {
     data object SignedOut : SessionState
     data object Offline : SessionState
     data object ReauthenticationRequired : SessionState
