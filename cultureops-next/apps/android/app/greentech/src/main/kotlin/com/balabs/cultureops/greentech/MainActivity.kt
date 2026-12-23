@@ -1,6 +1,7 @@
 package com.balabs.cultureops.greentech
 
 import android.graphics.Color
+import android.graphics.BitmapFactory
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -11,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Spinner
@@ -88,6 +90,9 @@ class MainActivity : ProductShellActivity() {
     private var satelliteScenes: List<GreenTechSatelliteScene> = emptyList()
     private var satelliteSelectedSiteId: String? = null
     private var satelliteLoading = false
+    private var ndviLoading = false
+    private var ndviStatus = "Choisissez une acquisition pour calculer son NDVI."
+    private var ndviPreview: GreenTechNdviPreview? = null
 
     override fun renderProductHome(container: LinearLayout): Boolean {
         container.addView(nativeText("BA LABS  /  CULTUREOPS NEXT", 11, COPPER, true))
@@ -226,6 +231,9 @@ class MainActivity : ProductShellActivity() {
                     satelliteScenes = emptyList()
                     satelliteSelectedSiteId = null
                     satelliteStatus = "Connectez-vous pour rechercher les scènes."
+                    ndviLoading = false
+                    ndviPreview = null
+                    ndviStatus = "Connectez-vous pour calculer le NDVI."
                 } else if (siteLoadStartedForOrganization != organizationId) {
                     siteLoadStartedForOrganization = organizationId
                     sites = emptyList()
@@ -299,6 +307,8 @@ class MainActivity : ProductShellActivity() {
             satelliteLoading = true
             satelliteStatus = "Recherche dans Copernicus Data Space STAC…"
             satelliteScenes = emptyList()
+            ndviPreview = null
+            ndviStatus = "Choisissez une acquisition pour calculer son NDVI."
             showPage()
             sessionRunner.executeAuthenticated(
                 operation = { token ->
@@ -344,13 +354,79 @@ class MainActivity : ProductShellActivity() {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(scene.browserUrl)))
                 })
             }
+            val previewButton = nativeButton("Calculer NDVI pour cette date") {
+                val siteId = satelliteSelectedSiteId ?: return@nativeButton
+                val date = scene.acquiredAt.take(10)
+                if (date.isNotBlank()) loadNdviPreview(siteId, date)
+            }
+            previewButton.isEnabled = !ndviLoading && scene.acquiredAt.isNotBlank()
+            container.addView(previewButton)
+        }
+        container.addView(nativeText(ndviStatus, 11, MUTED, false).apply {
+            setPadding(0, dp(16), 0, dp(8))
+        })
+        ndviPreview?.let { preview ->
+            val bitmap = BitmapFactory.decodeByteArray(preview.png, 0, preview.png.size)
+            if (bitmap != null) {
+                val image = ImageView(this).apply {
+                    setImageBitmap(bitmap)
+                    adjustViewBounds = true
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        dp(320),
+                    ).apply { bottomMargin = dp(12) }
+                }
+                container.addView(image)
+            }
+            val mean = preview.meanNdvi?.let { String.format(java.util.Locale.FRANCE, "%.3f", it) } ?: "—"
+            val valid = preview.validPixelPercent?.let { String.format(java.util.Locale.FRANCE, "%.1f %%", it) } ?: "—"
+            val cloud = preview.cloudCoverScenePercent?.let { String.format(java.util.Locale.FRANCE, "%.1f %%", it) } ?: "—"
+            container.addView(nativeText(
+                "NDVI moyen  $mean  ·  Pixels valides  $valid  ·  Nuages scène  $cloud  ·  Masque SCL  ${if (preview.cloudMaskApplied) "appliqué" else "indisponible"}",
+                12,
+                IVORY,
+                true,
+            ))
+            container.addView(nativeText(
+                "${preview.source}  ·  Acquisition ${preview.acquiredAt}",
+                9,
+                MUTED,
+                false,
+            ))
         }
         container.addView(nativeText(
-            "Le catalogue fournit les métadonnées des scènes. L’aperçu NDVI et son traitement raster sont disponibles dans la vue Web GreenTech. La fenêtre géographique reste un contexte autour du point du site, pas une limite parcellaire.",
+            "L’aperçu est calculé par Earth Search / AWS Open Data pour la date choisie. La fenêtre géographique reste un contexte autour du point du site (environ 1,1 km), pas une limite parcellaire.",
             11,
             MUTED,
             false,
         ).apply { setPadding(0, dp(18), 0, 0) })
+    }
+
+
+    private fun loadNdviPreview(locationId: String, date: String) {
+        ndviLoading = true
+        ndviPreview = null
+        ndviStatus = "Calcul du NDVI Sentinel-2 pour le $date…"
+        showPage()
+        sessionRunner.executeAuthenticated(
+            operation = { token -> satelliteReader.previewNdvi(token, locationId, date) },
+        ) { result ->
+            ndviLoading = false
+            when (result) {
+                is ProtectedOperationResult.Success -> {
+                    ndviPreview = result.value
+                    ndviStatus = "Aperçu NDVI calculé · source Earth Search / AWS Open Data."
+                }
+                is ProtectedOperationResult.Failure -> {
+                    ndviStatus = "Le calcul NDVI est indisponible pour cette date ou ce site."
+                }
+                ProtectedOperationResult.SessionUnavailable -> {
+                    ndviStatus = "Une session validée est requise pour calculer le NDVI."
+                }
+            }
+            showPage()
+        }
     }
 
     private fun renderWeatherSection(container: LinearLayout) {
