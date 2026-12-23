@@ -18,6 +18,7 @@ internal object GreenTechAssistantImport {
 
     fun parse(raw: String): List<GreenTechAssistantSiteDraft> {
         require(raw.isNotBlank()) { "Collez le JSON fourni par votre assistant." }
+        require(raw.length <= 128_000) { "Le JSON dépasse la taille autorisée (128 ko)." }
         require(raw.length <= 128_000) { "Le JSON dépasse la taille maximale autorisée (128 Ko)." }
         val root = runCatching { JSONObject(raw) }
             .getOrElse { throw IllegalArgumentException("Le texte collé n’est pas un JSON valide.") }
@@ -42,6 +43,9 @@ internal object GreenTechAssistantImport {
             val hasLatitude = site.has("latitude") && !site.isNull("latitude")
             val hasLongitude = site.has("longitude") && !site.isNull("longitude")
             require(hasLatitude == hasLongitude) { "Le site $name doit avoir les deux coordonnées ou aucune." }
+            if (hasLatitude) require(site.opt("latitude") is Number && site.opt("longitude") is Number) {
+                "Les coordonnées du site $name doivent être des nombres JSON."
+            }
             val latitude = if (hasLatitude) site.optDouble("latitude", Double.NaN) else null
             val longitude = if (hasLongitude) site.optDouble("longitude", Double.NaN) else null
             if (latitude != null && longitude != null) {
@@ -61,6 +65,7 @@ internal object GreenTechAssistantImport {
                 }
             }
             if (site.has("area_ha") && !site.isNull("area_ha")) {
+                require(site.opt("area_ha") is Number) { "La surface du site $name doit être un nombre JSON." }
                 val area = site.optDouble("area_ha", Double.NaN)
                 require(area.isFinite() && area > 0 && area <= 1_000_000) {
                     "La surface du site $name doit être un nombre positif en hectares."
