@@ -184,6 +184,9 @@ export function parseGreenTechAssistantImport(raw) {
   });
 
   const rawNotes = value.version === 2 ? value.field_notes : [];
+  if (value.version === 2 && !Array.isArray(rawNotes)) {
+    throw new TypeError("Le JSON version 2 doit contenir une liste field_notes.");
+  }
   if (sites.length === 0 && rawNotes.length === 0) throw new TypeError("Le JSON doit contenir au moins un site ou une note de terrain.");
   if (rawNotes.length > MAX_FIELD_NOTES) throw new TypeError(`Le JSON ne peut pas contenir plus de ${MAX_FIELD_NOTES} notes de terrain.`);
   const fieldNotes = rawNotes.map((note, index) => {
