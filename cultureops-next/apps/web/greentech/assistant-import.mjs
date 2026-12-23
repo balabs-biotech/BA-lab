@@ -107,11 +107,11 @@ Rules: Never invent data. Use null or omit unknown fields. Never infer coordinat
 القواعد: لا تختلق أي معلومة. استخدم null أو احذف الحقول غير المعروفة. لا تستنتج الإحداثيات من اسم المكان؛ إذا لم يقدّمها المستخدم صراحةً فاترك خط العرض وخط الطول بقيمة null. يجب تقديم الإحداثيين معاً أو تركهما null معاً. المساحة بالهكتار والتاريخ بصيغة YYYY-MM-DD. يمكن اقتراح رمز قصير من الاسم، لكن لا تقدمه على أنه رمز رسمي. أنشئ مدخلاً مستقلاً لكل موقع. لا تختلق أي ملاحظة. أضف ملاحظة ميدانية فقط إذا وصف المستخدم أمراً شاهده فعلاً. اربط كل ملاحظة بالرمز الدقيق لموقع موصوف أو مسجل مسبقاً. الملاحظة تصريح من المستخدم وليست تشخيصاً. لا تقدم استنتاجات للصحة النباتية.`
 });
 
-function cleanOptionalText(value, field) {
+function cleanOptionalText(value, field, maxLength = TEXT_LIMIT) {
   if (value === undefined || value === null || value === "") return undefined;
   if (typeof value !== "string") throw new TypeError(`Le champ ${field} doit être du texte.`);
   const clean = value.trim();
-  if (clean.length > TEXT_LIMIT || /[\u0000-\u001f\u007f]/.test(clean)) {
+  if (clean.length > maxLength || /[\u0000-\u001f\u007f]/.test(clean)) {
     throw new TypeError(`Le champ ${field} est invalide.`);
   }
   return clean || undefined;
@@ -191,8 +191,8 @@ export function parseGreenTechAssistantImport(raw) {
       throw new TypeError(`La note de terrain ${index + 1} est invalide.`);
     }
     const siteCode = cleanOptionalText(note.site_code, "site_code");
-    const title = cleanOptionalText(note.title, "title");
-    const description = cleanOptionalText(note.description, "description");
+    const title = cleanOptionalText(note.title, "title", 120);
+    const description = cleanOptionalText(note.description, "description", 4000);
     const category = note.category ?? "general";
     if (!siteCode || siteCode.length > 80 || !title || title.length > 120 ||
         !description || description.length > 4000 || !NOTE_CATEGORIES.has(category)) {
