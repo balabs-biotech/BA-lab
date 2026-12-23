@@ -3,6 +3,19 @@ package com.balabs.cultureops.greentech
 import org.json.JSONObject
 import java.time.LocalDate
 
+internal data class GreenTechAssistantFieldNoteDraft(
+    val siteCode: String,
+    val title: String,
+    val description: String,
+    val category: String,
+    val observedAt: String?,
+)
+
+internal data class GreenTechAssistantImportDraft(
+    val sites: List<GreenTechAssistantSiteDraft>,
+    val fieldNotes: List<GreenTechAssistantFieldNoteDraft>,
+)
+
 internal data class GreenTechAssistantSiteDraft(
     val code: String,
     val name: String,
@@ -16,19 +29,19 @@ internal object GreenTechAssistantImport {
     private const val SCHEMA = "cultureops.greentech.assistant-import"
     private val siteTypes = setOf("farm", "greenhouse", "plot", "monitoring", "other")
 
-    fun parse(raw: String): List<GreenTechAssistantSiteDraft> {
+    fun parse(raw: String): GreenTechAssistantImportDraft {
         require(raw.isNotBlank()) { "Collez le JSON fourni par votre assistant." }
-        require(raw.length <= 128_000) { "Le JSON dépasse la taille autorisée (128 ko)." }
         require(raw.length <= 128_000) { "Le JSON dépasse la taille maximale autorisée (128 Ko)." }
         val root = runCatching { JSONObject(raw) }
             .getOrElse { throw IllegalArgumentException("Le texte collé n’est pas un JSON valide.") }
-        require(root.optString("schema") == SCHEMA && root.opt("version") == 1) {
+        val version = root.optInt("version", -1)
+        require(root.optString("schema") == SCHEMA && version in 1..2) {
             "Format non reconnu. Utilisez le modèle JSON GreenTech."
         }
         val rows = root.optJSONArray("sites") ?: throw IllegalArgumentException("La liste des sites est absente.")
-        require(rows.length() in 1..25) { "Le JSON doit contenir entre 1 et 25 sites." }
+        require(rows.length() <= 25) { "Le JSON ne peut pas contenir plus de 25 sites." }
         val codes = mutableSetOf<String>()
-        return (0 until rows.length()).map { index ->
+        val sites = (0 until rows.length()).map { index ->
             val site = rows.optJSONObject(index) ?: throw IllegalArgumentException("Le site ${index + 1} est invalide.")
             val code = cleanText(site, "code", required = true)!!
             val name = cleanText(site, "name", required = true)!!
@@ -74,9 +87,35 @@ internal object GreenTechAssistantImport {
             }
             GreenTechAssistantSiteDraft(code, name, type, latitude, longitude, metadata)
         }
+        val noteRows = if (version == 2) root.optJSONArray("field_notes")
+            ?: throw IllegalArgumentException("La liste des notes de terrain est absente.")
+            else JSONArray()
+        require(noteRows.length() <= 100) { "Le JSON ne peut pas contenir plus de 100 notes de terrain." }
+        require(sites.isNotEmpty() || noteRows.length() > 0) {
+            "Le JSON doit contenir au moins un site ou une note de terrain."
+        }
+        val fieldNotes = (0 until noteRows.length()).map { index ->
+            val note = noteRows.optJSONObject(index)
+                ?: throw IllegalArgumentException("La note de terrain ${index + 1} est invalide.")
+            val siteCode = cleanText(note, "site_code", required = true)!!
+            val title = cleanText(note, "title", required = true, maxLength = 120)!!
+            val description = cleanText(note, "description", required = true, maxLength = 4000)!!
+            val categoryValue = if (!note.has("category") || note.isNull("category")) "general" else note.opt("category")
+            require(categoryValue is String) { "La catégorie de la note doit être du texte." }
+            val category = categoryValue.trim()
+            require(category in setOf("general", "crop", "soil", "water", "weather", "equipment", "other")) {
+                "La catégorie de la note de terrain n’est pas reconnue."
+            }
+            val observedAt = cleanText(note, "observed_at", maxLength = 10)
+            if (observedAt != null) require(runCatching { LocalDate.parse(observedAt) }.isSuccess) {
+                "La date de la note doit utiliser AAAA-MM-JJ."
+            }
+            GreenTechAssistantFieldNoteDraft(siteCode, title, description, category, observedAt)
+        }
+        return GreenTechAssistantImportDraft(sites, fieldNotes)
     }
 
-    private fun cleanText(site: JSONObject, key: String, required: Boolean = false): String? {
+    private fun cleanText(site: JSONObject, key: String, required: Boolean = false, maxLength: Int = 500): String? {
         if (!site.has(key) || site.isNull(key)) {
             require(!required) { "Le champ $key est obligatoire." }
             return null
@@ -84,7 +123,7 @@ internal object GreenTechAssistantImport {
         val value = site.opt(key)
         require(value is String) { "Le champ $key doit être du texte." }
         val clean = value.trim()
-        require(clean.length <= 500 && clean.none { it.isISOControl() }) { "Le champ $key est invalide." }
+        require(clean.length <= maxLength && clean.none { it.isISOControl() }) { "Le champ $key est invalide." }
         if (required) require(clean.isNotBlank()) { "Le champ $key est obligatoire." }
         return clean.takeIf { it.isNotBlank() }
     }
