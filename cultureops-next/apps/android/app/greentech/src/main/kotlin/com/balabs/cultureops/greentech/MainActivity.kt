@@ -192,16 +192,23 @@ class MainActivity : ProductShellActivity() {
         ))
         val nameField = nativeField("Nom de l’exploitation")
         val codeField = nativeField("Code (ex. FERME-01)")
-        val typeField = nativeField("Type : farm, plot, greenhouse…").apply {
-            setText("farm")
+        val typeLabels = listOf("Exploitation", "Serre", "Parcelle", "Point de suivi", "Autre")
+        val typeCodes = listOf("farm", "greenhouse", "plot", "monitoring", "other")
+        val typeSelector = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                typeLabels,
+            )
         }
         container.addView(nameField)
         container.addView(codeField)
-        container.addView(typeField)
+        container.addView(nativeText("Type de site", 12, MUTED, false))
+        container.addView(typeSelector)
         val createButton = nativeButton("Enregistrer l’exploitation") {
             val name = nameField.text.toString().trim()
             val code = codeField.text.toString().trim()
-            val type = typeField.text.toString().trim().ifBlank { "farm" }
+            val type = typeCodes.getOrElse(typeSelector.selectedItemPosition) { "farm" }
             if (name.isBlank() || code.isBlank()) {
                 sitesStatus = "Renseignez le nom et le code pour continuer."
                 showPage()
