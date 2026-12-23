@@ -498,7 +498,7 @@ class MainActivity : ProductShellActivity() {
             R.string.field_notes_category_soil, R.string.field_notes_category_water,
             R.string.field_notes_category_weather, R.string.field_notes_category_equipment,
             R.string.field_notes_category_other,
-        ).map(::getString)
+        ).map { getString(it) }
         val categorySelector = Spinner(this).apply {
             adapter = ArrayAdapter(
                 this@MainActivity,
@@ -541,8 +541,8 @@ class MainActivity : ProductShellActivity() {
                         is ProtectedOperationResult.Success -> {
                             sitesStatus = getString(R.string.field_notes_saved)
                             val refreshed = result.value
-                            val summary = refreshed.take(8).joinToString("\\n\\n") { note ->
-                                "${note.title}\\n${note.description}\\n${note.observedAt?.substringBefore('T') ?: "—"}"
+                            val summary = refreshed.take(8).joinToString("\n\n") { note ->
+                                "${note.title}\n${note.description}\n${note.observedAt?.substringBefore('T') ?: "—"}"
                             }.ifBlank { getString(R.string.field_notes_empty) }
                             AlertDialog.Builder(this)
                                 .setTitle(getString(R.string.field_notes_title, site.name))
