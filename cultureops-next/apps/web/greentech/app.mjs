@@ -41,6 +41,17 @@ function clearWorkspace() {
   nodes.weatherLoad.disabled = true;
   nodes.weatherStatus.textContent = "Connexion requise.";
   nodes.weatherResults.replaceChildren();
+  nodes.satelliteSite.replaceChildren(new Option("Aucun site disponible", ""));
+  nodes.satelliteSite.disabled = true;
+  nodes.satelliteSearch.disabled = true;
+  nodes.satelliteScenes.replaceChildren();
+  nodes.satelliteStatus.textContent = "Connexion requise.";
+  nodes.ndviStatus.textContent = "Connexion requise.";
+  nodes.ndviOutput.replaceChildren();
+  satelliteRequest++;
+  ndviRequest++;
+  if (ndviObjectUrl) URL.revokeObjectURL(ndviObjectUrl);
+  ndviObjectUrl = "";
   nodes.siteMetric.textContent = "—";
   nodes.observationMetric.textContent = "—";
   nodes.siteSummary.replaceChildren(
@@ -89,6 +100,7 @@ function renderSites(records) {
     : "Aucun site n’est encore enregistré pour cette organisation.";
   nodes.siteList.replaceChildren();
   nodes.weatherSite.replaceChildren(new Option("Choisir un site géoréférencé", ""));
+  nodes.satelliteSite.replaceChildren(new Option("Choisir un site géoréférencé", ""));
   let firstMappable = "";
 
   for (const site of records) {
@@ -105,6 +117,7 @@ function renderSites(records) {
     choose.disabled = !mapped;
     choose.addEventListener("click", () => {
       nodes.weatherSite.value = site.id;
+      nodes.satelliteSite.value = site.id;
       selectedSiteId = site.id;
       void loadWeather(site.id);
       $("#observations").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -114,6 +127,9 @@ function renderSites(records) {
     const option = new Option(`${site.name} · ${site.code}${mapped ? "" : " (sans coordonnées)"}`, site.id);
     option.disabled = !mapped;
     nodes.weatherSite.add(option);
+    const satelliteOption = new Option(`${site.name} · ${site.code}`, site.id);
+    satelliteOption.disabled = !mapped;
+    nodes.satelliteSite.add(satelliteOption);
     if (mapped && !firstMappable) firstMappable = site.id;
   }
 
@@ -128,6 +144,9 @@ function renderSites(records) {
   nodes.weatherSite.value = firstMappable;
   nodes.weatherSite.disabled = !firstMappable;
   nodes.weatherLoad.disabled = !firstMappable;
+  nodes.satelliteSite.value = firstMappable;
+  nodes.satelliteSite.disabled = !firstMappable;
+  nodes.satelliteSearch.disabled = !firstMappable;
   if (firstMappable) void loadWeather(firstMappable);
   else nodes.weatherStatus.textContent = records.length
     ? "Aucun site ne possède de coordonnées confirmées. Renseignez latitude et longitude pour activer NASA POWER."
@@ -346,6 +365,15 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
   });
   nodes.weatherLoad.addEventListener("click", () => {
     if (selectedSiteId) void loadWeather(selectedSiteId);
+  });
+  nodes.satelliteSearch.addEventListener("click", () => void loadSatelliteScenes());
+  nodes.satelliteSite.addEventListener("change", () => {
+    nodes.satelliteScenes.replaceChildren();
+    nodes.satelliteStatus.textContent = "Site sélectionné. Lancez la recherche de scènes.";
+    nodes.satelliteSearch.disabled = !nodes.satelliteSite.value;
+    nodes.ndviOutput.replaceChildren();
+    if (ndviObjectUrl) URL.revokeObjectURL(ndviObjectUrl);
+    ndviObjectUrl = "";
   });
 
   void auth.initialize().catch(() => renderAuth({
