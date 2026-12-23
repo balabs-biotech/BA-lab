@@ -99,6 +99,7 @@ pub enum SupabaseEnvironmentalReadError {
     InvalidResponse,
     ScopeMismatch,
     ObservationOutsideRequestedPeriod,
+    PeriodTooLong,
 }
 
 impl fmt::Display for SupabaseEnvironmentalReadError {
@@ -129,6 +130,9 @@ impl fmt::Display for SupabaseEnvironmentalReadError {
             ),
             Self::ObservationOutsideRequestedPeriod => {
                 f.write_str("Supabase returned an observation outside the requested time window")
+            }
+            Self::PeriodTooLong => {
+                f.write_str("NASA POWER history queries are limited to 366 days per request")
             }
         }
     }
@@ -169,6 +173,9 @@ impl<T: SupabaseRestTransport> SupabaseEnvironmentalObservationReader<T> {
     ) -> Result<Vec<SupabaseEnvironmentalObservationRow>, SupabaseEnvironmentalReadError> {
         if access_token.trim().is_empty() {
             return Err(SupabaseEnvironmentalReadError::MissingAccessToken);
+        }
+        if query.observed_until() - query.observed_from() > 366 * 86_400 {
+            return Err(SupabaseEnvironmentalReadError::PeriodTooLong);
         }
         let start = timestamp_to_utc(query.observed_from());
         let end = timestamp_to_utc(query.observed_until());
@@ -467,6 +474,49 @@ mod tests {
         assert!(url.contains("limit=2928"));
         assert_eq!(key, "publishable");
         assert_eq!(token, "user-access-token");
+    }
+
+    #[test]
+    fn reader_rejects_periods_over_366_days_without_truncating_the_result() {
+        let transport = FakeRestTransport::default();
+        let reader = SupabaseEnvironmentalObservationReader::new(
+            transport,
+            "https://project.supabase.co",
+            "publishable",
+        )
+        .unwrap();
+        let query = EnvironmentalContextQuery::new(
+            EnvironmentalLocationId::parse("field-a").unwrap(),
+            1_704_067_200,
+            1_704_067_200 + 366 * 86_400 + 1,
+        )
+        .unwrap();
+
+        assert_eq!(
+            reader.read(&query, "user-access-token"),
+            Err(SupabaseEnvironmentalReadError::PeriodTooLong)
+        );
+        assert!(reader.transport.request.borrow().is_none());
+    }
+
+    #[test]
+    fn reader_accepts_a_366_day_window() {
+        let transport = FakeRestTransport::default();
+        *transport.response.borrow_mut() = (200, "[]".to_owned());
+        let reader = SupabaseEnvironmentalObservationReader::new(
+            transport,
+            "https://project.supabase.co",
+            "publishable",
+        )
+        .unwrap();
+        let query = EnvironmentalContextQuery::new(
+            EnvironmentalLocationId::parse("field-a").unwrap(),
+            1_704_067_200,
+            1_704_067_200 + 366 * 86_400,
+        )
+        .unwrap();
+
+        assert!(reader.read(&query, "user-access-token").unwrap().is_empty());
     }
 
     #[test]
