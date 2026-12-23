@@ -189,6 +189,7 @@ pub unsafe extern "C" fn cultureops_string_free(value: *mut c_char) {
 }
 
 /// Validates a Supabase user session and returns only the derived identity scope.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 /// The access token is used for this request only and is never persisted or logged.
 fn authenticate_supabase_session_json(
     project_url: &str,
