@@ -194,6 +194,7 @@ assert.match(dataAdapter, /from\("greentech_field_notes"\)/, "field journal uses
 assert.match(fieldNotesMigration, /ENABLE ROW LEVEL SECURITY/, "field journal storage is protected by RLS");
 assert.match(fieldNotesMigration, /private\.is_org_member\(organization_id\)/, "field journal access is scoped to organization membership");
 assert.match(fieldNotesMigration, /input_method IN \('manual', 'external_llm'\)/, "field journal preserves input provenance");
+assert.match(fieldNotesMigration, /recorded_by uuid DEFAULT auth\.uid\(\)/, "native field notes are attributed to the authenticated user by the database");
 assert.match(fieldNotesContractTest, /GreenTech field-note schema/, "field journal schema and import behavior have a dedicated contract test");
 
 assert.match(androidGreenTechActivity, /showCreateFieldNoteDialog/, "Android users can create field notes without an external assistant");
