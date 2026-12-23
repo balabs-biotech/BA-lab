@@ -42,6 +42,7 @@ let sites = [];
 let selectedSiteId = "";
 let siteRequest = 0;
 let weatherRequest = 0;
+let fieldNoteRequest = 0;
 let data;
 let auth;
 let validatedAssistantImport = null;
@@ -57,6 +58,7 @@ function clearWorkspace() {
   nodes.fieldNoteSite.disabled = true;
   nodes.fieldNoteList.replaceChildren();
   currentFieldNotes = [];
+  fieldNoteRequest++;
   nodes.fieldNoteFilterCategory.value = "all";
   nodes.fieldNoteFilterOrigin.value = "all";
   nodes.fieldNoteStatus.textContent = i18n.t("sites.login");
@@ -226,7 +228,7 @@ function renderSites(records) {
   nodes.fieldNoteSite.disabled = records.length === 0;
   nodes.fieldNoteSite.value = records[0]?.id || "";
   if (records[0]?.id) void refreshFieldNotes(records[0].id);
-  else { nodes.fieldNoteList.replaceChildren(); nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.empty"); }
+  else { fieldNoteRequest++; nodes.fieldNoteList.replaceChildren(); nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.empty"); }
   nodes.weatherSite.value = firstMappable;
   nodes.weatherSite.disabled = !firstMappable;
   nodes.weatherLoad.disabled = !firstMappable;
@@ -285,17 +287,21 @@ function renderFieldNotes(records = currentFieldNotes) {
 }
 
 async function refreshFieldNotes(locationId) {
+  const request = ++fieldNoteRequest;
   if (!activeOrganizationId || !locationId) return;
+  const organizationId = activeOrganizationId;
   currentFieldNotes = [];
   nodes.fieldNoteList.replaceChildren();
   nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.loading");
   try {
-    const records = await data.loadFieldNotes(activeOrganizationId, locationId);
-    if (locationId !== nodes.fieldNoteSite.value || !activeOrganizationId) return;
+    const records = await data.loadFieldNotes(organizationId, locationId);
+    if (request !== fieldNoteRequest || locationId !== nodes.fieldNoteSite.value || organizationId !== activeOrganizationId) return;
     renderFieldNotes(records);
     nodes.fieldNoteStatus.textContent = "";
   } catch {
-    nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.error");
+    if (request === fieldNoteRequest && locationId === nodes.fieldNoteSite.value && organizationId === activeOrganizationId) {
+      nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.error");
+    }
   }
 }
 
@@ -608,7 +614,7 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
 
   nodes.fieldNoteSite.addEventListener("change", () => {
     if (nodes.fieldNoteSite.value) void refreshFieldNotes(nodes.fieldNoteSite.value);
-    else { currentFieldNotes = []; nodes.fieldNoteList.replaceChildren(); }
+    else { fieldNoteRequest++; currentFieldNotes = []; nodes.fieldNoteList.replaceChildren(); nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.empty"); }
   });
   nodes.fieldNoteFilterCategory.addEventListener("change", () => renderFieldNotes());
   nodes.fieldNoteFilterOrigin.addEventListener("change", () => renderFieldNotes());
