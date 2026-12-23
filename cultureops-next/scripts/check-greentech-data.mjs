@@ -6,7 +6,6 @@ function queryClient({ sites = [], observations = [], refreshData = { ok: true }
   const client = {
     auth: {
       async getSession() { return { data: { session: { access_token: "user-session-token" } }, error: null }; },
-      async getUser() { return { data: { user: { id: "user-1" } }, error: null }; },
     },
     from(table) {
       calls.push({ type: "from", table });
