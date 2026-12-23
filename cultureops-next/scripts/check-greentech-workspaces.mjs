@@ -83,6 +83,15 @@ assert.match(androidAssistantImportTests, /rejectsInvalidCoordinatesAndUnknownTy
 
 
 const androidResourceKeys = new Set(stringNames(androidStringsFr));
+
+const androidActivityStringRefs = [...androidGreenTechActivity.matchAll(/(?<!android\\.)R\\.string\\.([A-Za-z0-9_]+)/g)].map((match) => match[1]);
+assert.deepEqual(
+  [...new Set(androidActivityStringRefs.filter((key) => !androidResourceKeys.has(key)))],
+  [],
+  "every Android GreenTech activity string reference exists in all three locale catalogues",
+);
+assert.equal(androidResourceKeys.size, stringNames(androidStringsFr).length, "Android locale catalogues contain no duplicate string keys");
+
 for (const [, key] of androidGreenTechActivity.matchAll(/(?<!android\.)R\.string\.([a-zA-Z0-9_]+)/g)) {
   assert.ok(androidResourceKeys.has(key), `Android GreenTech references an existing localized resource: ${key}`);
 }
