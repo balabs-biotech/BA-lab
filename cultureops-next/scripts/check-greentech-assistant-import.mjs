@@ -43,6 +43,8 @@ for (const invalid of [
   JSON.stringify({ ...valid, sites: [{ ...valid.sites[0], latitude: 91 }] }),
   JSON.stringify({ ...valid, sites: [{ ...valid.sites[0], longitude: null }] }),
   JSON.stringify({ ...valid, sites: [{ ...valid.sites[0], location_type: "unknown" }] }),
+  JSON.stringify({ ...valid, sites: [{ ...valid.sites[0], code: "C".repeat(81) }] }),
+  JSON.stringify({ ...valid, sites: [{ ...valid.sites[0], name: "N".repeat(161) }] }),
 ]) {
   assert.throws(() => parseGreenTechAssistantImport(invalid));
 }
