@@ -66,6 +66,9 @@ internal class GreenTechSiteReader(
         code: String,
         name: String,
         locationType: String = "farm",
+        latitude: Double? = null,
+        longitude: Double? = null,
+        metadata: JSONObject = JSONObject(),
     ): GreenTechSite {
         requireSessionAndOrganization(accessToken, organizationId)
         val cleanCode = code.trim()
@@ -77,15 +80,24 @@ internal class GreenTechSiteReader(
         require(listOf(cleanCode, cleanName, cleanType).none { value -> value.any { it.isISOControl() } }) {
             "The site details contain invalid control characters."
         }
+        require((latitude == null) == (longitude == null)) {
+            "Latitude and longitude must be provided together."
+        }
+        if (latitude != null && longitude != null) {
+            require(latitude.isFinite() && latitude in -90.0..90.0 &&
+                longitude.isFinite() && longitude in -180.0..180.0) {
+                "The geographic coordinates are invalid."
+            }
+        }
         val body = JSONObject()
             .put("organization_id", organizationId)
             .put("code", cleanCode)
             .put("name", cleanName)
             .put("location_type", cleanType)
-            .put("latitude", JSONObject.NULL)
-            .put("longitude", JSONObject.NULL)
-            .put("coordinate_source", JSONObject.NULL)
-            .put("metadata", JSONObject())
+            .put("latitude", latitude ?: JSONObject.NULL)
+            .put("longitude", longitude ?: JSONObject.NULL)
+            .put("coordinate_source", if (latitude != null) "user_confirmed" else JSONObject.NULL)
+            .put("metadata", metadata)
         val response = transport.post(
             "$baseUrl/rest/v1/locations?select=id,name,code,location_type,latitude,longitude",
             publishableKey,
