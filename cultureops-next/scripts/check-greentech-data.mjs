@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createGreenTechData, buildWeatherWindow } from "../apps/web/greentech/data.mjs";
+import { createGreenTechData, buildWeatherWindow, buildSatelliteWindow } from "../apps/web/greentech/data.mjs";
 
 function queryClient({ sites = [], observations = [], refreshData = { ok: true }, refreshError = null, siteError = null, observationError = null } = {}) {
   const calls = [];
@@ -83,6 +83,46 @@ function queryClient({ sites = [], observations = [], refreshData = { ok: true }
   assert(calls.some(call => call.type === "invoke" && call.name === "nasa-power-agroclimate"));
   assert(calls.some(call => call.type === "eq" && call.column === "provider_code" && call.value === "NASA_POWER"));
   assert(calls.some(call => call.type === "eq" && call.column === "dataset_code" && call.value === "POWER_DAILY_AGRO"));
+}
+
+{
+  const { client, calls } = queryClient({ refreshData: { ok: true, scenes_found: 1, scenes: [{ id: "scene-1" }] } });
+  const data = createGreenTechData(client);
+  const result = await data.searchSatellite("site-1", {
+    startDate: "2026-10-01", endDate: "2026-12-01", maxCloudCover: 65, limit: 8,
+  });
+  assert.equal(result.scenes_found, 1);
+  const call = calls.find(item => item.type === "invoke" && item.name === "copernicus-sentinel-catalogue");
+  assert.equal(call.options.body.location_id, "site-1");
+  assert.equal(call.options.body.max_cloud_cover, 65);
+  assert.equal(call.options.body.limit, 8);
+}
+
+{
+  const { client } = queryClient();
+  let request;
+  const fakeFetch = async (url, options) => {
+    request = { url, options };
+    return {
+      ok: true,
+      headers: { get(name) {
+        if (name === "X-NDVI-Stats") return JSON.stringify({ mean_ndvi: 0.42, valid_pixel_percent: 91.5 });
+        if (name === "X-Image-Date") return "2026-12-20T10:00:00Z";
+        return null;
+      } },
+      async blob() { return new Blob(["png"], { type: "image/png" }); },
+    };
+  };
+  const data = createGreenTechData(client, {
+    supabaseUrl: "https://project.supabase.co",
+    publishableKey: "publishable",
+    fetchImpl: fakeFetch,
+  });
+  const result = await data.previewNdvi("site-1", "2026-12-20");
+  assert.equal(result.stats.mean_ndvi, 0.42);
+  assert.equal(result.blob.type, "image/png");
+  assert.equal(request.options.headers.Authorization, "Bearer user-session-token");
+  assert.equal(JSON.parse(request.options.body).location_id, "site-1");
 }
 
 console.log("GreenTech data boundary verified.");
