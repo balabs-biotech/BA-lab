@@ -47,21 +47,21 @@ let data;
 let auth;
 
 function clearWorkspace() {
-  nodes.siteStatus.textContent = "Connectez-vous pour consulter les sites de votre organisation.";
+  nodes.siteStatus.textContent = i18n.t("sites.login");
   nodes.siteList.replaceChildren();
   nodes.siteForm.hidden = true;
   nodes.siteForm.reset();
   nodes.weatherSite.replaceChildren(new Option("Aucun site disponible", ""));
   nodes.weatherSite.disabled = true;
   nodes.weatherLoad.disabled = true;
-  nodes.weatherStatus.textContent = "Connexion requise.";
+  nodes.weatherStatus.textContent = i18n.t("weather.login");
   nodes.weatherResults.replaceChildren();
   nodes.satelliteSite.replaceChildren(new Option("Aucun site disponible", ""));
   nodes.satelliteSite.disabled = true;
   nodes.satelliteSearch.disabled = true;
   nodes.satelliteScenes.replaceChildren();
-  nodes.satelliteStatus.textContent = "Connexion requise.";
-  nodes.ndviStatus.textContent = "Connexion requise.";
+  nodes.satelliteStatus.textContent = i18n.t("satellite.login");
+  nodes.ndviStatus.textContent = i18n.t("satellite.login");
   nodes.ndviOutput.replaceChildren();
   satelliteRequest++;
   ndviRequest++;
@@ -71,30 +71,31 @@ function clearWorkspace() {
   nodes.observationMetric.textContent = "—";
   nodes.siteSummary.replaceChildren(
     el("div", "empty-cross", "⌖"),
-    el("strong", "", "Votre territoire de travail apparaîtra ici"),
-    el("p", "", "Les sites autorisés apparaîtront après authentification."),
+    el("strong", "", i18n.t("workspace.secure")),
+    el("p", "", i18n.t("sites.login")),
   );
-  nodes.workspaceTitle.textContent = "Espace GreenTech sécurisé";
-  nodes.workspaceCopy.textContent = "Connectez-vous pour charger les sites et les données environnementales autorisées par votre organisation.";
+  nodes.workspaceTitle.textContent = i18n.t("workspace.secure");
+  nodes.workspaceCopy.textContent = i18n.t("workspace.login");
 }
 
 function renderAuth(state) {
-  nodes.message.textContent = state.message;
+  const authMessageKeys = { initializing: "auth.checking", checking: "auth.checking", signing_in: "auth.signingIn", signing_out: "auth.signingOut", signed_out: "auth.signedOut", authenticated: "auth.authenticated", error: "auth.error" };
+  nodes.message.textContent = i18n.t(authMessageKeys[state.status] || "auth.error");
   nodes.message.dataset.state = state.status;
   nodes.form.hidden = state.status === "authenticated";
   nodes.identity.hidden = state.status !== "authenticated";
   nodes.account.textContent = state.status === "authenticated"
-    ? `${state.email || "Compte vérifié"} · organisation autorisée` : "";
+    ? `${state.email || i18n.t("auth.account")}` : "";
   const busy = ["initializing", "checking", "signing_in", "signing_out"].includes(state.status);
   nodes.form.querySelector('button[type="submit"]').disabled = busy;
   nodes.logout.disabled = busy;
-  nodes.connection.textContent = state.status === "authenticated" ? "Session sécurisée"
-    : state.status === "error" ? "Service indisponible" : "Connexion requise";
+  nodes.connection.textContent = state.status === "authenticated" ? i18n.t("auth.session")
+    : state.status === "error" ? i18n.t("auth.unavailable") : i18n.t("auth.required");
 
   if (state.status === "authenticated" && state.organizationId !== activeOrganizationId) {
     activeOrganizationId = state.organizationId;
-    nodes.workspaceTitle.textContent = "Espace GreenTech connecté";
-    nodes.workspaceCopy.textContent = "Sites et données environnementales chargés dans le périmètre de votre organisation.";
+    nodes.workspaceTitle.textContent = i18n.t("workspace.connected");
+    nodes.workspaceCopy.textContent = i18n.t("workspace.loaded");
     nodes.siteForm.hidden = false;
     void refreshSites(state.organizationId);
   } else if (state.status !== "authenticated" && activeOrganizationId) {
@@ -111,8 +112,8 @@ function renderSites(records) {
   sites = records;
   nodes.siteMetric.textContent = String(records.length);
   nodes.siteStatus.textContent = records.length
-    ? `${records.length} site(s) chargé(s) depuis public.locations.`
-    : "Aucun site n’est encore enregistré pour cette organisation.";
+    ? i18n.t("sites.count", { count: records.length })
+    : i18n.t("sites.empty");
   nodes.siteList.replaceChildren();
   nodes.weatherSite.replaceChildren(new Option("Choisir un site géoréférencé", ""));
   nodes.satelliteSite.replaceChildren(new Option("Choisir un site géoréférencé", ""));
@@ -174,17 +175,17 @@ function renderSites(records) {
       event.preventDefault();
       const fields = new FormData(coordinateForm);
       saveCoordinates.disabled = true;
-      feedback.textContent = "Enregistrement des coordonnées confirmées…";
+      feedback.textContent = i18n.t("coordinates.saving");
       try {
         await data.updateSiteCoordinates(activeOrganizationId, site.id, {
           latitude: fields.get("latitude"), longitude: fields.get("longitude"),
         });
         coordinateForm.hidden = true;
         await refreshSites(activeOrganizationId);
-        nodes.siteStatus.textContent = "Coordonnées du site mises à jour et confirmées.";
+        nodes.siteStatus.textContent = i18n.t("coordinates.saved");
       } catch (error) {
         feedback.textContent = error instanceof TypeError ? error.message
-          : "Mise à jour refusée. Vérifiez les coordonnées et les droits de votre compte.";
+          : i18n.t("coordinates.error");
       } finally {
         saveCoordinates.disabled = false;
       }
@@ -216,20 +217,20 @@ function renderSites(records) {
   nodes.satelliteSearch.disabled = !firstMappable;
   if (firstMappable) void loadWeather(firstMappable);
   else nodes.weatherStatus.textContent = records.length
-    ? "Aucun site ne possède de coordonnées confirmées. Renseignez latitude et longitude pour activer NASA POWER."
-    : "Enregistrez un site géoréférencé pour activer NASA POWER.";
+    ? i18n.t("sites.noCoordinates")
+    : i18n.t("sites.addFirst");
 }
 
 async function refreshSites(organizationId) {
   const request = ++siteRequest;
-  nodes.siteStatus.textContent = "Chargement des sites autorisés…";
+  nodes.siteStatus.textContent = i18n.t("sites.loading");
   try {
     const records = await data.loadSites(organizationId);
     if (request !== siteRequest || organizationId !== activeOrganizationId) return;
     renderSites(records);
   } catch {
     if (request === siteRequest) nodes.siteStatus.textContent =
-      "Registre indisponible. Vérifiez la connexion et les autorisations RLS.";
+      i18n.t("sites.loadError");
   }
 }
 
@@ -237,7 +238,7 @@ function renderWeather(observations) {
   nodes.observationMetric.textContent = String(observations.length);
   nodes.weatherResults.replaceChildren();
   if (!observations.length) {
-    nodes.weatherResults.append(el("p", "", "Aucune observation NASA POWER disponible pour cette période."));
+    nodes.weatherResults.append(el("p", "", i18n.t("weather.empty")));
     return;
   }
   const table = el("table", "weather-table");
@@ -270,7 +271,7 @@ async function loadWeather(siteId) {
   const site = sites.find(item => item.id === siteId);
   if (!site || site.latitude === null || site.longitude === null) return;
   const request = ++weatherRequest;
-  nodes.weatherStatus.textContent = "Vérification du cache et actualisation NASA POWER…";
+  nodes.weatherStatus.textContent = i18n.t("weather.loading");
   nodes.weatherLoad.disabled = true;
   try {
     const result = await data.loadWeather(siteId, {
@@ -288,7 +289,7 @@ async function loadWeather(siteId) {
     }
   } catch {
     if (request !== weatherRequest) return;
-    nodes.weatherStatus.textContent = "Impossible de lire les observations. Vérifiez la session et les autorisations RLS.";
+    nodes.weatherStatus.textContent = i18n.t("weather.error");
     nodes.weatherResults.replaceChildren();
     nodes.observationMetric.textContent = "—";
   } finally {
@@ -314,7 +315,7 @@ async function loadSatelliteScenes() {
   if (!siteId) return;
   const request = ++satelliteRequest;
   nodes.satelliteSearch.disabled = true;
-  nodes.satelliteStatus.textContent = "Recherche dans le catalogue Copernicus Sentinel-2 L2A…";
+  nodes.satelliteStatus.textContent = i18n.t("satellite.searching")
   nodes.satelliteScenes.replaceChildren();
   try {
     const catalogue = await data.searchSatellite(siteId, {
@@ -327,7 +328,7 @@ async function loadSatelliteScenes() {
     if (request !== satelliteRequest || siteId !== nodes.satelliteSite.value) return;
     nodes.satelliteStatus.textContent = `${catalogue.scenes_found} scène(s) Sentinel-2 L2A · ${catalogue.provider} · couverture nuageuse maximale ${catalogue.max_cloud_cover_percent}%.`;
     if (!catalogue.scenes.length) {
-      nodes.satelliteScenes.append(el("p", "", "Aucune acquisition ne correspond à cette fenêtre et à ce seuil nuageux."));
+      nodes.satelliteScenes.append(el("p", "", i18n.t("satellite.empty")));
       return;
     }
     for (const scene of catalogue.scenes) {
@@ -336,18 +337,18 @@ async function loadSatelliteScenes() {
       const details = el("div");
       const cloud = scene.cloud_cover_percent !== null && scene.cloud_cover_percent !== undefined && Number.isFinite(Number(scene.cloud_cover_percent))
         ? `${Number(scene.cloud_cover_percent).toFixed(1)} % de couverture nuageuse`
-        : "Couverture nuageuse non renseignée";
+        : i18n.t("satellite.cloudUnknown");
       details.append(el("strong", "", date || scene.id || "Acquisition Sentinel-2"));
       details.append(el("small", "", `${scene.platform || scene.constellation || "Sentinel-2"} · ${cloud} · ${scene.id || "identifiant indisponible"}`));
       const actions = el("div", "scene-actions");
       if (scene.browser_url && scene.browser_url.startsWith("https://browser.dataspace.copernicus.eu/")) {
-        const link = el("a", "", "Ouvrir dans Copernicus");
+        const link = el("a", "", i18n.t("satellite.open"));
         link.href = scene.browser_url;
         link.target = "_blank";
         link.rel = "noopener noreferrer";
         actions.append(link);
       }
-      const preview = el("button", "", "Calculer NDVI pour cette date");
+      const preview = el("button", "", i18n.t("satellite.ndvi"));
       preview.type = "button";
       preview.disabled = !date;
       preview.addEventListener("click", () => void loadNdviPreview(siteId, date, preview));
@@ -359,7 +360,7 @@ async function loadSatelliteScenes() {
     if (request !== satelliteRequest) return;
     nodes.satelliteStatus.textContent = error instanceof TypeError
       ? error.message
-      : "Le catalogue Sentinel-2 est indisponible ou la période demandée n’est pas valide.";
+      : i18n.t("satellite.error");
   } finally {
     if (request === satelliteRequest) nodes.satelliteSearch.disabled = !nodes.satelliteSite.value;
   }
@@ -368,7 +369,7 @@ async function loadSatelliteScenes() {
 async function loadNdviPreview(siteId, date, trigger) {
   const request = ++ndviRequest;
   trigger.disabled = true;
-  nodes.ndviStatus.textContent = `Calcul du NDVI pour le ${date} via Earth Search / AWS Open Data…`;
+  nodes.ndviStatus.textContent = i18n.t("ndvi.calculating", { date });
   nodes.ndviOutput.replaceChildren();
   try {
     const result = await data.previewNdvi(siteId, date, "ndvi");
@@ -379,7 +380,7 @@ async function loadNdviPreview(siteId, date, trigger) {
     image.src = ndviObjectUrl;
     image.alt = `Aperçu NDVI Sentinel-2 pour le ${date}`;
     const stats = el("div", "ndvi-stats");
-    stats.append(el("span", "", "NDVI moyen"));
+    stats.append(el("span", "", i18n.t("ndvi.mean")));
     stats.append(el("strong", "", Number.isFinite(result.stats.mean_ndvi)
       ? Number(result.stats.mean_ndvi).toFixed(3) : "—"));
     stats.append(el("span", "", `Pixels valides : ${Number.isFinite(result.stats.valid_pixel_percent) ? result.stats.valid_pixel_percent + " %" : "—"}`));
@@ -422,7 +423,7 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
     const fields = new FormData(nodes.siteForm);
     const button = nodes.siteForm.querySelector('button[type="submit"]');
     button.disabled = true;
-    nodes.siteStatus.textContent = "Enregistrement du site…";
+    nodes.siteStatus.textContent = i18n.t("sites.loading");
     try {
       await data.createSite(activeOrganizationId, {
         code: fields.get("code"), name: fields.get("name"),
@@ -431,10 +432,10 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
       });
       nodes.siteForm.reset();
       await refreshSites(activeOrganizationId);
-      nodes.siteStatus.textContent = "Site enregistré dans Supabase.";
+      nodes.siteStatus.textContent = i18n.t("site.saved", { name: fields.get("name") });
     } catch (error) {
       nodes.siteStatus.textContent = error instanceof TypeError ? error.message
-        : "Enregistrement refusé. Vérifiez le code du site et les droits de votre compte.";
+        : i18n.t("site.saveError");
     } finally {
       button.disabled = false;
     }
@@ -451,7 +452,7 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
   nodes.satelliteSearch.addEventListener("click", () => void loadSatelliteScenes());
   nodes.satelliteSite.addEventListener("change", () => {
     nodes.satelliteScenes.replaceChildren();
-    nodes.satelliteStatus.textContent = "Site sélectionné. Lancez la recherche de scènes.";
+    nodes.satelliteStatus.textContent = i18n.t("satellite.select");
     nodes.satelliteSearch.disabled = !nodes.satelliteSite.value;
     nodes.ndviOutput.replaceChildren();
     if (ndviObjectUrl) URL.revokeObjectURL(ndviObjectUrl);
