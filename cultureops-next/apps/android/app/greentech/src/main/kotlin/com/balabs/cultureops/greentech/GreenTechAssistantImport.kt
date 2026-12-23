@@ -1,0 +1,97 @@
+package com.balabs.cultureops.greentech
+
+import org.json.JSONObject
+import org.json.JSONArray
+import java.time.LocalDate
+
+internal data class GreenTechAssistantSiteDraft(
+    val code: String,
+    val name: String,
+    val locationType: String,
+    val latitude: Double?,
+    val longitude: Double?,
+    val metadata: Map<String, Any>,
+)
+
+internal object GreenTechAssistantImport {
+    private const val SCHEMA = "cultureops.greentech.assistant-import"
+    private val siteTypes = setOf("farm", "greenhouse", "plot", "monitoring", "other")
+
+    fun parse(raw: String): List<GreenTechAssistantSiteDraft> {
+        require(raw.isNotBlank()) { "Collez le JSON fourni par votre assistant." }
+        val root = runCatching { JSONObject(raw) }
+            .getOrElse { throw IllegalArgumentException("Le texte collé n’est pas un JSON valide.") }
+        require(root.optString("schema") == SCHEMA && root.optInt("version", -1) == 1) {
+            "Format non reconnu. Utilisez le modèle JSON GreenTech."
+        }
+        val rows = root.optJSONArray("sites") ?: throw IllegalArgumentException("La liste des sites est absente.")
+        require(rows.length() in 1..25) { "Le JSON doit contenir entre 1 et 25 sites." }
+        val codes = mutableSetOf<String>()
+        return (0 until rows.length()).map { index ->
+            val site = rows.optJSONObject(index) ?: throw IllegalArgumentException("Le site ${index + 1} est invalide.")
+            val code = cleanText(site, "code", required = true)!!
+            val name = cleanText(site, "name", required = true)!!
+            val type = site.optString("location_type", "farm").ifBlank { "farm" }
+            require(type in siteTypes) { "Le type du site $name n’est pas reconnu." }
+            require(codes.add(code.lowercase())) { "Le code $code est répété dans le JSON." }
+            val hasLatitude = site.has("latitude") && !site.isNull("latitude")
+            val hasLongitude = site.has("longitude") && !site.isNull("longitude")
+            require(hasLatitude == hasLongitude) { "Le site $name doit avoir les deux coordonnées ou aucune." }
+            val latitude = if (hasLatitude) site.optDouble("latitude", Double.NaN) else null
+            val longitude = if (hasLongitude) site.optDouble("longitude", Double.NaN) else null
+            if (latitude != null && longitude != null) {
+                require(latitude.isFinite() && latitude in -90.0..90.0 &&
+                    longitude.isFinite() && longitude in -180.0..180.0) {
+                    "Les coordonnées du site $name sont hors limites."
+                }
+            }
+            val metadata = linkedMapOf<String, Any>()
+            listOf("crop", "soil_type", "irrigation", "planting_date", "notes").forEach { key ->
+                cleanText(site, key)?.let { metadata[key] = it }
+            }
+            if (metadata["planting_date"] is String) {
+                val date = metadata["planting_date"] as String
+                require(runCatching { LocalDate.parse(date) }.isSuccess) {
+                    "La date de plantation du site $name doit utiliser AAAA-MM-JJ."
+                }
+            }
+            if (site.has("area_ha") && !site.isNull("area_ha")) {
+                val area = site.optDouble("area_ha", Double.NaN)
+                require(area.isFinite() && area > 0 && area <= 1_000_000) {
+                    "La surface du site $name doit être un nombre positif en hectares."
+                }
+                metadata["area_ha"] = area
+            }
+            GreenTechAssistantSiteDraft(code, name, type, latitude, longitude, metadata)
+        }
+    }
+
+    private fun cleanText(site: JSONObject, key: String, required: Boolean = false): String? {
+        if (!site.has(key) || site.isNull(key)) {
+            require(!required) { "Le champ $key est obligatoire." }
+            return null
+        }
+        val value = site.opt(key)
+        require(value is String) { "Le champ $key doit être du texte." }
+        val clean = value.trim()
+        require(clean.length <= 500 && clean.none { it.isISOControl() }) { "Le champ $key est invalide." }
+        if (required) require(clean.isNotBlank()) { "Le champ $key est obligatoire." }
+        return clean.takeIf { it.isNotBlank() }
+    }
+
+    fun prompt(language: String): String = when (language.lowercase()) {
+        "en" -> EN_PROMPT
+        "ar" -> AR_PROMPT
+        else -> FR_PROMPT
+    }
+
+    private const val FR_PROMPT = """Tu aides une personne à décrire ses exploitations pour CultureOps GreenTech. Discute en langage naturel et pose des questions simples si nécessaire. Quand les informations sont suffisantes, réponds avec un seul JSON valide, sans Markdown ni explication.
+Format : {"schema":"cultureops.greentech.assistant-import","version":1,"sites":[{"code":"code court proposé","name":"nom","location_type":"farm|greenhouse|plot|monitoring|other","latitude":null,"longitude":null,"crop":"culture connue","area_ha":null,"soil_type":"sol connu","irrigation":"irrigation connue","planting_date":"AAAA-MM-JJ","notes":"autres informations"}]}
+N’invente jamais de donnée. Omet les informations inconnues ou mets null. N’infère jamais les coordonnées depuis un nom de lieu : latitude et longitude restent nulles si elles ne sont pas données explicitement. Les deux coordonnées doivent être présentes ensemble ou toutes deux nulles. Surface en hectares. Le code proposé n’est pas un identifiant officiel. Une entrée par site. Aucune mesure météo fictive."""
+    private const val EN_PROMPT = """Help a person describe their farms for CultureOps GreenTech. Talk naturally and ask simple questions when needed. When enough information is available, return exactly one valid JSON object without Markdown or explanation.
+Format: {"schema":"cultureops.greentech.assistant-import","version":1,"sites":[{"code":"suggested short code","name":"site name","location_type":"farm|greenhouse|plot|monitoring|other","latitude":null,"longitude":null,"crop":"known crop","area_ha":null,"soil_type":"known soil","irrigation":"known irrigation","planting_date":"YYYY-MM-DD","notes":"other details"}]}
+Never invent data. Omit unknown information or use null. Never infer coordinates from a place name: keep latitude and longitude null unless explicitly provided. Both coordinates must be present together or both null. Area is in hectares. Suggested codes are not official identifiers. One entry per site. No fictional weather measurements."""
+    private const val AR_PROMPT = """ساعد المستخدم على وصف مزارعه في CultureOps GreenTech. تحدث معه بشكل طبيعي واطرح أسئلة بسيطة عند الحاجة. عندما تصبح المعلومات كافية، أعد كائن JSON صالحاً واحداً فقط دون Markdown أو شرح.
+الصيغة: {"schema":"cultureops.greentech.assistant-import","version":1,"sites":[{"code":"رمز قصير مقترح","name":"اسم الموقع","location_type":"farm|greenhouse|plot|monitoring|other","latitude":null,"longitude":null,"crop":"المحصول المعروف","area_ha":null,"soil_type":"التربة المعروفة","irrigation":"طريقة الري المعروفة","planting_date":"YYYY-MM-DD","notes":"معلومات أخرى"}]}
+لا تختلق أي بيانات. احذف المعلومات غير المعروفة أو استخدم null. لا تستنتج الإحداثيات من اسم المكان؛ اترك خط العرض والطول null ما لم يقدمهما المستخدم صراحة. يجب تقديم الإحداثيين معاً أو تركهما null معاً. المساحة بالهكتار. الرموز المقترحة ليست معرفات رسمية. مدخل واحد لكل موقع. لا تنشئ قياسات طقس وهمية."""
+}
