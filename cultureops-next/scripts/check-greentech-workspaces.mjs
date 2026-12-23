@@ -137,7 +137,7 @@ assert.match(html, /id="auth-form"/, "GreenTech exposes a dedicated sign-in form
 assert.match(html, /id="auth-message"[^>]*role="status"/, "authentication feedback is announced accessibly");
 assert.match(html, /id="site-form"/, "authenticated users can register a site");
 assert.match(html, /id="weather-results"/, "the workspace exposes a live weather result surface");
-assert.match(html, /<section id="history"[\\s\\S]*?id="field-journal"/, "the environmental history section contains the site-scoped field journal");
+assert.match(html, /<section id="history"[\s\S]*?id="field-journal"/, "the environmental history section contains the site-scoped field journal");
 assert.doesNotMatch(html.slice(html.indexOf('<section id="observations"'), html.indexOf('<section id="satellite"')), /id="field-journal"/, "the field journal is not duplicated in the weather workspace");
 assert.match(authApp, /fieldNotes\.originExternal/, "field journal identifies imported notes separately from manual declarations");
 assert.match(authApp, /fieldNotes\.originManual/, "field journal identifies manually declared observations");
