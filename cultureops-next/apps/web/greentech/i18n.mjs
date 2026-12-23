@@ -27,6 +27,13 @@ const MESSAGES = Object.freeze({
     "auth.email": "ADRESSE E-MAIL",
     "auth.password": "MOT DE PASSE",
     "auth.signin": "Se connecter",
+    "auth.checking": "Vérification de votre session…",
+    "auth.signingIn": "Connexion en cours…",
+    "auth.signingOut": "Fermeture de la session…",
+    "auth.signedOut": "Connectez-vous pour accéder à votre espace GreenTech.",
+    "auth.authenticated": "Session vérifiée. Accès GreenTech autorisé.",
+    "auth.error": "Le service d’identité est momentanément indisponible. Réessayez.",
+    "auth.account": "Compte vérifié · organisation autorisée",
     "sites.loading": "Chargement des exploitations…",
     "sites.login": "Connectez-vous pour consulter les sites de votre organisation.",
     "sites.empty": "Aucune exploitation n’est encore enregistrée pour cette organisation.",
@@ -90,6 +97,13 @@ const MESSAGES = Object.freeze({
     "auth.email": "EMAIL ADDRESS",
     "auth.password": "PASSWORD",
     "auth.signin": "Sign in",
+    "auth.checking": "Checking your session…",
+    "auth.signingIn": "Signing in…",
+    "auth.signingOut": "Signing out…",
+    "auth.signedOut": "Sign in to access your GreenTech workspace.",
+    "auth.authenticated": "Session verified. GreenTech access granted.",
+    "auth.error": "The identity service is temporarily unavailable. Please try again.",
+    "auth.account": "Verified account · authorised organisation",
     "sites.loading": "Loading farms…",
     "sites.login": "Sign in to view your organisation’s farms.",
     "sites.empty": "No farm has been registered for this organisation yet.",
@@ -153,6 +167,13 @@ const MESSAGES = Object.freeze({
     "auth.email": "البريد الإلكتروني",
     "auth.password": "كلمة المرور",
     "auth.signin": "تسجيل الدخول",
+    "auth.checking": "جارٍ التحقق من جلستك…",
+    "auth.signingIn": "جارٍ تسجيل الدخول…",
+    "auth.signingOut": "جارٍ إنهاء الجلسة…",
+    "auth.signedOut": "سجّل الدخول للوصول إلى مساحة GreenTech.",
+    "auth.authenticated": "تم التحقق من الجلسة. تم السماح بالدخول إلى GreenTech.",
+    "auth.error": "خدمة الهوية غير متاحة مؤقتاً. حاول مرة أخرى.",
+    "auth.account": "حساب موثّق · مؤسسة مصرح بها",
     "sites.loading": "جارٍ تحميل المزارع…",
     "sites.login": "سجّل الدخول للاطلاع على مزارع مؤسستك.",
     "sites.empty": "لم يتم تسجيل أي مزرعة لهذه المؤسسة بعد.",
@@ -209,7 +230,7 @@ export function createGreenTechI18n({ documentRef = document, storage = globalTh
 
   function translate(key, values = {}) {
     const template = MESSAGES[locale]?.[key] ?? MESSAGES.fr[key] ?? key;
-    return String(template).replace(/\\{\\{([a-zA-Z0-9_]+)\\}\\}/g, (match, name) =>
+    return String(template).replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, (match, name) =>
       Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : match);
   }
 
