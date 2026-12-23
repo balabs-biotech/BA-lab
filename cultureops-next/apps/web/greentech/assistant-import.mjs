@@ -94,6 +94,7 @@ export function buildGreenTechAssistantPrompt(locale = "fr") {
 
 export function parseGreenTechAssistantImport(raw) {
   if (typeof raw !== "string" || !raw.trim()) throw new TypeError("Collez le JSON fourni par votre assistant.");
+  if (raw.length > 128_000) throw new TypeError("Le JSON dépasse la taille maximale autorisée (128 Ko).");
   let value;
   try { value = JSON.parse(raw); } catch { throw new TypeError("Le texte collé n’est pas un JSON valide."); }
   if (!value || typeof value !== "object" || Array.isArray(value) ||
