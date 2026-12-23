@@ -200,7 +200,7 @@ class MainActivity : ProductShellActivity() {
     }
 
     override fun onDestroy() {
-        if (::worker.isInitialized) worker.shutdown()
+        worker.shutdown()
         super.onDestroy()
     }
 
