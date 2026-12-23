@@ -476,7 +476,8 @@ class MainActivity : ProductShellActivity() {
                         )
                     }
                     form.addView(originSelector)
-                    val list = nativeText("", 14, Color.WHITE, false).apply {
+                    val list = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
                         setPadding(0, dp(12), 0, dp(8))
                     }
                     form.addView(list)
@@ -486,9 +487,12 @@ class MainActivity : ProductShellActivity() {
                             categories.getOrElse(categorySelector.selectedItemPosition) { "all" },
                             origins.getOrElse(originSelector.selectedItemPosition) { "all" },
                         )
-                        list.text = if (visible.isEmpty()) {
-                            getString(R.string.field_notes_filtered_empty)
-                        } else visible.joinToString("\n\n") { note ->
+                        list.removeAllViews()
+                        if (visible.isEmpty()) {
+                            list.addView(nativeText(getString(R.string.field_notes_filtered_empty), 13, MUTED, false))
+                            return
+                        }
+                        visible.forEach { note ->
                             val category = when (note.category) {
                                 "crop" -> getString(R.string.field_notes_category_crop)
                                 "soil" -> getString(R.string.field_notes_category_soil)
@@ -501,7 +505,29 @@ class MainActivity : ProductShellActivity() {
                             val origin = if (note.inputMethod == "external_llm")
                                 getString(R.string.field_notes_origin_external)
                             else getString(R.string.field_notes_origin_manual)
-                            "${note.title}\n${note.description}\n$category · ${note.observedAt?.substringBefore('T') ?: "—"}\n$origin"
+                            val entry = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(14), dp(12), dp(14), dp(12))
+                                setBackgroundColor(Color.rgb(24, 34, 32))
+                                layoutParams = LinearLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                                ).apply { bottomMargin = dp(9) }
+                            }
+                            entry.addView(nativeText(note.title, 14, IVORY, true))
+                            entry.addView(nativeText(note.description, 12, MUTED, false).apply {
+                                setPadding(0, dp(7), 0, dp(9))
+                            })
+                            entry.addView(nativeText(
+                                "$category  ·  ${note.observedAt?.substringBefore('T') ?: "—"}",
+                                10,
+                                COPPER,
+                                true,
+                            ))
+                            entry.addView(nativeText(origin, 10, MUTED, false).apply {
+                                setPadding(0, dp(4), 0, 0)
+                            })
+                            list.addView(entry)
                         }
                     }
                     categorySelector.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
@@ -517,9 +543,13 @@ class MainActivity : ProductShellActivity() {
                         ) = renderFilteredNotes()
                     }
                     renderFilteredNotes()
+                    val journalScroll = ScrollView(this).apply {
+                        isFillViewport = true
+                        addView(form)
+                    }
                     AlertDialog.Builder(this)
                         .setTitle(getString(R.string.field_notes_title, site.name))
-                        .setView(form)
+                        .setView(journalScroll)
                         .setNeutralButton(getString(R.string.field_notes_add)) { _, _ ->
                             showCreateFieldNoteDialog(site, organizationId)
                         }
