@@ -144,4 +144,10 @@
     <string name="field_notes_category_weather">Weather noticed</string>
     <string name="field_notes_category_equipment">Equipment</string>
     <string name="field_notes_category_other">Other</string>
+    <string name="field_notes_filter_all">Show all</string>
+    <string name="field_notes_filter_category">Category</string>
+    <string name="field_notes_filter_origin">Entry origin</string>
+    <string name="field_notes_filter_manual">Direct entry</string>
+    <string name="field_notes_filter_external">External assistant</string>
+    <string name="field_notes_filtered_empty">No observations match these filters.</string>
 </resources>
