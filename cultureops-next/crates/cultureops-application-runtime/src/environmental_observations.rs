@@ -21,6 +21,7 @@ pub enum EnvironmentalObservationRuntimeError<E> {
     Fao56(NasaPowerFao56Error),
     WaterBalance(NasaPowerWaterBalanceError),
     MissingSiteElevation,
+    UnknownSite,
 }
 
 /// Shared dependencies for authenticated environmental queries.
@@ -46,6 +47,12 @@ where
 {
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
+    }
+    let canonical_site = sites
+        .site(site.id())
+        .map_err(|_| EnvironmentalObservationRuntimeError::UnknownSite)?;
+    if canonical_site != site {
+        return Err(EnvironmentalObservationRuntimeError::UnknownSite);
     }
     let context = sessions
         .authenticate(credential)
@@ -142,6 +149,12 @@ where
 {
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
+    }
+    let canonical_site = sites
+        .site(site.id())
+        .map_err(|_| EnvironmentalObservationRuntimeError::UnknownSite)?;
+    if canonical_site != site {
+        return Err(EnvironmentalObservationRuntimeError::UnknownSite);
     }
     let elevation = site
         .elevation_m()
@@ -1460,4 +1473,62 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
+    #[test]
+    fn nasa_power_analyses_reject_site_metadata_that_differs_from_registered_site() {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "green-tech-unregistered-site-{}-{}.sqlite",
+            std::process::id(),
+            NEXT_DATABASE.fetch_add(1, Ordering::Relaxed)
+        ));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = ApplicationContext::new(
+            UserId::parse("unregistered-site-user").unwrap(),
+            OrganizationId::parse("unregistered-site-org").unwrap(),
+            RequestId::parse("unregistered-site-request").unwrap(),
+        );
+        let sessions = Sessions(context);
+        let credential = SessionCredential::new("ok");
+        let registered = EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("registered-field").unwrap(),
+            "Registered field",
+            36.75,
+            3.05,
+            Some(100.0),
+        )
+        .unwrap();
+        let sites = EnvironmentalSiteRegister::new(vec![registered]).unwrap();
+        let forged = EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("registered-field").unwrap(),
+            "Registered field",
+            40.0,
+            4.0,
+            Some(900.0),
+        )
+        .unwrap();
+
+        assert!(matches!(
+            load_authenticated_nasa_power_fao56_series(
+                &sessions, &credential, &store, &sites, &forged
+            ),
+            Err(EnvironmentalObservationRuntimeError::UnknownSite)
+        ));
+        assert!(matches!(
+            load_authenticated_nasa_power_crop_water_balance(
+                &sessions,
+                &credential,
+                &store,
+                &sites,
+                &forged,
+                1.0,
+                &[],
+            ),
+            Err(EnvironmentalObservationRuntimeError::UnknownSite)
+        ));
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
