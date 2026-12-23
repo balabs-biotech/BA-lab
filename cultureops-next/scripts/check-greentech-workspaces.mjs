@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 const html = readFileSync(new URL("../apps/web/greentech/index.html", import.meta.url), "utf8");
 const shellCss = readFileSync(new URL("../apps/web/shared/product-shell.css", import.meta.url), "utf8");
 const authApp = readFileSync(new URL("../apps/web/greentech/app.mjs", import.meta.url), "utf8");
+const dataAdapter = readFileSync(new URL("../apps/web/greentech/data.mjs", import.meta.url), "utf8");
 const ids = ["sites", "observations", "satellite", "osint", "devices", "history"];
 const nativeBridge = readFileSync(new URL("../apps/android/shared-shell/src/main/kotlin/com/balabs/cultureops/shared/NativeProductBridge.kt", import.meta.url), "utf8");
 assert.match(nativeBridge, /external fun nativeAuthenticateSupabaseSession\(\s*projectUrl: String,\s*publishableKey: String,\s*accessToken: String,\s*\): String\?/, "Android shell exposes the verified Supabase session bridge");
@@ -35,6 +36,14 @@ assert.match(html, /class="satellite-preview"/, "satellite workspace has a dedic
 assert.match(html, /data-ui-version="greentech-console-1"/, "the GreenTech console interface version is explicit");
 assert.match(html, /id="auth-form"/, "GreenTech exposes a dedicated sign-in form");
 assert.match(html, /id="auth-message"[^>]*role="status"/, "authentication feedback is announced accessibly");
+assert.match(html, /id="site-form"/, "authenticated users can register a site");
+assert.match(html, /id="weather-results"/, "the workspace exposes a live weather result surface");
+assert.match(authApp, /createGreenTechData\(client\)/, "the authenticated UI composes the Supabase data adapter");
+assert.match(dataAdapter, /from\("locations"\)/, "site register reads the canonical locations table");
+assert.match(dataAdapter, /from\("environmental_observations"\)/, "weather reads persisted environmental observations");
+assert.match(dataAdapter, /functions\.invoke\("nasa-power-agroclimate"/, "weather refresh uses the existing secured Edge Function");
+assert.match(dataAdapter, /eq\("organization_id", organizationId\)/, "site reads are scoped to the active organization");
+assert.match(dataAdapter, /coordinate_source: hasLatitude \? "user_confirmed"/, "site coordinates require explicit user entry");
 assert.match(html, /Content-Security-Policy/, "the web entrypoint declares a restrictive content policy");
 assert.match(authApp, /persistSession:\s*false/, "web session tokens are not persisted in browser storage");
 assert.match(authApp, /signInWithPassword/, "the sign-in form uses the Supabase Auth client");
@@ -45,3 +54,8 @@ assert.match(shellCss, /prefers-reduced-motion/, "the shared shell respects redu
 console.log("GreenTech console structure and truthful disconnected-data states verified.");
 
 await import("./check-greentech-auth.mjs");
+await import("./check-greentech-data.mjs");
+for (const modulePath of ["../apps/web/greentech/app.mjs", "../apps/web/greentech/auth.mjs", "../apps/web/greentech/data.mjs"]) {
+  const checked = spawnSync(process.execPath, ["--check", fileURLToPath(new URL(modulePath, import.meta.url))], { encoding: "utf8" });
+  assert.equal(checked.status, 0, checked.stderr || `${modulePath} must parse`);
+}
