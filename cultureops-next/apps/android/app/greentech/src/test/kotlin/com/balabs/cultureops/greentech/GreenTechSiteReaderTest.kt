@@ -135,6 +135,24 @@ class GreenTechSiteReaderTest {
     }
 
     @Test
+    fun rejectsImpossibleFieldNoteDateBeforeNetwork() {
+        val transport = RecordingTransport(GreenTechRestResponse(201, """[{"id":"note-1"}]"""))
+        val reader = GreenTechSiteReader("https://example.supabase.co", "publishable", transport)
+
+        val failure = runCatching {
+            reader.createFieldNote(
+                "access-private", "org-1", "site-1",
+                "Observation", "Fait observé.",
+                observedAt = "2026-99-99",
+                inputMethod = "manual",
+            )
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalArgumentException)
+        assertNull(transport.postUrl)
+    }
+
+    @Test
     fun rejectsInvalidFieldNoteBeforeNetwork() {
         val transport = RecordingTransport(GreenTechRestResponse(201, """[{"id":"note-1"}]"""))
         val reader = GreenTechSiteReader("https://example.supabase.co", "publishable", transport)
