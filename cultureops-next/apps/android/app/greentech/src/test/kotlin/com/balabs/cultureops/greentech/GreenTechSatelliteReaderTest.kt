@@ -1,0 +1,77 @@
+package com.balabs.cultureops.greentech
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GreenTechSatelliteReaderTest {
+    @Test
+    fun searchesCopernicusCatalogueWithValidatedSiteAndFilters() {
+        val transport = RecordingTransport(
+            GreenTechRestResponse(
+                200,
+                """{"ok":true,"provider":"Copernicus Data Space STAC","scenes_found":1,"scenes":[{"id":"S2A_20261210","acquired_at":"2026-12-10T10:30:00Z","cloud_cover_percent":12.5,"platform":"sentinel-2a","browser_url":"https://browser.dataspace.copernicus.eu/?date=2026-12-10"}]}""",
+            ),
+        )
+        val reader = GreenTechSatelliteReader("https://example.supabase.co", "publishable", transport)
+
+        val scenes = reader.search(
+            "access-token",
+            "site-1",
+            "2026-10-01",
+            "2026-12-10",
+            maxCloudCover = 40.0,
+            limit = 8,
+        )
+
+        assertEquals(1, scenes.size)
+        assertEquals("S2A_20261210", scenes.single().id)
+        assertEquals(12.5, scenes.single().cloudCoverPercent!!, 0.00001)
+        assertTrue(transport.url?.endsWith("/functions/v1/copernicus-sentinel-catalogue") == true)
+        assertTrue(transport.body?.contains("\"max_cloud_cover\":40") == true)
+        assertTrue(transport.body?.contains("\"limit\":8") == true)
+    }
+
+    @Test
+    fun rejectsInvalidWindowAndCloudFiltersBeforeNetwork() {
+        val transport = RecordingTransport(GreenTechRestResponse(200, """{"ok":true,"scenes":[]}"""))
+        val reader = GreenTechSatelliteReader("https://example.supabase.co", "publishable", transport)
+
+        assertTrue(runCatching {
+            reader.search("access", "site-1", "2025-01-01", "2026-12-10")
+        }.isFailure)
+        assertTrue(runCatching {
+            reader.search("access", "site-1", "2026-12-01", "2026-12-10", maxCloudCover = 120.0)
+        }.isFailure)
+        assertEquals(null, transport.url)
+    }
+
+    @Test
+    fun reportsCatalogueAccessFailure() {
+        val transport = RecordingTransport(GreenTechRestResponse(403, """{"error":"not_allowed"}"""))
+        val reader = GreenTechSatelliteReader("https://example.supabase.co", "publishable", transport)
+
+        assertTrue(runCatching {
+            reader.search("access", "site-1", "2026-12-01", "2026-12-10")
+        }.isFailure)
+    }
+
+    private class RecordingTransport(private val response: GreenTechRestResponse) : GreenTechRestTransport {
+        var url: String? = null
+        var body: String? = null
+
+        override fun post(
+            url: String,
+            publishableKey: String,
+            accessToken: String,
+            jsonBody: String,
+        ): GreenTechRestResponse {
+            this.url = url
+            body = jsonBody
+            return response
+        }
+
+        override fun get(url: String, publishableKey: String, accessToken: String) =
+            GreenTechRestResponse(200, "[]")
+    }
+}
