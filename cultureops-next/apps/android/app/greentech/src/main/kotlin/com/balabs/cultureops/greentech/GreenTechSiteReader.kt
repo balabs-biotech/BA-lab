@@ -80,7 +80,7 @@ internal class GreenTechSiteReader(
     }
 }
 
-private class UrlConnectionGreenTechRestTransport : GreenTechRestTransport {
+internal class UrlConnectionGreenTechRestTransport : GreenTechRestTransport {
     override fun get(url: String, publishableKey: String, accessToken: String): GreenTechRestResponse =
         execute("GET", url, publishableKey, accessToken, null)
 
