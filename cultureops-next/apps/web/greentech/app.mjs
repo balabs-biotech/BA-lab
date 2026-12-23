@@ -36,6 +36,7 @@ function clearWorkspace() {
   nodes.siteStatus.textContent = "Connectez-vous pour consulter les sites de votre organisation.";
   nodes.siteList.replaceChildren();
   nodes.siteForm.hidden = true;
+  nodes.siteForm.reset();
   nodes.weatherSite.replaceChildren(new Option("Aucun site disponible", ""));
   nodes.weatherSite.disabled = true;
   nodes.weatherLoad.disabled = true;
@@ -185,7 +186,8 @@ function renderWeather(observations) {
     const date = item.observed_at
       ? new Date(item.observed_at).toLocaleDateString("fr-FR", { timeZone: "UTC" }) : "—";
     const metadata = item.metadata && typeof item.metadata === "object" ? item.metadata : {};
-    const value = Number.isFinite(Number(item.value))
+    const hasValue = item.value !== null && item.value !== undefined && item.value !== "" && Number.isFinite(Number(item.value));
+    const value = hasValue
       ? `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(Number(item.value))} ${item.unit_code || ""}`.trim() : "—";
     for (const text of [date, item.variable_code || "—", value, item.quality_flag || "non renseignée",
       metadata.source_parameter || item.provider_code || "—"]) row.append(el("td", "", text));
@@ -253,7 +255,7 @@ async function loadSatelliteScenes() {
       const date = scene.acquired_at ? scene.acquired_at.slice(0, 10) : "";
       const card = el("article", "scene-record");
       const details = el("div");
-      const cloud = Number.isFinite(Number(scene.cloud_cover_percent))
+      const cloud = scene.cloud_cover_percent !== null && scene.cloud_cover_percent !== undefined && Number.isFinite(Number(scene.cloud_cover_percent))
         ? `${Number(scene.cloud_cover_percent).toFixed(1)} % de couverture nuageuse`
         : "Couverture nuageuse non renseignée";
       details.append(el("strong", "", date || scene.id || "Acquisition Sentinel-2"));
