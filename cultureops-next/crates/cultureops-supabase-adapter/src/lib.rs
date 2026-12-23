@@ -3,6 +3,7 @@
 mod environmental_observation_reader;
 mod nasa_power_edge_function;
 mod nasa_power_gateway;
+mod session_authentication;
 
 pub use nasa_power_edge_function::{
     NasaPowerEdgeFunctionClient, NasaPowerEdgeFunctionError, NasaPowerRefreshReceipt,
@@ -11,6 +12,10 @@ pub use nasa_power_edge_function::{
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use nasa_power_edge_function::UreqSupabaseEdgeFunctionTransport;
+
+pub use session_authentication::{
+    SupabaseSessionAuthenticationAdapter, SupabaseSessionAuthenticationError,
+};
 
 pub use nasa_power_gateway::{
     SupabaseNasaPowerEnvironmentalContextGateway, SupabaseNasaPowerGatewayError,
