@@ -281,28 +281,7 @@
           <div class="weather-toolbar"><label>Site suivi<select id="weather-site" disabled><option value="">Aucun site disponible</option></select></label><label>Du<input id="weather-start" type="date"></label><label>Au<input id="weather-end" type="date"></label><button id="weather-load" type="button" class="auth-submit" disabled>Charger la météo</button></div>
           <p id="weather-status" role="status">Les observations NASA POWER apparaîtront après sélection d’un site géoréférencé.</p>
           <div id="weather-results" class="weather-results" aria-live="polite"></div>
-          <div id="field-journal" class="field-journal">
-            <div class="panel-heading"><div><h3 data-i18n="fieldNotes.title">Journal de terrain</h3></div><span class="panel-index">GT—NOTE</span></div>
-            <p class="panel-description" data-i18n="fieldNotes.intro">Notez ce que vous observez réellement sur le terrain. Ces notes restent distinctes des mesures des capteurs et des estimations satellite.</p>
-            <form id="field-note-form" class="site-form">
-              <label><span data-i18n="fieldNotes.site">Exploitation ou parcelle</span><select id="field-note-site" name="siteId" required disabled><option value="">Aucun site disponible</option></select></label>
-              <label><span data-i18n="fieldNotes.noteTitle">Titre de l’observation</span><input id="field-note-title" name="title" maxlength="120" required></label>
-              <label><span data-i18n="fieldNotes.category">Catégorie</span><select id="field-note-category" name="category">
-                <option value="general" data-i18n="fieldNotes.category.general">Général</option>
-                <option value="crop" data-i18n="fieldNotes.category.crop">Culture</option>
-                <option value="soil" data-i18n="fieldNotes.category.soil">Sol</option>
-                <option value="water" data-i18n="fieldNotes.category.water">Eau</option>
-                <option value="weather" data-i18n="fieldNotes.category.weather">Météo ressentie ou constatée</option>
-                <option value="equipment" data-i18n="fieldNotes.category.equipment">Équipement</option>
-                <option value="other" data-i18n="fieldNotes.category.other">Autre</option>
-              </select></label>
-              <label><span data-i18n="fieldNotes.date">Date de l’observation</span><input id="field-note-date" name="observedAt" type="date"></label>
-              <label><span data-i18n="fieldNotes.description">Que voyez-vous ?</span><textarea id="field-note-description" name="description" maxlength="4000" rows="3" required></textarea></label>
-              <button id="field-note-save" type="submit" class="auth-submit" data-i18n="fieldNotes.save">Enregistrer la note</button>
-            </form>
-            <p id="field-note-status" role="status" aria-live="polite"></p>
-            <div id="field-note-list" class="field-note-list" aria-live="polite"></div>
-          </div>
+
         </section>
         <section id="satellite" class="workspace-panel panel" aria-labelledby="satellite-title">
           <div class="panel-heading"><div><span class="section-kicker">06 / IMAGES</span><h2 id="satellite-title">Observer la végétation</h2></div><span class="panel-index">GT—SAT</span></div>
@@ -331,8 +310,29 @@
         </section>
         <section id="history" class="workspace-panel panel" aria-labelledby="history-title">
           <div class="panel-heading"><div><span class="section-kicker">09 / TRAÇABILITÉ</span><h2 id="history-title">Historique environnemental</h2></div><span class="panel-index">GT—LOG</span></div>
-          <p class="panel-description">Reconstituer l’évolution des observations, des mesures et des produits satellitaires dans le temps.</p>
-          <p role="status">L’historique apparaîtra lorsque les sources et les adaptateurs seront connectés.</p>
+          <p class="panel-description">Retrouvez les observations déclarées sur chaque exploitation. Les mesures météo et les données satellite restent consultables dans leurs espaces dédiés, avec leur propre provenance.</p>
+          <div id="field-journal" class="field-journal">
+            <div class="panel-heading"><div><h3 data-i18n="fieldNotes.title">Journal de terrain</h3></div><span class="panel-index">GT—NOTE</span></div>
+            <p class="panel-description" data-i18n="fieldNotes.intro">Notez ce que vous observez réellement sur le terrain. Ces notes restent distinctes des mesures des capteurs et des estimations satellite.</p>
+            <form id="field-note-form" class="site-form">
+              <label><span data-i18n="fieldNotes.site">Exploitation ou parcelle</span><select id="field-note-site" name="siteId" required disabled><option value="">Aucun site disponible</option></select></label>
+              <label><span data-i18n="fieldNotes.noteTitle">Titre de l’observation</span><input id="field-note-title" name="title" maxlength="120" required></label>
+              <label><span data-i18n="fieldNotes.category">Catégorie</span><select id="field-note-category" name="category">
+                <option value="general" data-i18n="fieldNotes.category.general">Général</option>
+                <option value="crop" data-i18n="fieldNotes.category.crop">Culture</option>
+                <option value="soil" data-i18n="fieldNotes.category.soil">Sol</option>
+                <option value="water" data-i18n="fieldNotes.category.water">Eau</option>
+                <option value="weather" data-i18n="fieldNotes.category.weather">Météo ressentie ou constatée</option>
+                <option value="equipment" data-i18n="fieldNotes.category.equipment">Équipement</option>
+                <option value="other" data-i18n="fieldNotes.category.other">Autre</option>
+              </select></label>
+              <label><span data-i18n="fieldNotes.date">Date de l’observation</span><input id="field-note-date" name="observedAt" type="date"></label>
+              <label><span data-i18n="fieldNotes.description">Que voyez-vous ?</span><textarea id="field-note-description" name="description" maxlength="4000" rows="3" required></textarea></label>
+              <button id="field-note-save" type="submit" class="auth-submit" data-i18n="fieldNotes.save">Enregistrer la note</button>
+            </form>
+            <p id="field-note-status" role="status" aria-live="polite"></p>
+            <div id="field-note-list" class="field-note-list" aria-live="polite"></div>
+          </div>
         </section>
         <footer class="footer"><span>BA LABS · CULTUREOPS NEXT</span><span>GREENTECH / APPLICATION 03</span><span>RUST CORE · DOMAIN ISOLATION</span></footer>
       </main>
