@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../apps/web/greentech/index.html", import.meta.url), "utf8");
 const ids = ["sites", "observations", "satellite", "osint", "devices", "history"];
+const nativeBridge = readFileSync(new URL("../apps/android/shared-shell/src/main/kotlin/com/balabs/cultureops/shared/NativeProductBridge.kt", import.meta.url), "utf8");
+assert.match(nativeBridge, /external fun nativeAuthenticateSupabaseSession\\(projectUrl: String, publishableKey: String, accessToken: String\\): String\\?/, "Android shell exposes the verified Supabase session bridge");
 assert.doesNotMatch(html, /batch-tracker|legacy-bridge|espace historique/i, "new GreenTech UI must not depend on or link to the legacy application");
 assert.match(html, /application autonome/i, "GreenTech is presented as an independent application");
 assert.doesNotMatch(html, /href="\.\.\/\.\.\/\.\.\/\.\.\/batch-tracker/, "no relative route may escape into Batch Tracker");
