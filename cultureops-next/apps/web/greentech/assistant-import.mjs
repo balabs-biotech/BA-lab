@@ -111,8 +111,8 @@ export function parseGreenTechAssistantImport(raw) {
     const code = cleanOptionalText(site.code, "code");
     const name = cleanOptionalText(site.name, "name");
     const locationType = site.location_type ?? "farm";
-    if (!code || !name || !SITE_TYPES.has(locationType)) {
-      throw new TypeError(`Le site ${index + 1} doit avoir un code, un nom et un type reconnu.`);
+    if (!code || !name || code.length > 80 || name.length > 160 || !SITE_TYPES.has(locationType)) {
+      throw new TypeError(`Le site ${index + 1} doit avoir un code (80 caractères max), un nom (160 caractères max) et un type reconnu.`);
     }
     if (codes.has(code.toLocaleLowerCase())) throw new TypeError(`Le code ${code} est répété dans le JSON.`);
     codes.add(code.toLocaleLowerCase());
