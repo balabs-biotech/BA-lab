@@ -146,6 +146,22 @@ class GreenTechSiteReaderTest {
     }
 
     @Test
+    fun createsManualFieldNoteWithDirectEntryProvenance() {
+        val transport = RecordingTransport(GreenTechRestResponse(201, """[{"id":"note-manual"}]"""))
+        val reader = GreenTechSiteReader("https://example.supabase.co", "publishable", transport)
+
+        reader.createFieldNote(
+            "access-private", "org-1", "site-1",
+            "Feuilles jaunies", "Quelques feuilles du rang nord jaunissent.",
+            category = "crop",
+            inputMethod = "manual",
+        )
+
+        assertTrue(transport.postBody?.contains("\\\"input_method\\\":\\\"manual\\\"") == true)
+        assertTrue(transport.postBody?.contains("manual_user_entered") == true)
+    }
+
+    @Test
     fun confirmsCoordinatesOnlyAsAPairAndScopesUpdateToOrganizationAndSite() {
         val transport = RecordingTransport(
             GreenTechRestResponse(
