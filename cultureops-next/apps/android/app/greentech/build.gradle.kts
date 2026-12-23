@@ -33,4 +33,5 @@ android {
 
 dependencies {
     implementation(project(":shared-shell"))
+    testImplementation("junit:junit:4.13.2")
 }
