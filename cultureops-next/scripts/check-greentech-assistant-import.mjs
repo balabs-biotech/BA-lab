@@ -59,7 +59,9 @@ for (const invalid of [
   const ar = buildGreenTechAssistantPrompt("ar");
   for (const prompt of [fr, en, ar]) {
     assert.match(prompt, /cultureops\.greentech\.assistant-import/);
-    assert.match(prompt, /"version": 1/);
+    assert.match(prompt, /"version": 2/);
+    assert.match(prompt, /"field_notes"/);
+    assert.match(prompt, /site_code/);
     assert.match(prompt, /"sites"/);
     assert.match(prompt, /JSON/);
   }
@@ -76,5 +78,48 @@ for (const invalid of [
     schema: valid.schema, version: 1,
     sites: [{ code: "A", name: "A" }, { code: "a", name: "Duplicate" }],
   })));
+
+
+{
+  const v2 = {
+    schema: valid.schema,
+    version: 2,
+    sites: [{ code: "FERME-02", name: "Verger", location_type: "farm" }],
+    field_notes: [{
+      site_code: "FERME-02",
+      title: "Sol humide après arrosage",
+      description: "Le sol est encore humide le lendemain de l’arrosage.",
+      category: "soil",
+      observed_at: "2026-12-22",
+    }],
+  };
+  const parsed = parseGreenTechAssistantImport(JSON.stringify(v2));
+  assert.equal(parsed.fieldNotes.length, 1);
+  assert.equal(parsed.fieldNotes[0].siteCode, "FERME-02");
+  assert.equal(parsed.fieldNotes[0].category, "soil");
+  assert.equal(parsed.fieldNotes[0].observedAt, "2026-12-22");
+}
+
+{
+  const notesOnly = {
+    schema: valid.schema, version: 2, sites: [],
+    field_notes: [{
+      site_code: "EXISTING-01", title: "Observation",
+      description: "Une feuille est tombée près du rang.",
+      category: "crop", observed_at: null,
+    }],
+  };
+  assert.equal(parseGreenTechAssistantImport(JSON.stringify(notesOnly)).sites.length, 0);
+}
+
+for (const invalid of [
+  { schema: valid.schema, version: 2, sites: [], field_notes: [] },
+  { schema: valid.schema, version: 2, sites: [{ code: "A", name: "A" }], field_notes: [{ site_code: "A", title: "X", description: "Y", category: "diagnosis" }] },
+  { schema: valid.schema, version: 2, sites: [{ code: "A", name: "A" }], field_notes: [{ site_code: "A", title: "X", description: "Y".repeat(4001) }] },
+  { schema: valid.schema, version: 2, sites: [{ code: "A", name: "A" }], field_notes: [{ site_code: "A", title: "X", description: "Y", observed_at: "2026-99-99" }] },
+  { schema: valid.schema, version: 2, sites: [{ code: "A", name: "A" }], field_notes: Array.from({ length: 101 }, () => ({ site_code: "A", title: "X", description: "Y" })) },
+]) {
+  assert.throws(() => parseGreenTechAssistantImport(JSON.stringify(invalid)));
+}
 
 console.log("GreenTech external-LLM JSON import contract verified.");
