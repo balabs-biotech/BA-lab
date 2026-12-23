@@ -94,6 +94,7 @@
     <string name="ndvi_ready">تم حساب معاينة NDVI · المصدر: Earth Search / AWS Open Data.</string>
     <string name="ndvi_failed">حساب NDVI غير متاح لهذا التاريخ أو الموقع.</string>
     <string name="weather_heading">NASA POWER · السجل اليومي · بيانات تقديرية شبكية</string>
+    <string name="weather_provenance_hint">تقديرات يومية على شبكة إقليمية وليست قراءات من مستشعر محلي. تبقى إفادات المستخدم في سجل الميدان، وتحتفظ صور الأقمار الصناعية والمستشعرات بمصادرها الخاصة.</string>
     <string name="weather_no_sites">لا يوجد موقع محدد الإحداثيات. أكّد الإحداثيات في سجل الويب قبل تحميل السلاسل الجوية.</string>
     <string name="weather_load_30">تحميل آخر 30 يوماً</string>
     <string name="weather_refreshing">جارٍ التحقق من الذاكرة المؤقتة وتحديث NASA POWER…</string>
