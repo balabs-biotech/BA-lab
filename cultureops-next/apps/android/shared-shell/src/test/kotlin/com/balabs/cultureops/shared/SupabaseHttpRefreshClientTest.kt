@@ -47,6 +47,17 @@ class SupabaseHttpRefreshClientTest {
     }
 
     @Test
+    fun rateLimitedRefreshIsTransientAndDoesNotInvalidateStoredCredential() {
+        val client = SupabaseHttpRefreshClient(
+            "https://example.supabase.co",
+            "publishable-key",
+            RecordingTransport(HttpResult(429, """{"message":"rate limited"}""")),
+        )
+
+        assertEquals(RefreshResult.NetworkFailure, client.refresh("keep-this-refresh-token"))
+    }
+
+    @Test
     fun malformedSuccessfulResponseFailsClosed() {
         val client = SupabaseHttpRefreshClient(
             "https://example.supabase.co",
