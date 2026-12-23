@@ -157,7 +157,7 @@ class GreenTechSiteReaderTest {
             inputMethod = "manual",
         )
 
-        assertTrue(transport.postBody?.contains("\\\"input_method\\\":\\\"manual\\\"") == true)
+        assertTrue(transport.postBody?.contains("\"input_method\":\"manual\"") == true)
         assertTrue(transport.postBody?.contains("manual_user_entered") == true)
     }
 
