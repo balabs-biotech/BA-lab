@@ -308,6 +308,7 @@ async function loadSatelliteScenes() {
     const catalogue = await data.searchSatellite(siteId, {
       startDate: nodes.satelliteStart.value,
       endDate: nodes.satelliteEnd.value,
+    }, {
       maxCloudCover: Number(nodes.satelliteCloud.value),
       limit: 10,
     });
