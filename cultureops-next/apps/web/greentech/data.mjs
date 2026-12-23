@@ -1,6 +1,7 @@
 const LOCATION_COLUMNS = "id,organization_id,code,name,location_type,parent_location_id,latitude,longitude,coordinate_accuracy_m,coordinate_source,metadata,created_at";
 const WEATHER_COLUMNS = "id,location_id,provider_code,dataset_code,variable_code,value,unit_code,observed_at,retrieved_at,spatial_resolution_m,quality_flag,source_url,metadata";
 const WEATHER_PROVIDER = "NASA_POWER";
+const FIELD_NOTE_COLUMNS = "id,organization_id,location_id,title,description,category,observed_at,input_method,recorded_by,metadata,created_at";
 const WEATHER_DATASET = "POWER_DAILY_AGRO";
 const MAX_WEATHER_ROWS = 366 * 8;
 
@@ -155,6 +156,61 @@ export function createGreenTechData(client, options = {}) {
     return data;
   }
 
+
+  async function loadFieldNotes(organizationId, locationId) {
+    if (typeof organizationId !== "string" || !organizationId.trim() ||
+        typeof locationId !== "string" || !locationId.trim()) {
+      throw new TypeError("Organisation ou site actif manquant.");
+    }
+    const { data, error } = await client
+      .from("greentech_field_notes")
+      .select(FIELD_NOTE_COLUMNS)
+      .eq("organization_id", organizationId)
+      .eq("location_id", locationId)
+      .order("observed_at", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error("Le journal de terrain est indisponible.");
+    return Array.isArray(data) ? data : [];
+  }
+
+  async function createFieldNote(organizationId, locationId, input, inputMethod = "manual") {
+    if (typeof organizationId !== "string" || !organizationId.trim() ||
+        typeof locationId !== "string" || !locationId.trim()) {
+      throw new TypeError("Organisation ou site actif manquant.");
+    }
+    const title = String(input?.title ?? "").trim();
+    const description = String(input?.description ?? "").trim();
+    const category = input?.category ?? "general";
+    const observedAt = input?.observedAt ?? null;
+    if (!title || title.length > 120 || !description || description.length > 4000 ||
+        /[\\u0000-\\u001f\\u007f]/.test(title + description) ||
+        !["general", "crop", "soil", "water", "weather", "equipment", "other"].includes(category) ||
+        !["manual", "external_llm"].includes(inputMethod)) {
+      throw new TypeError("La note de terrain contient des informations invalides.");
+    }
+    if (observedAt !== null && !validDate(observedAt)) {
+      throw new TypeError("La date de l’observation est invalide.");
+    }
+    const payload = {
+      organization_id: organizationId,
+      location_id: locationId,
+      title,
+      description,
+      category,
+      observed_at: observedAt ? observedAt + "T00:00:00.000Z" : null,
+      input_method: inputMethod,
+      metadata: { origin: inputMethod === "external_llm" ? "external_llm_user_confirmed" : "manual_user_entered" },
+    };
+    const { data, error } = await client
+      .from("greentech_field_notes")
+      .insert(payload)
+      .select(FIELD_NOTE_COLUMNS)
+      .single();
+    if (error || !data) throw new Error("La note de terrain n’a pas pu être enregistrée.");
+    return data;
+  }
+
   async function loadWeather(locationId, window = buildWeatherWindow()) {
     if (typeof locationId !== "string" || !locationId.trim()) {
       throw new TypeError("Site actif manquant.");
@@ -286,5 +342,5 @@ export function createGreenTechData(client, options = {}) {
     };
   }
 
-  return { loadSites, createSite, updateSiteCoordinates, loadWeather, searchSatellite, previewNdvi };
+  return { loadSites, createSite, updateSiteCoordinates, loadFieldNotes, createFieldNote, loadWeather, searchSatellite, previewNdvi };
 }
