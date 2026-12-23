@@ -30,6 +30,11 @@ function fakeClient({ user = null, memberships = [], authError = null, membershi
         select(column) {
           assert.equal(column, "organization_id");
           return {
+            eq(column, value) {
+              assert.equal(column, "user_id");
+              assert.equal(value, user?.id);
+              return this;
+            },
             limit(value) {
               assert.equal(value, 2);
               return Promise.resolve({ data: memberships, error: membershipError });
