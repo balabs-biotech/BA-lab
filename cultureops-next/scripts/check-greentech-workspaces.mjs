@@ -63,7 +63,7 @@ assert.equal(syntax.status, 0, syntax.stderr || "GreenTech app module must parse
 assert.match(shellCss, /prefers-reduced-motion/, "the shared shell respects reduced motion");
 assert.match(shellCss, /greentech-mobile-nav/, "GreenTech mobile navigation has a dedicated four-destination layout");
 assert.match(shellCss, /padding-block-end: 88px/, "mobile content clears the fixed bottom navigation");
-assert.match(shellCss, /\.nav-link:nth-child\(n\+5\)/, "unfinished secondary destinations are not exposed as primary navigation");
+assert.match(shellCss, /\.nav-link:nth-child\(n\s*\+\s*5\)/, "unfinished secondary destinations are not exposed as primary navigation");
 console.log("GreenTech console structure and truthful disconnected-data states verified.");
 
 await import("./check-greentech-i18n.mjs");
