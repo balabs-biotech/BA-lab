@@ -114,6 +114,7 @@ for (const invalid of [
 
 for (const invalid of [
   { schema: valid.schema, version: 2, sites: [], field_notes: [] },
+  { schema: valid.schema, version: 2, sites: [{ code: "A", name: "A" }] },
   { schema: valid.schema, version: 2, sites: [{ code: "A", name: "A" }], field_notes: [{ site_code: "A", title: "X", description: "Y", category: "diagnosis" }] },
   { schema: valid.schema, version: 2, sites: [{ code: "A", name: "A" }], field_notes: [{ site_code: "A", title: "X", description: "Y".repeat(4001) }] },
   { schema: valid.schema, version: 2, sites: [{ code: "A", name: "A" }], field_notes: [{ site_code: "A", title: "X", description: "Y", observed_at: "2026-99-99" }] },
