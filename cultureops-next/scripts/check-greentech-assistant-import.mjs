@@ -62,4 +62,13 @@ for (const invalid of [
   assert.match(ar, /لا تختلق/);
 }
 
+  assert.throws(() => parseGreenTechAssistantImport(JSON.stringify({
+    schema: valid.schema, version: 1,
+    sites: [{ code: "A", name: "A", location_type: "farm", planting_date: "2026-99-99" }],
+  })));
+  assert.throws(() => parseGreenTechAssistantImport(JSON.stringify({
+    schema: valid.schema, version: 1,
+    sites: [{ code: "A", name: "A" }, { code: "a", name: "Duplicate" }],
+  })));
+
 console.log("GreenTech external-LLM JSON import contract verified.");
