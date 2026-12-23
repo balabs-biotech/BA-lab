@@ -36,6 +36,22 @@ assert.match(androidGreenTechReader, /fun updateCoordinates\(/, "Android GreenTe
 assert.match(androidGreenTechReader, /latitude != null && longitude != null/, "Android coordinate confirmation requires a complete pair");
 assert.match(androidGreenTechReader, /coordinate_source", "user_confirmed"/, "Android coordinate writes record explicit user confirmation");
 assert.match(androidGreenTechActivity, /renderSitesSection\(container\)/, "Android home and Sites workspace share the site management flow");
+
+assert.equal((androidGreenTechActivity.match(/private fun showAssistantJsonImportDialog\(/g) || []).length, 1, "Android exposes exactly one JSON import dialog");
+assert.match(androidGreenTechActivity, /assistant_copy_prompt/, "Android lets users copy the general-purpose LLM prompt");
+assert.match(androidGreenTechActivity, /GreenTechAssistantImport\.parse\(/, "Android validates pasted JSON before import");
+assert.match(androidGreenTechActivity, /assistant_import_confirm/, "Android requires an explicit confirmation before saving imported sites");
+assert.match(androidGreenTechActivity, /JSONObject\(draft\.metadata\)/, "Android passes validated context metadata into the site writer");
+assert.match(androidGreenTechReader, /metadata: JSONObject = JSONObject\(\)/, "Android site writer accepts imported metadata");
+assert.match(androidGreenTechReader, /latitude == null\) == \(longitude == null\)/, "Android site writer rejects partial imported coordinates");
+assert.match(androidAssistantImport, /fun parse\(raw: String\)/, "Android has a dedicated external assistant JSON parser");
+assert.match(androidAssistantImport, /private const val FR_PROMPT/, "Android assistant prompt supports French");
+assert.match(androidAssistantImport, /private const val EN_PROMPT/, "Android assistant prompt supports English");
+assert.match(androidAssistantImport, /private const val AR_PROMPT/, "Android assistant prompt supports Arabic");
+assert.match(androidAssistantImportTests, /parsesSiteAndPreservesKnownContext/, "Android parser verifies site and context parsing");
+assert.match(androidAssistantImportTests, /rejectsOneSidedCoordinatesAndDuplicateCodes/, "Android parser rejects incomplete coordinates and duplicate codes");
+assert.match(androidGreenTechSiteTests, /createsAssistantImportedSiteWithConfirmedCoordinatesAndMetadata/, "Android writer verifies imported coordinate and metadata persistence");
+
 assert.match(androidGreenTechActivity, /siteReader\.create\(/, "Android site form persists new sites");
 assert.match(androidGreenTechActivity, /siteReader\.updateCoordinates\(/, "Android site form persists confirmed coordinates");
 assert.match(androidGreenTechActivity, /coordinateEditorState\.isExpanded\(site\.id\)/, "coordinate fields are collapsed until the user requests them");
