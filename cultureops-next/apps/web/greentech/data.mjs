@@ -55,7 +55,16 @@ function validateSite(input) {
   };
 }
 
-export function createGreenTechData(client) {
+export function buildSatelliteWindow(now = new Date(), dayCount = 90) {
+  if (!(now instanceof Date) || !Number.isFinite(now.getTime()) || !Number.isInteger(dayCount) || dayCount < 1 || dayCount > 180) {
+    throw new TypeError("Période Sentinel-2 invalide.");
+  }
+  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1));
+  const start = new Date(end.getTime() - (dayCount - 1) * 86_400_000);
+  return { startDate: start.toISOString().slice(0, 10), endDate: end.toISOString().slice(0, 10) };
+}
+
+export function createGreenTechData(client, options = {}) {
   if (!client?.from || !client?.functions?.invoke) {
     throw new TypeError("Client Supabase incomplet.");
   }
@@ -133,5 +142,91 @@ export function createGreenTechData(client) {
     };
   }
 
-  return { loadSites, createSite, loadWeather };
+
+  async function searchSatellite(locationId, window = buildSatelliteWindow(), filters = {}) {
+    if (typeof locationId !== "string" || !locationId.trim()) throw new TypeError("Site actif manquant.");
+    if (!validDate(window.startDate) || !validDate(window.endDate) || window.startDate > window.endDate) {
+      throw new TypeError("La période Sentinel-2 est invalide.");
+    }
+    const days = Math.round((Date.parse(window.endDate + "T00:00:00Z") - Date.parse(window.startDate + "T00:00:00Z")) / 86_400_000) + 1;
+    if (days > 180 || Date.parse(window.endDate + "T00:00:00Z") >= Date.now()) {
+      throw new TypeError("La recherche Sentinel-2 est limitée aux 180 derniers jours complets.");
+    }
+    const limit = filters.limit ?? 10;
+    const maxCloudCover = filters.maxCloudCover ?? 80;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 20 ||
+        !Number.isFinite(maxCloudCover) || maxCloudCover < 0 || maxCloudCover > 100) {
+      throw new TypeError("Les filtres Sentinel-2 sont invalides.");
+    }
+    let response;
+    try {
+      response = await client.functions.invoke("copernicus-sentinel-catalogue", {
+        body: {
+          location_id: locationId,
+          start_date: window.startDate,
+          end_date: window.endDate,
+          limit,
+          max_cloud_cover: maxCloudCover,
+        },
+      });
+    } catch {
+      throw new Error("Le catalogue Copernicus est momentanément indisponible.");
+    }
+    if (response.error || !response.data?.ok || !Array.isArray(response.data?.scenes)) {
+      const code = response.data?.error || "catalogue_unavailable";
+      throw new Error(code);
+    }
+    return response.data;
+  }
+
+  async function previewNdvi(locationId, date, mode = "ndvi") {
+    if (typeof locationId !== "string" || !locationId.trim() || !validDate(date) ||
+        Date.parse(date + "T00:00:00Z") >= Date.now()) {
+      throw new TypeError("Le site ou la date de l’aperçu NDVI est invalide.");
+    }
+    if (!["ndvi", "true_color", "false_color"].includes(mode)) {
+      throw new TypeError("Mode de visualisation Sentinel-2 invalide.");
+    }
+    if (!supabaseUrl || !publishableKey || typeof fetchImpl !== "function" || !client.auth?.getSession) {
+      throw new Error("La configuration de l’aperçu Sentinel-2 est incomplète.");
+    }
+    const session = await client.auth.getSession();
+    const accessToken = session.data?.session?.access_token;
+    if (session.error || typeof accessToken !== "string" || !accessToken) {
+      throw new Error("Une session Supabase valide est requise pour calculer le NDVI.");
+    }
+    let response;
+    try {
+      response = await fetchImpl(`${supabaseUrl}/functions/v1/earth-search-sentinel2-ndvi-preview`, {
+        method: "POST",
+        headers: {
+          apikey: publishableKey,
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ location_id: locationId, date, mode }),
+      });
+    } catch {
+      throw new Error("Le service de traitement Sentinel-2 est momentanément indisponible.");
+    }
+    if (!response.ok) {
+      let code = "ndvi_raster_processing_failed";
+      try { code = (await response.json())?.error || code; } catch { /* keep generic code */ }
+      throw new Error(code);
+    }
+    const blob = await response.blob();
+    if (blob.type !== "image/png" || blob.size === 0) {
+      throw new Error("Le service NDVI a renvoyé un aperçu invalide.");
+    }
+    let stats = {};
+    try { stats = JSON.parse(response.headers.get("X-NDVI-Stats") || "{}"); } catch { /* stats remain unavailable */ }
+    return {
+      blob,
+      stats,
+      acquiredAt: response.headers.get("X-Image-Date"),
+      source: response.headers.get("X-Image-Source"),
+      bounds: response.headers.get("X-Geo-Bounds"),
+    };
+  }
+\n  return { loadSites, createSite, loadWeather, searchSatellite, previewNdvi };
 }
