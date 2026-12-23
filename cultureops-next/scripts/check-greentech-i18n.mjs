@@ -60,7 +60,7 @@ assert.equal(restored.selector.value, "ar", "the selector reflects the restored 
 i18n.setLocale("fr");
 assert.equal(i18n.t("sites.loading"), "Chargement des exploitations…", "dynamic site loading has a French translation");
 i18n.setLocale("en");
-assert.equal(i18n.t("weather.loading"), "Checking weather data…", "dynamic weather loading has an English translation");
+assert.equal(i18n.t("weather.loading"), "Checking weather data and refreshing NASA POWER…", "dynamic weather loading has an English translation");
 i18n.setLocale("ar");
 assert.equal(i18n.t("satellite.empty"), "لا توجد صور تطابق هذه الفترة.", "dynamic empty states have an Arabic translation");
 i18n.setLocale("fr");
