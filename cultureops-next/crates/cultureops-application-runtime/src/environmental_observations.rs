@@ -1612,12 +1612,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             nasa_power_daily_parameter(&solar),
-            Some((
-                "ALLSKY_SFC_SW_DWN".to_owned(),
-                "kW-hr/m^2/day".to_owned()
-            ))
+            Some(("ALLSKY_SFC_SW_DWN".to_owned(), "kW-hr/m^2/day".to_owned()))
         );
     }
-
-
 }

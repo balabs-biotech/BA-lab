@@ -451,6 +451,4 @@ mod tests {
         assert_eq!(series.day_count(), 3);
         assert!(series.reference_et0_mm_day().unwrap()[0] > 0.0);
     }
-
-
 }
