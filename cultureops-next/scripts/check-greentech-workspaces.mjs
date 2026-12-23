@@ -179,7 +179,7 @@ assert.match(assistantImport, /Never invent data|N’invente jamais|لا تخت�
 assert.match(assistantImport, /latitude and longitude must either both be present|La latitude et la longitude doivent être toutes deux présentes|يجب تقديم الإحداثيين/, "the prompt defines paired coordinate handling");
 assert.match(authApp, /parseGreenTechAssistantImport/, "the application validates the external assistant response");
 assert.match(authApp, /data\.createSite\(activeOrganizationId, site\)/, "validated assistant site data uses the existing organization-scoped site writer");
-assert.match(dataAdapter, /metadataInput\\[key\\]/, "validated assistant context is preserved in site metadata");
+assert.match(dataAdapter, /metadataInput\[key\]/, "validated assistant context is preserved in site metadata");
 
 assert.match(html, /id="field-note-form"/, "GreenTech exposes a user field journal form");
 assert.match(html, /id="field-note-list"/, "GreenTech displays saved field notes");
