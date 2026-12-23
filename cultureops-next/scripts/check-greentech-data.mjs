@@ -75,6 +75,21 @@ function queryClient({ sites = [], observations = [], refreshData = { ok: true }
   assert.equal(insert.value.organization_id, "org-1");
   assert.equal(insert.value.latitude, 36.75);
   assert.equal(insert.value.longitude, 5.08);
+  assert.deepEqual(insert.value.metadata, {});
+}
+
+{
+  const { client, calls } = queryClient();
+  const data = createGreenTechData(client);
+  await data.createSite("org-1", {
+    code: "A2", name: "Verger", locationType: "farm",
+    metadata: { crop: "olivier", area_ha: 2.5, notes: "Goutte à goutte", ignored: "must not persist" },
+  });
+  const insert = calls.find(call => call.type === "insert");
+  assert.deepEqual(insert.value.metadata, { crop: "olivier", area_ha: 2.5, notes: "Goutte à goutte" });
+  await assert.rejects(data.createSite("org-1", {
+    code: "A3", name: "Bad area", metadata: { area_ha: -1 },
+  }), /surface/i);
 }
 
 {
