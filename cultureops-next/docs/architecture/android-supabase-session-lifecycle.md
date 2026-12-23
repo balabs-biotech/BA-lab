@@ -43,4 +43,4 @@ The existing Rust session adapter remains authoritative for validating a bearer 
 
 ## Current implementation boundary
 
-The repository currently has a Rust validator and a Kotlin JNI wrapper that validate an already-issued access token. It does not yet have an Android sign-in screen, refresh-token vault, refresh client, session coordinator, or logout flow. The product shell still displays placeholder domain screens. Do not describe the validator as a complete authentication system.
+The repository has a Rust validator and a Kotlin JNI wrapper for already-issued access tokens. The shared Android shell now has an AES-GCM refresh-token vault backed by Android Keystore and app-private preferences, with unit tests for save/restore, rotation, clearing, blank input and corrupted ciphertext. The vault is not yet connected to a sign-in screen, Supabase refresh client, session coordinator, or logout UI. The product shell still displays placeholder domain screens. Do not describe the validator or vault alone as a complete authentication system.
