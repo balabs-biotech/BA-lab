@@ -262,3 +262,11 @@ assert.match(i18nModule, /"ar"/, "Arabic is a supported locale");
 assert.match(i18nModule, /documentRef\.documentElement\.dir\s*=\s*locale\s*===\s*"ar"\s*\?\s*"rtl"\s*:\s*"ltr"/, "Arabic switches the document to right-to-left layout");
 assert.match(i18nModule, /storage\?\.setItem/, "the chosen language preference is persisted");
 assert.match(authApp, /from "\.\/i18n\.mjs"/, "the application imports the locale runtime");
+
+// Environmental provenance must be understandable before users interpret the data.
+assert.match(html, /data-i18n="weather\.provenance"/, "weather workspace explicitly explains the limits of gridded estimates");
+assert.match(i18nModule, /"weather\.provenance"/, "weather provenance explanation is localized");
+assert.match(androidGreenTechActivity, /R\.string\.weather_provenance_hint/, "Android explains the distinction between provider estimates and local measurements");
+assert.match(androidStringsFr, /name="weather_provenance_hint"/, "French Android weather provenance is available");
+assert.match(androidStringsEn, /name="weather_provenance_hint"/, "English Android weather provenance is available");
+assert.match(androidStringsAr, /name="weather_provenance_hint"/, "Arabic Android weather provenance is available");
