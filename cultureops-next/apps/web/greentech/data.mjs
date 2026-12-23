@@ -184,7 +184,7 @@ export function createGreenTechData(client, options = {}) {
     const category = input?.category ?? "general";
     const observedAt = input?.observedAt ?? null;
     if (!title || title.length > 120 || !description || description.length > 4000 ||
-        /[\\u0000-\\u001f\\u007f]/.test(title + description) ||
+        /[\u0000-\u001f\u007f]/.test(title + description) ||
         !["general", "crop", "soil", "water", "weather", "equipment", "other"].includes(category) ||
         !["manual", "external_llm"].includes(inputMethod)) {
       throw new TypeError("La note de terrain contient des informations invalides.");
