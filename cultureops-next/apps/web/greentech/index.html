@@ -284,7 +284,7 @@
         </section>
         <section id="observations" class="workspace-panel panel" aria-labelledby="observations-title">
           <div class="panel-heading"><div><span class="section-kicker">05 / MESURES</span><h2 id="observations-title">Météo & observations</h2></div><span class="panel-index">GT—OBS</span></div>
-          <p class="panel-description">Consultez les tendances météo de votre site. Ces informations viennent de modèles et de mesures satellitaires à grande échelle : elles ne décrivent pas exactement chaque mètre de votre terrain.</p>
+          <p class="panel-description" data-i18n="weather.provenance">NASA POWER fournit des estimations quotidiennes calculées sur une grille régionale : ce ne sont pas des mesures prises par un capteur installé sur votre exploitation. Les observations déclarées restent dans le journal de terrain ; les données satellitaires et les futurs capteurs gardent leurs propres sources.</p>
           <div class="weather-toolbar"><label>Site suivi<select id="weather-site" disabled><option value="">Aucun site disponible</option></select></label><label>Du<input id="weather-start" type="date"></label><label>Au<input id="weather-end" type="date"></label><button id="weather-load" type="button" class="auth-submit" disabled>Charger la météo</button></div>
           <p id="weather-status" role="status">Les observations NASA POWER apparaîtront après sélection d’un site géoréférencé.</p>
           <div id="weather-results" class="weather-results" aria-live="polite"></div>
