@@ -23,6 +23,7 @@ assert.match(migration, /FOREIGN KEY \(organization_id, location_id\)[\s\S]*?REF
 assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
 assert.match(migration, /private\.is_org_member\(organization_id\)/);
 assert.match(migration, /input_method IN \('manual', 'external_llm'\)/);
+assert.match(migration, /recorded_by uuid DEFAULT auth\.uid\(\)/, "field notes default to the authenticated user when written from native clients");
 assert.match(migration, /jsonb_typeof\(metadata\) = 'object'/);
 assert.doesNotMatch(migration, /environmental_observations|measurements/);
 
