@@ -17,7 +17,7 @@ class GreenTechAssistantImportTest {
     }"""
 
     @Test fun parsesSiteAndPreservesKnownContext() {
-        val site = GreenTechAssistantImport.parse(validJson).single()
+        val site = GreenTechAssistantImport.parse(validJson).sites.single()
         assertEquals("FERME-01", site.code)
         assertEquals("Ferme familiale", site.name)
         assertEquals(36.75, site.latitude!!, 0.000001)
@@ -28,7 +28,7 @@ class GreenTechAssistantImportTest {
 
     @Test fun allowsSitesWithoutCoordinates() {
         val json = """{"schema":"cultureops.greentech.assistant-import","version":1,"sites":[{"code":"S1","name":"Serre","location_type":"greenhouse"}]}"""
-        val site = GreenTechAssistantImport.parse(json).single()
+        val site = GreenTechAssistantImport.parse(json).sites.single()
         assertNull(site.latitude)
         assertNull(site.longitude)
     }
@@ -63,6 +63,39 @@ class GreenTechAssistantImportTest {
         assertThrows(IllegalArgumentException::class.java) { GreenTechAssistantImport.parse(longName) }
     }
 
+
+
+    @Test fun parsesVersionTwoFieldNotesAndSupportsExistingSiteReferences() {
+        val json = """{
+          "schema":"cultureops.greentech.assistant-import",
+          "version":2,
+          "sites":[],
+          "field_notes":[{
+            "site_code":"EXISTING-01","title":"Sol humide",
+            "description":"Le sol reste humide le lendemain de l'arrosage.",
+            "category":"soil","observed_at":"2026-12-22"
+          }]
+        }"""
+        val result = GreenTechAssistantImport.parse(json)
+        assertEquals(0, result.sites.size)
+        assertEquals(1, result.fieldNotes.size)
+        assertEquals("EXISTING-01", result.fieldNotes.single().siteCode)
+        assertEquals("soil", result.fieldNotes.single().category)
+        assertEquals("2026-12-22", result.fieldNotes.single().observedAt)
+    }
+
+    @Test fun rejectsInvalidFieldNoteCategoryDateAndEmptyPayload() {
+        val base = """{"schema":"cultureops.greentech.assistant-import","version":2,"sites":[],"field_notes":[{"site_code":"S1","title":"Note","description":"Observation"}]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            GreenTechAssistantImport.parse(base.replace("category", "category").replace("Observation", "Observation").replace("field_notes", "field_notes").replace("}]}"," ,\"category\":\"diagnosis\"}]}"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            GreenTechAssistantImport.parse(base.replace("field_notes", "field_notes").replace("}]}"," ,\"observed_at\":\"2026-99-99\"}]}"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            GreenTechAssistantImport.parse("""{"schema":"cultureops.greentech.assistant-import","version":2,"sites":[],"field_notes":[]}""")
+        }
+    }
 
     @Test fun promptIsAvailableInThreeLanguagesAndForbidsInventedData() {
         assert(GreenTechAssistantImport.prompt("fr").contains("N’invente jamais"))
