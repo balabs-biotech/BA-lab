@@ -58,7 +58,7 @@ function fakeClient({ user = null, memberships = [], authError = null, membershi
     status: "authenticated",
     email: "field@example.test",
     organizationId: "org-1",
-    message: "",
+    message: "Session vérifiée. Accès GreenTech autorisé.",
   });
   await auth.dispose();
 }
