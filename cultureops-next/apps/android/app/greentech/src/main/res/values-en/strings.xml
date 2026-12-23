@@ -123,6 +123,7 @@
     <string name="field_notes_add">Add a note</string>
     <string name="field_notes_add_title">New field note</string>
     <string name="field_notes_title_hint">Short title</string>
+    <string name="field_notes_date_hint">Observation date (optional · YYYY-MM-DD)</string>
     <string name="field_notes_description_hint">Describe what you actually observed…</string>
     <string name="field_notes_save">Save note</string>
     <string name="field_notes_required">This field is required.</string>
