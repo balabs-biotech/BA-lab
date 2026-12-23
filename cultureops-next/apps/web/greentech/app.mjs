@@ -12,7 +12,10 @@ const nodes = {
   siteStatus: $("#sites-status"), siteList: $("#sites-list"), siteSummary: $("#site-summary"),
   siteForm: $("#site-form"), weatherSite: $("#weather-site"), weatherLoad: $("#weather-load"),
   weatherStatus: $("#weather-status"), weatherResults: $("#weather-results"),
-  siteMetric: $("#metric-sites"), observationMetric: $("#metric-observations"),\n  satelliteSite: $("#satellite-site"), satelliteStart: $("#satellite-start"), satelliteEnd: $("#satellite-end"),\n  satelliteCloud: $("#satellite-cloud"), satelliteSearch: $("#satellite-search"), satelliteStatus: $("#satellite-status"),\n  satelliteScenes: $("#satellite-scenes"), ndviStatus: $("#ndvi-status"), ndviOutput: $("#ndvi-output"),
+  siteMetric: $("#metric-sites"), observationMetric: $("#metric-observations"),
+  satelliteSite: $("#satellite-site"), satelliteStart: $("#satellite-start"), satelliteEnd: $("#satellite-end"),
+  satelliteCloud: $("#satellite-cloud"), satelliteSearch: $("#satellite-search"), satelliteStatus: $("#satellite-status"),
+  satelliteScenes: $("#satellite-scenes"), ndviStatus: $("#ndvi-status"), ndviOutput: $("#ndvi-output"),
 };
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -300,7 +303,8 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
   const client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false },
   });
-  data = createGreenTechData(client, { supabaseUrl: SUPABASE_URL, publishableKey: SUPABASE_PUBLISHABLE_KEY });\n  initSatelliteDates();
+  data = createGreenTechData(client, { supabaseUrl: SUPABASE_URL, publishableKey: SUPABASE_PUBLISHABLE_KEY });
+  initSatelliteDates();
   auth = createGreenTechAuth(client, renderAuth);
 
   nodes.form.addEventListener("submit", async (event) => {
