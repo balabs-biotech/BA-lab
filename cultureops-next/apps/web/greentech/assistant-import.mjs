@@ -82,7 +82,7 @@ function cleanOptionalText(value, field) {
   if (value === undefined || value === null || value === "") return undefined;
   if (typeof value !== "string") throw new TypeError(`Le champ ${field} doit être du texte.`);
   const clean = value.trim();
-  if (clean.length > TEXT_LIMIT || /[\\u0000-\\u001f\\u007f]/.test(clean)) {
+  if (clean.length > TEXT_LIMIT || /[\u0000-\u001f\u007f]/.test(clean)) {
     throw new TypeError(`Le champ ${field} est invalide.`);
   }
   return clean || undefined;
@@ -139,7 +139,7 @@ export function parseGreenTechAssistantImport(raw) {
       }
       metadata.area_ha = area;
     }
-    if (metadata.planting_date && !/^\\d{4}-\\d{2}-\\d{2}$/.test(metadata.planting_date)) {
+    if (metadata.planting_date && !/^\d{4}-\d{2}-\d{2}$/.test(metadata.planting_date)) {
       throw new TypeError(`La date de plantation du site ${name} doit utiliser AAAA-MM-JJ.`);
     }
     return { code, name, locationType, latitude, longitude, metadata };
