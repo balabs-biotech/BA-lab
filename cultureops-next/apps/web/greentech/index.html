@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="../shared/product-shell.css">
   <style>
     :root { --product-accent: #91ad79; --product-accent-strong: #b0c891; --product-copper: #bd8a62; }
-    .workspace-panel { margin-top: 2.25rem; scroll-margin-top: 2rem; }
+\n    .plain-guide { display:grid; grid-template-columns:minmax(220px,.75fr) minmax(0,1.6fr); gap:18px 28px; margin:24px 0 20px; padding:20px; border:1px solid rgba(145,173,121,.28); background:linear-gradient(110deg,rgba(145,173,121,.08),rgba(20,29,32,.75)); }\n    .plain-guide-heading h2 { margin:7px 0; font-size:17px; font-weight:560; }\n    .plain-guide-heading p,.plain-guide-steps p,.plain-guide-note,.technical-details p { color:var(--muted); font-size:11px; line-height:1.65; }\n    .plain-guide-heading p,.plain-guide-steps p,.plain-guide-note { margin:6px 0 0; }\n    .plain-guide-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:0; padding:0; list-style:none; }\n    .plain-guide-steps li { display:flex; gap:10px; padding:12px; border:1px solid var(--line); background:rgba(8,15,17,.45); }\n    .plain-guide-steps li>span { color:var(--product-accent); font-size:10px; }\n    .plain-guide-steps strong { font-size:11px; line-height:1.5; }\n    .plain-guide-note { grid-column:1/-1; padding-top:12px; border-top:1px solid var(--line); }\n    .technical-details { margin-top:5px; }\n    .technical-details summary { color:var(--product-accent-strong); font-size:10px; cursor:pointer; }\n    .technical-details p { margin:7px 0 0; }\n    @media(max-width:850px){.plain-guide{grid-template-columns:1fr}.plain-guide-steps{grid-template-columns:1fr}}\n    .workspace-panel { margin-top: 2.25rem; scroll-margin-top: 2rem; }
     .workspace-panel [role="status"] { border-left: 2px solid var(--product-accent); padding: .8rem 1rem; }
     .auth-panel { display: grid; grid-template-columns: minmax(0,1fr) minmax(260px,.8fr); gap: 24px; align-items: center; margin: 0 0 22px; padding: 18px 20px; border: 1px solid var(--line); background: rgba(20,29,32,.88); }
     .auth-copy { display: grid; gap: 7px; }
@@ -92,12 +92,12 @@
       <div class="nav-caption">ESPACE DE TRAVAIL</div>
       <nav class="side-nav" aria-label="Sections GreenTech">
         <a class="nav-link active" href="#overview"><span class="nav-mark">01</span><span>Vue d'ensemble</span></a>
-        <a class="nav-link" href="#sites"><span class="nav-mark">02</span><span>Sites & parcelles</span></a>
-        <a class="nav-link" href="#observations"><span class="nav-mark">03</span><span>Observations</span></a>
-        <a class="nav-link" href="#satellite"><span class="nav-mark">04</span><span>Satellite & indices</span></a>
+        <a class="nav-link" href="#sites"><span class="nav-mark">02</span><span>Mes exploitations</span></a>
+        <a class="nav-link" href="#observations"><span class="nav-mark">03</span><span>Météo & observations</span></a>
+        <a class="nav-link" href="#satellite"><span class="nav-mark">04</span><span>Images satellite</span></a>
         <a class="nav-link" href="#osint"><span class="nav-mark">05</span><span>Veille OSINT</span></a>
-        <a class="nav-link" href="#devices"><span class="nav-mark">06</span><span>Capteurs</span></a>
-        <a class="nav-link" href="#history"><span class="nav-mark">07</span><span>Historique</span></a>
+        <a class="nav-link" href="#devices"><span class="nav-mark">06</span><span>Mes capteurs</span></a>
+        <a class="nav-link" href="#history"><span class="nav-mark">07</span><span>Mon journal</span></a>
       </nav>
       <div class="sidebar-bottom">
         <span class="connection-dot"></span>
@@ -117,8 +117,8 @@
           <div class="overview-copy">
             <div class="eyebrow"><span class="eyebrow-line"></span> SYSTÈMES ENVIRONNEMENTAUX <span class="eyebrow-code">GT / 001</span></div>
             <h1 id="page-title">Observer le vivant.<br><em>Comprendre le terrain.</em></h1>
-            <p class="lead">Un poste de pilotage pour relier les sites agricoles, les observations, les capteurs et les données de télédétection — avec une traçabilité claire de chaque source.</p>
-            <div class="overview-meta"><span class="meta-pill">GREEN TECH</span><span>Application autonome et indépendante</span><span class="meta-divider"></span><span>Moteur métier Rust partagé</span></div>
+            <p class="lead">Un outil simple pour suivre vos exploitations, comprendre la météo et observer l’évolution de vos cultures. Les explications techniques restent accessibles, sans être nécessaires pour commencer.</p>
+            <div class="overview-meta"><span class="meta-pill">GREEN TECH</span><span>Pour les agriculteurs et les équipes de terrain</span><span class="meta-divider"></span><span>Simple à prendre en main</span></div>
           </div>
           <div class="overview-visual" aria-hidden="true">
             <div class="visual-orbit orbit-one"></div><div class="visual-orbit orbit-two"></div>
@@ -135,11 +135,11 @@
         </section>
 
 
-        <section class="auth-panel" aria-labelledby="auth-title">
+        <section class="plain-guide" aria-labelledby="plain-guide-title"><div class="plain-guide-heading"><span class="section-kicker">POUR BIEN COMMENCER</span><h2 id="plain-guide-title">Votre suivi en trois étapes</h2><p>Pas besoin de connaissances informatiques ou satellitaires. Suivez simplement ces étapes.</p></div><ol class="plain-guide-steps"><li><span>01</span><div><strong>1. Ajouter une exploitation</strong><p>Donnez un nom à votre ferme, votre serre ou votre parcelle. Vous pourrez ajouter sa position ensuite.</p></div></li><li><span>02</span><div><strong>2. Consulter la météo</strong><p>Choisissez un site pour voir les températures, les pluies et les autres informations météo disponibles.</p></div></li><li><span>03</span><div><strong>3. Observer la végétation</strong><p>Consultez les images satellite pour repérer les changements de végétation au fil du temps.</p></div></li></ol><p class="plain-guide-note">Les données météo par satellite donnent une tendance sur une zone : elles ne remplacent pas un thermomètre ou une mesure directement dans votre parcelle.</p></section>\n\n        <section class="auth-panel" aria-labelledby="auth-title">
           <div class="auth-copy">
             <span class="section-kicker">IDENTITÉ / ACCÈS</span>
             <strong id="auth-title">Connexion à l’espace GreenTech</strong>
-            <p>La session est vérifiée auprès de Supabase. L’organisation est déterminée par les appartenances autorisées par RLS, jamais par une valeur saisie dans le navigateur.</p>
+            <details class="technical-details" aria-label="Explications techniques"><summary>Comment la connexion protège vos données</summary><p>Votre compte donne accès uniquement aux exploitations autorisées pour votre organisation. Les contrôles de sécurité sont effectués côté serveur.</p></details>
             <p id="auth-message" class="auth-message" role="status" aria-live="polite" data-state="initializing">Vérification de la session…</p>
           </div>
           <form id="auth-form" class="auth-form">
@@ -194,29 +194,29 @@
         </section>
 
         <section id="sites" class="workspace-panel panel" aria-labelledby="sites-title">
-          <div class="panel-heading"><div><span class="section-kicker">04 / REGISTRE</span><h2 id="sites-title">Sites & parcelles</h2></div><span class="panel-index">GT—LOC</span></div>
-          <p class="panel-description">Référencer les sites, leurs coordonnées, leur contexte agronomique et les unités de suivi.</p>
+          <div class="panel-heading"><div><span class="section-kicker">04 / TERRAIN</span><h2 id="sites-title">Mes exploitations</h2></div><span class="panel-index">GT—LOC</span></div>
+          <p class="panel-description">Ajoutez les fermes, serres et parcelles que vous souhaitez suivre. Commencez par un nom et un code : la position peut être renseignée plus tard.</p>
           <div id="sites-status" role="status">Connexion requise pour consulter les sites.</div>
           <div id="sites-list" class="site-list" aria-live="polite"></div>
           <form id="site-form" class="site-form" hidden>
-            <div class="site-form-heading"><strong>Enregistrer un site</strong><span>Coordonnées facultatives — saisie ou confirmation explicite.</span></div>
-            <label>Code du site<input name="code" maxlength="80" required placeholder="Ex. FERME-01"></label>
-            <label>Nom du site<input name="name" maxlength="160" required placeholder="Ex. Parcelle expérimentale"></label>
-            <label>Type<select name="locationType"><option value="farm">Exploitation</option><option value="greenhouse">Serre</option><option value="plot">Parcelle</option><option value="monitoring">Point de suivi</option><option value="other">Autre</option></select></label>
+            <div class="site-form-heading"><strong>Ajouter une exploitation ou une parcelle</strong><span>La position est facultative : vous pourrez la compléter plus tard.</span></div>
+            <label>Petit code pour le retrouver<input name="code" maxlength="80" required placeholder="Ex. FERME-01"></label>
+            <label>Nom de votre exploitation ou parcelle<input name="name" maxlength="160" required placeholder="Ex. Ferme familiale"></label>
+            <label>Que souhaitez-vous suivre ?<select name="locationType"><option value="farm">Exploitation</option><option value="greenhouse">Serre</option><option value="plot">Parcelle</option><option value="monitoring">Point de suivi</option><option value="other">Autre</option></select></label>
             <label>Latitude<input name="latitude" type="number" min="-90" max="90" step="any" placeholder="Facultatif"></label>
             <label>Longitude<input name="longitude" type="number" min="-180" max="180" step="any" placeholder="Facultatif"></label>
             <button type="submit" class="auth-submit">Enregistrer le site</button>
           </form>
         </section>
         <section id="observations" class="workspace-panel panel" aria-labelledby="observations-title">
-          <div class="panel-heading"><div><span class="section-kicker">05 / MESURES</span><h2 id="observations-title">Observations environnementales</h2></div><span class="panel-index">GT—OBS</span></div>
-          <p class="panel-description">Consigner les observations qualitatives et les mesures numériques avec leur unité, leur méthode et leur provenance.</p>
+          <div class="panel-heading"><div><span class="section-kicker">05 / MESURES</span><h2 id="observations-title">Météo & observations</h2></div><span class="panel-index">GT—OBS</span></div>
+          <p class="panel-description">Consultez les tendances météo de votre site. Ces informations viennent de modèles et de mesures satellitaires à grande échelle : elles ne décrivent pas exactement chaque mètre de votre terrain.</p>
           <div class="weather-toolbar"><label>Site suivi<select id="weather-site" disabled><option value="">Aucun site disponible</option></select></label><label>Du<input id="weather-start" type="date"></label><label>Au<input id="weather-end" type="date"></label><button id="weather-load" type="button" class="auth-submit" disabled>Charger la météo</button></div>
           <p id="weather-status" role="status">Les observations NASA POWER apparaîtront après sélection d’un site géoréférencé.</p>
           <div id="weather-results" class="weather-results" aria-live="polite"></div>
         </section>
         <section id="satellite" class="workspace-panel panel" aria-labelledby="satellite-title">
-          <div class="panel-heading"><div><span class="section-kicker">06 / TÉLÉDÉTECTION</span><h2 id="satellite-title">Satellite & indices</h2></div><span class="panel-index">GT—SAT</span></div>
+          <div class="panel-heading"><div><span class="section-kicker">06 / IMAGES</span><h2 id="satellite-title">Observer la végétation</h2></div><span class="panel-index">GT—SAT</span></div>
           <div class="satellite-toolbar">
             <label>Site géoréférencé<select id="satellite-site" disabled><option value="">Aucun site disponible</option></select></label>
             <label>Du<input id="satellite-start" type="date"></label>
