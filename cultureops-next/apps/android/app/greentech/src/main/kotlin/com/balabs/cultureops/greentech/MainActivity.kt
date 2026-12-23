@@ -1,5 +1,10 @@
 package com.balabs.cultureops.greentech
 
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.Toast
+import org.json.JSONObject
 import android.graphics.Color
 import android.graphics.BitmapFactory
 import android.content.Intent
@@ -187,6 +192,17 @@ class MainActivity : ProductShellActivity() {
             container.addView(nativeText(getString(R.string.login_to_manage), 13, MUTED, false))
             return
         }
+
+        container.addView(nativeButton(getString(R.string.assistant_copy_prompt)) {
+            val language = resources.configuration.locales[0]?.language ?: "fr"
+            val prompt = GreenTechAssistantImport.prompt(language)
+            val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("CultureOps GreenTech prompt", prompt))
+            Toast.makeText(this, getString(R.string.assistant_prompt_copied), Toast.LENGTH_LONG).show()
+        })
+        container.addView(nativeButton(getString(R.string.assistant_paste_json)) {
+            showAssistantJsonImportDialog(organizationId)
+        })
 
         container.addView(nativeText(getString(R.string.add_farm), 11, accentColor, true).apply {
             setPadding(0, dp(14), 0, dp(8))
@@ -408,6 +424,89 @@ class MainActivity : ProductShellActivity() {
     }
 
 
+
+
+    private data class AssistantImportBatch(
+        val sites: List<GreenTechSite>,
+        val imported: Int,
+        val failed: Int,
+    )
+
+    private fun showAssistantJsonImportDialog(organizationId: String) {
+        val jsonInput = nativeField(getString(R.string.assistant_json_hint)).apply {
+            setSingleLine(false)
+            minLines = 7
+            maxLines = 12
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            gravity = android.view.Gravity.TOP or android.view.Gravity.START
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(getString(R.string.assistant_json_title))
+            .setView(jsonInput)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(getString(R.string.assistant_review_title), null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val drafts = runCatching { GreenTechAssistantImport.parse(jsonInput.text.toString()) }
+                    .getOrElse {
+                        jsonInput.error = getString(R.string.assistant_import_invalid)
+                        return@setOnClickListener
+                    }
+                dialog.dismiss()
+                val summary = drafts.joinToString("\n\n") { draft ->
+                    val coordinates = if (draft.latitude != null && draft.longitude != null)
+                        "\n${draft.latitude}, ${draft.longitude}" else ""
+                    val details = draft.metadata.entries.joinToString(" · ") { "${it.key}: ${it.value}" }
+                    "${draft.name} · ${draft.code} · ${draft.locationType}${coordinates}" +
+                        if (details.isNotBlank()) "\n$details" else ""
+                }
+                AlertDialog.Builder(this)
+                    .setTitle(getString(R.string.assistant_review_title))
+                    .setMessage(summary + "\n\n" + getString(R.string.assistant_import_review))
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(getString(R.string.assistant_import_confirm)) { _, _ ->
+                        sitesStatus = getString(R.string.assistant_importing)
+                        showPage()
+                        sessionRunner.executeAuthenticated(
+                            operation = { token ->
+                                var imported = 0
+                                var failed = 0
+                                drafts.forEach { draft ->
+                                    try {
+                                        siteReader.create(
+                                            token, organizationId, draft.code, draft.name, draft.locationType,
+                                            draft.latitude, draft.longitude, JSONObject(draft.metadata),
+                                        )
+                                        imported++
+                                    } catch (_: Exception) {
+                                        failed++
+                                    }
+                                }
+                                AssistantImportBatch(siteReader.list(token, organizationId), imported, failed)
+                            },
+                        ) { result ->
+                            when (result) {
+                                is ProtectedOperationResult.Success -> {
+                                    sites = result.value.sites
+                                    sitesStatus = getString(
+                                        R.string.assistant_import_result,
+                                        result.value.imported,
+                                        result.value.failed,
+                                    )
+                                }
+                                is ProtectedOperationResult.Failure -> sitesStatus = getString(R.string.farm_save_failed)
+                                ProtectedOperationResult.SessionUnavailable -> sitesStatus = getString(R.string.session_restore)
+                            }
+                            showPage()
+                        }
+                    }
+                    .show()
+            }
+        }
+        dialog.show()
+    }
 
     private fun renderSatelliteSection(container: LinearLayout) {
         container.addView(nativeText(
