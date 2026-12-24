@@ -163,4 +163,4 @@ for (const language of ['fr','en','ar','pt']) {
 assert.ok(html.includes('class="brand-logo" src="../brand-assets/bal-logo-dark.png?v=4"'));
 assert.ok(html.includes('class="foot-brand-logo" src="../brand-assets/bal-logo-dark.png?v=3"'));
 assert.doesNotMatch(html, /bal-biotechnologie-appliquee\.svg/);
-assert.match(html, /class="foot-home-copy"/);
+assert.ok(!html.includes('foot-home-copy'),'Retired duplicate footer copy must stay out of the public markup');
