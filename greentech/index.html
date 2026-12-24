@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="fr" data-product="greentech" data-domain="greentech" data-ui-version="greentech-console-1">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1114">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh; connect-src 'self' https://axcouwiodqsauwnsiotn.supabase.co; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="description" content="CultureOps GreenTech — console de pilotage environnemental, sites agricoles et télédétection.">
+  <title>CultureOps GreenTech</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="stylesheet" href="../shared/product-shell.css">
+  <style>
+    :root { --product-accent: #91ad79; --product-accent-strong: #b0c891; --product-copper: #bd8a62; }
+
+
+    .assistant-import { display:grid; gap:12px; margin:18px 0; padding:16px; border:1px solid rgba(145,173,121,.3); background:rgba(8,15,17,.42); }
+    .assistant-import h3 { margin:0; color:var(--ivory); font-size:13px; font-weight:600; }
+    .assistant-import p,.assistant-import small { margin:0; color:var(--muted); font-size:10px; line-height:1.6; }
+    .assistant-import textarea { width:100%; min-height:116px; resize:vertical; border:1px solid var(--line); border-radius:0; padding:10px; background:#0e1719; color:var(--ivory); font:inherit; font-size:11px; line-height:1.5; }
+    .assistant-import .assistant-json { min-height:170px; direction:ltr; text-align:left; unicode-bidi:plaintext; }
+    .assistant-import .assistant-prompt { min-height:140px; }
+    .assistant-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .assistant-actions button { min-height:34px; border:1px solid rgba(145,173,121,.42); padding:0 12px; background:rgba(145,173,121,.09); color:var(--product-accent-strong); font:inherit; font-size:10px; cursor:pointer; }
+    .assistant-actions button:disabled { opacity:.45; cursor:not-allowed; }
+    .assistant-preview { display:grid; gap:6px; padding:10px; border-inline-start:2px solid var(--product-accent); background:rgba(145,173,121,.05); color:var(--muted); font-size:10px; line-height:1.6; }
+    .assistant-preview strong { color:var(--ivory); }
+
+    .future-workspaces { margin:18px 0; border:1px solid var(--line); background:rgba(8,15,17,.34); }
+    .future-workspaces > summary { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 16px; align-items:center; padding:16px 18px; cursor:pointer; list-style:none; }
+    .future-workspaces > summary::-webkit-details-marker { display:none; }
+    .future-workspaces > summary::after { content:"＋"; grid-column:2; grid-row:1 / span 3; color:var(--product-accent); font-size:20px; }
+    .future-workspaces[open] > summary::after { content:"−"; }
+    .future-workspaces > summary strong { color:var(--ivory); font-size:13px; font-weight:600; }
+    .future-workspaces > summary > span:last-of-type { color:var(--muted); font-size:11px; line-height:1.5; }
+    .future-workspaces-content { display:grid; gap:12px; padding:0 12px 12px; }
+    .future-workspaces-content .workspace-panel { margin:0; }
+    @media(max-width:560px){.future-workspaces > summary{padding:14px;}.future-workspaces > summary > span:last-of-type{grid-column:1/-1}.future-workspaces-content{padding:0 8px 8px}}
+
+    .plain-guide { display:grid; grid-template-columns:minmax(220px,.75fr) minmax(0,1.6fr); gap:18px 28px; margin:24px 0 20px; padding:20px; border:1px solid rgba(145,173,121,.28); background:linear-gradient(110deg,rgba(145,173,121,.08),rgba(20,29,32,.75)); }
+    .plain-guide-heading h2 { margin:7px 0; font-size:17px; font-weight:560; }
+    .plain-guide-heading p,.plain-guide-steps p,.plain-guide-note,.technical-details p { color:var(--muted); font-size:11px; line-height:1.65; }
+    .plain-guide-heading p,.plain-guide-steps p,.plain-guide-note { margin:6px 0 0; }
+    .plain-guide-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:0; padding:0; list-style:none; }
+    .plain-guide-steps li { display:flex; gap:10px; padding:12px; border:1px solid var(--line); background:rgba(8,15,17,.45); }
+    .plain-guide-steps li>span { color:var(--product-accent); font-size:10px; }
+    .plain-guide-steps strong { font-size:11px; line-height:1.5; }
+    .plain-guide-note { grid-column:1/-1; padding-top:12px; border-top:1px solid var(--line); }
+    .technical-details { margin-top:5px; }
+    .technical-details summary { color:var(--product-accent-strong); font-size:10px; cursor:pointer; }
+    .technical-details p { margin:7px 0 0; }
+    @media(max-width:850px){.plain-guide{grid-template-columns:1fr}.plain-guide-steps{grid-template-columns:1fr}}
+
+    .language-picker { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:9px; }
+    .language-picker select { width:108px; max-width:100%; min-width:0; min-height:30px; border:1px solid var(--line); border-radius:0; padding:0 8px; background:#0e1719; color:var(--ivory); font:inherit; font-size:10px; }
+    [dir="rtl"] .plain-guide, [dir="rtl"] .auth-panel, [dir="rtl"] .workspace { text-align:right; }
+    [dir="rtl"] .workspace-panel [role="status"], [dir="rtl"] .status-banner { border-left:0; border-right:2px solid var(--product-accent); }
+    [dir="rtl"] .side-nav, [dir="rtl"] .sidebar { text-align:right; }
+    .workspace-panel { margin-top: 2.25rem; scroll-margin-top: 2rem; }
+    .workspace-panel [role="status"] { border-left: 2px solid var(--product-accent); padding: .8rem 1rem; }
+    .auth-panel { display: grid; grid-template-columns: minmax(0,1fr) minmax(260px,.8fr); gap: 24px; align-items: center; margin: 0 0 22px; padding: 18px 20px; border: 1px solid var(--line); background: rgba(20,29,32,.88); }
+    .auth-copy { display: grid; gap: 7px; }
+    .auth-copy strong { font-size: 12px; font-weight: 620; }
+    .auth-copy p, .auth-message { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.6; }
+    .auth-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; }
+    .auth-field { display: grid; gap: 5px; color: #9da89f; font-size: 8px; letter-spacing: .08em; }
+    .auth-field input { width: 100%; min-width: 0; min-height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 0; outline: none; background: #0e1719; color: var(--ivory); font: inherit; font-size: 11px; }
+    .auth-field input:focus-visible { border-color: var(--product-accent); }
+    .auth-submit, .auth-logout { min-height: 36px; padding: 0 12px; border: 1px solid rgba(145,173,121,.42); border-radius: 0; background: rgba(145,173,121,.09); color: var(--product-accent-strong); font: inherit; font-size: 9px; cursor: pointer; }
+    .auth-identity { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+    .auth-identity[hidden], .auth-form[hidden] { display: none; }
+    .auth-message[data-state="error"] { color: #d3a183; }
+    .auth-message[data-state="authenticated"] { color: var(--product-accent-strong); }
+    @media (max-width: 850px) { .auth-panel { grid-template-columns: 1fr; } .auth-identity { justify-content: flex-start; } }
+    @media (max-width: 560px) { .auth-form { grid-template-columns: 1fr; } .auth-submit, .auth-logout { width: 100%; } }
+    .site-form[hidden] { display: none; }
+    .site-actions { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+    .coordinate-form { grid-column: 1/-1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)) auto; gap: 10px; align-items: end; padding-top: 12px; border-top: 1px solid var(--line); }
+    .coordinate-form[hidden] { display: none; }
+    .coordinate-form label { display: grid; gap: 5px; color: var(--muted); font-size: 9px; }
+    .coordinate-form input { width: 100%; min-height: 34px; border: 1px solid var(--line); padding: 0 8px; background: #0e1719; color: var(--ivory); font: inherit; }
+    .coordinate-feedback { grid-column: 1/-1; margin: 0; color: var(--muted); font-size: 9px; }
+    @media(max-width:650px){.coordinate-form{grid-template-columns:1fr}}
+
+    .site-list { display: grid; gap: 8px; margin-top: 14px; }
+    .site-record { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); background: rgba(8,15,17,.55); }
+    .site-record strong { display: block; color: var(--ivory); font-size: 11px; }
+    .site-record small { display: block; margin-top: 5px; color: var(--muted); font-size: 9px; }
+    .site-record button { align-self: center; border: 1px solid var(--line); padding: 7px 10px; background: transparent; color: var(--product-accent-strong); font: inherit; font-size: 9px; cursor: pointer; }
+    .site-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+    .site-form[hidden] { display: none; }
+    .site-form-heading { grid-column: 1/-1; display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+    .site-form-heading strong { color: var(--ivory); font-size: 11px; }
+    .site-form-heading span { color: var(--muted); font-size: 9px; }
+    .site-form label,.weather-toolbar label { display: grid; gap: 6px; color: #9da89f; font-size: 9px; }
+    .site-form input,.site-form select,.weather-toolbar select { width: 100%; min-height: 36px; border: 1px solid var(--line); border-radius: 0; padding: 0 9px; background: #0e1719; color: var(--ivory); font: inherit; font-size: 10px; }
+    .site-form button { align-self: end; }
+    .weather-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 16px 0; }
+    .weather-toolbar label { min-width: min(100%,260px); }
+    .weather-results { overflow-x: auto; }
+    .weather-table { width: 100%; border-collapse: collapse; font-size: 10px; }
+    .weather-table th,.weather-table td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+    .weather-table th { color: var(--muted); font-weight: 500; font-size: 8px; letter-spacing: .08em; }
+    .weather-table td { color: var(--ivory); }
+    .weather-table td:last-child { color: var(--muted); }
+    @media(max-width:650px){.site-form{grid-template-columns:1fr}.site-form-heading{display:grid}.site-record{grid-template-columns:1fr}.site-record button{justify-self:start}}
+    .satellite-toolbar { display: grid; grid-template-columns: minmax(170px,1.3fr) repeat(3,minmax(105px,.7fr)) auto; gap: 10px; align-items: end; margin: 18px 0; }
+    .satellite-toolbar label { display: grid; gap: 6px; color: #9da89f; font-size: 9px; }
+    .satellite-toolbar input,.satellite-toolbar select { width: 100%; min-height: 36px; border: 1px solid var(--line); border-radius: 0; padding: 0 8px; background: #0e1719; color: var(--ivory); font: inherit; font-size: 10px; }
+    .scene-list { display: grid; gap: 8px; margin: 14px 0; }
+    .scene-record { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); background: rgba(8,15,17,.55); }
+    .scene-record strong { display: block; color: var(--ivory); font-size: 11px; }
+    .scene-record small { display: block; margin-top: 5px; color: var(--muted); font-size: 9px; }
+    .scene-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .scene-actions a,.scene-actions button { border: 1px solid var(--line); padding: 7px 9px; background: transparent; color: var(--product-accent-strong); font: inherit; font-size: 9px; text-decoration: none; cursor: pointer; }
+    .scene-actions button:disabled { opacity: .5; cursor: wait; }
+    .ndvi-output { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(180px,.7fr); gap: 18px; align-items: start; margin-top: 12px; }
+    .ndvi-output img { display: block; width: 100%; max-height: 420px; object-fit: contain; background: #0b1114; border: 1px solid var(--line); }
+    .ndvi-stats { display: grid; gap: 8px; color: var(--muted); font-size: 10px; }
+    .ndvi-stats strong { color: var(--ivory); font-size: 19px; font-weight: 550; }
+    .ndvi-status { margin-top: 14px; }
+    @media(max-width:850px){.satellite-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.ndvi-output{grid-template-columns:1fr}}
+    @media(max-width:560px){.satellite-toolbar{grid-template-columns:1fr}.scene-record{grid-template-columns:1fr}}
+
+
+
+  
+    .field-journal{margin-top:2rem;padding-top:1.5rem;border-top:1px solid var(--line,#344044);display:grid;gap:1rem}
+    .field-journal .panel-heading{margin-bottom:0}
+    .field-journal form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem}
+    .field-journal form label{display:grid;gap:.4rem;min-width:0}
+    .field-journal form label:nth-last-of-type(1){grid-column:1/-1}
+    .field-journal textarea{min-height:6rem;resize:vertical}
+    .field-journal form button{justify-self:start}
+    .field-note-list{display:grid;gap:.75rem}
+    .field-note-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+    .field-note-filters label{display:grid;gap:.35rem;min-width:0}
+    .field-note-filters select{width:100%;min-width:0}
+    @media(max-width:640px){.field-note-filters{grid-template-columns:1fr}}
+    .field-note-record{padding:1rem;border:1px solid var(--line,#344044);border-radius:.6rem;background:rgba(255,255,255,.02)}
+    .field-note-heading{display:flex;justify-content:space-between;gap:1rem;align-items:baseline}
+    .field-note-heading small,.field-note-provenance{color:var(--muted,#a5b0ad);font-size:.78rem}
+    .field-note-origin{display:inline-flex;width:max-content;max-width:100%;margin-top:.65rem;padding:.22rem .5rem;border:1px solid var(--line,#344044);border-radius:999px;font-size:.72rem;line-height:1.4}
+    .field-note-origin--manual{color:var(--ivory,#eee8d8);border-color:rgba(194,177,132,.35)}
+    .field-note-origin--external{color:var(--product-accent-strong,#b7cc9d);border-color:rgba(145,173,121,.5)}
+    .field-note-record p{margin:.6rem 0;white-space:pre-wrap}
+    .environmental-timeline{margin-top:1.4rem;padding-top:1.2rem;border-top:1px solid var(--line,#344044)}
+    .environmental-timeline .subpanel-heading{margin-bottom:.8rem}
+    .environmental-timeline .subpanel-heading h3{margin:0 0 .35rem;font-size:1.05rem}
+    .environmental-timeline-list{display:grid;gap:.7rem;margin-top:.8rem}
+    .timeline-entry{display:grid;gap:.35rem;padding:.9rem 1rem;border:1px solid var(--line,#344044);border-inline-start:3px solid var(--product-accent,#82976d);border-radius:.55rem;background:rgba(255,255,255,.02)}
+    .timeline-entry--weather{border-inline-start-color:var(--copper,#b58b61)}
+    .timeline-entry--satellite_scene{border-inline-start-color:var(--patina-gold,#b69b67)}
+    .timeline-source-link{width:max-content;color:var(--product-accent,#c4b27a);font-size:.82rem;text-underline-offset:.2em}
+    .timeline-entry-heading{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;align-items:center;color:var(--muted,#a5b0ad);font-size:.78rem}
+    .timeline-source{padding:.18rem .45rem;border:1px solid var(--line,#344044);border-radius:999px}
+    .timeline-entry p{margin:.15rem 0;white-space:pre-wrap}
+    .timeline-value{font-size:1.1rem;font-variant-numeric:tabular-nums}
+    .timeline-category,.timeline-date-note{color:var(--muted,#a5b0ad);font-size:.78rem}
+    .timeline-date-note{font-style:italic}
+    @media(max-width:640px){.timeline-entry-heading{align-items:flex-start;flex-direction:column}}
+    @media(max-width:640px){.field-journal form{grid-template-columns:1fr}.field-journal form label:nth-last-of-type(1){grid-column:auto}}
+
+
+    /* Workspace navigation: one focused panel at a time, without a long stacked page. */
+    html[data-product="greentech"] .workspace-panel[hidden] { display: none !important; }
+    html[data-product="greentech"] .workspace-panel:not([hidden]) { margin-top: 0; }
+    html[data-product="greentech"] #main-content > .workspace-panel {
+      max-width: 100%;
+      min-width: 0;
+    }
+    @media (min-width: 1100px) {
+      html[data-product="greentech"] #main-content > .workspace-panel:not([hidden]) {
+        grid-column: 1 / -1;
+      }
+    }
+    /* GreenTech desktop: use the available width instead of stacking every workspace. */
+    @media (min-width: 1100px) {
+      html[data-product="greentech"] #main-content {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-areas:
+          "overview overview"
+          "guide guide"
+          "auth auth"
+          "status status"
+          "metrics metrics"
+          "sites observations"
+          "satellite history"
+          "future future"
+          "footer footer";
+        align-items: start;
+        column-gap: 16px;
+        row-gap: 14px;
+      }
+      html[data-product="greentech"] #main-content > .overview { grid-area: overview; }
+      html[data-product="greentech"] #main-content > .plain-guide { grid-area: guide; }
+      html[data-product="greentech"] #main-content > .auth-panel { grid-area: auth; }
+      html[data-product="greentech"] #main-content > .status-banner { grid-area: status; }
+      html[data-product="greentech"] #main-content > .metrics-section { grid-area: metrics; }
+      html[data-product="greentech"] #main-content > #sites { grid-area: sites; }
+      html[data-product="greentech"] #main-content > #observations { grid-area: observations; }
+      html[data-product="greentech"] #main-content > #satellite { grid-area: satellite; }
+      html[data-product="greentech"] #main-content > #history { grid-area: history; }
+      html[data-product="greentech"] #main-content > .future-workspaces { grid-area: future; }
+      html[data-product="greentech"] #main-content > .footer { grid-area: footer; }
+      html[data-product="greentech"] #main-content > #sites,
+      html[data-product="greentech"] #main-content > #observations,
+      html[data-product="greentech"] #main-content > #satellite,
+      html[data-product="greentech"] #main-content > #history {
+        min-width: 0;
+        margin-top: 0;
+      }
+    }
+    @media (min-width: 721px) and (max-width: 1099px) {
+      html[data-product="greentech"] #main-content > #sites,
+      html[data-product="greentech"] #main-content > #observations {
+        width: 100%;
+      }
+    }
+    @media (max-width: 1099px) {
+      html[data-product="greentech"] #main-content {
+        display: block;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content" data-i18n="a11y.skipToContent">Aller au contenu principal</a>
+  <div class="app-frame">
+    <aside class="sidebar" aria-label="Navigation GreenTech">
+      <a class="brand" href="#overview" aria-label="CultureOps GreenTech, accueil">
+        <img src="icon.svg" alt="">
+        <span><span class="brand-name">CultureOps</span><span class="brand-kind">GreenTech / 03</span></span>
+      </a>
+      <div class="sidebar-rule"></div>
+      <div class="nav-caption" data-i18n="nav.caption">ESPACE DE TRAVAIL</div>
+      <nav class="side-nav" aria-label="Sections GreenTech">
+        <a class="nav-link active" href="#overview"><span class="nav-mark">01</span><span data-i18n="nav.overview">Vue d'ensemble</span></a>
+        <a class="nav-link" href="#sites"><span class="nav-mark">02</span><span data-i18n="nav.sites">Mes exploitations</span></a>
+        <a class="nav-link" href="#observations"><span class="nav-mark">03</span><span data-i18n="nav.weather">Météo & observations</span></a>
+        <a class="nav-link" href="#satellite"><span class="nav-mark">04</span><span data-i18n="nav.satellite">Images satellite</span></a>
+        <a class="nav-link" href="#history"><span class="nav-mark">05</span><span data-i18n="nav.history">Mon journal</span></a>
+      </nav>
+      <div class="sidebar-bottom">
+        <span class="connection-dot"></span>
+        <span>Interface locale</span>
+        <span class="sidebar-version">NEXT / 01</span>
+      </div>
+    </aside>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="breadcrumb"><span>BA LABS</span><span class="crumb-sep">/</span><span>CULTUREOPS</span><span class="crumb-sep">/</span><strong>GREENTECH</strong></div>
+        <div class="topbar-right"><label class="language-picker"><span data-i18n="language.label">Langue</span><select id="language-select" data-i18n-aria="language.selectAriaLabel" aria-label="Choisir la langue"><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option><option value="tzm" disabled>Tamazight (latin)</option></select></label><span class="environment-label">ENVIRONNEMENT</span><span id="connection-state" class="connection-state"><i></i> Connexion requise</span></div>
+      </header>
+
+      <main id="main-content" class="workspace" tabindex="-1">
+        <section id="overview" class="overview" aria-labelledby="page-title">
+          <div class="overview-copy">
+            <div class="eyebrow"><span class="eyebrow-line"></span> SYSTÈMES ENVIRONNEMENTAUX <span class="eyebrow-code">GT / 001</span></div>
+            <h1 id="page-title">Observer le vivant.<br><em>Comprendre le terrain.</em></h1>
+            <p class="lead" data-i18n="overview.lead">Un outil simple pour suivre vos exploitations, comprendre la météo et observer l’évolution de vos cultures. Les explications techniques restent accessibles, sans être nécessaires pour commencer.</p>
+            <div class="overview-meta"><span class="meta-pill">GREEN TECH</span><span>Application autonome pour les agriculteurs et les équipes de terrain</span><span class="meta-divider"></span><span>Simple à prendre en main</span></div>
+          </div>
+          <div class="overview-visual" aria-hidden="true">
+            <div class="visual-orbit orbit-one"></div><div class="visual-orbit orbit-two"></div>
+            <svg viewBox="0 0 360 260" role="presentation">
+              <defs><linearGradient id="leafFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a8c88c" stop-opacity=".3"/><stop offset="1" stop-color="#6c8d5b" stop-opacity=".02"/></linearGradient></defs>
+              <path d="M180 224 C112 180 75 124 102 62 C159 54 224 83 241 140 C252 181 220 211 180 224Z" fill="url(#leafFill)" stroke="#91ad79" stroke-width="1.4"/>
+              <path d="M180 224 C177 168 160 111 102 62 M178 192 C142 163 125 133 119 104 M183 178 C207 148 222 119 228 96 M166 157 C145 143 130 124 121 107 M193 153 C211 133 224 115 231 98" fill="none" stroke="#91ad79" stroke-opacity=".7" stroke-width="1.2"/>
+              <path d="M180 224 L180 247" stroke="#bd8a62" stroke-width="1.5"/>
+              <circle cx="180" cy="224" r="3" fill="#bd8a62"/>
+              <circle cx="102" cy="62" r="3" fill="#91ad79"/><circle cx="241" cy="140" r="3" fill="#91ad79"/>
+            </svg>
+            <span class="visual-caption">FIELD SIGNAL / BOTANICAL SYSTEMS</span>
+          </div>
+        </section>
+
+
+        <section class="plain-guide" aria-labelledby="plain-guide-title"><div class="plain-guide-heading"><span class="section-kicker" data-i18n="guide.kicker">POUR BIEN COMMENCER</span><h2 id="plain-guide-title" data-i18n="guide.title">Votre suivi en trois étapes</h2><p data-i18n="guide.intro">Pas besoin de connaissances informatiques ou satellitaires. Suivez simplement ces étapes.</p></div><ol class="plain-guide-steps"><li><span>01</span><div><strong data-i18n="guide.step1.title">1. Ajouter une exploitation</strong><p data-i18n="guide.step1.body">Donnez un nom à votre ferme, votre serre ou votre parcelle. Vous pourrez ajouter sa position ensuite.</p></div></li><li><span>02</span><div><strong data-i18n="guide.step2.title">2. Consulter la météo</strong><p data-i18n="guide.step2.body">Choisissez un site pour voir les températures, les pluies et les autres informations météo disponibles.</p></div></li><li><span>03</span><div><strong data-i18n="guide.step3.title">3. Observer la végétation</strong><p data-i18n="guide.step3.body">Consultez les images satellite pour repérer les changements de végétation au fil du temps.</p></div></li></ol><p class="plain-guide-note" data-i18n="guide.note">Les données météo par satellite donnent une tendance sur une zone : elles ne remplacent pas un thermomètre ou une mesure directement dans votre parcelle.</p></section>
+
+        <section class="auth-panel" aria-labelledby="auth-title">
+          <div class="auth-copy">
+            <span class="section-kicker">IDENTITÉ / ACCÈS</span>
+            <strong id="auth-title" data-i18n="auth.title">Connexion à l’espace GreenTech</strong>
+            <details class="technical-details" aria-label="Explications techniques"><summary>Comment la connexion protège vos données</summary><p>Votre compte donne accès uniquement aux exploitations autorisées pour votre organisation. Les contrôles de sécurité sont effectués côté serveur.</p></details>
+            <p id="auth-message" class="auth-message" role="status" aria-live="polite" tabindex="-1" data-state="initializing">Vérification de la session…</p>
+          </div>
+          <form id="auth-form" class="auth-form">
+            <label class="auth-field"><span data-i18n="auth.email">ADRESSE E-MAIL</span>
+              <input name="email" type="email" autocomplete="username" required>
+            </label>
+            <label class="auth-field"><span data-i18n="auth.password">MOT DE PASSE</span>
+              <input name="password" type="password" autocomplete="current-password" required>
+            </label>
+            <button class="auth-submit" type="submit" data-i18n="auth.signin">Se connecter</button>
+          </form>
+          <div id="auth-identity" class="auth-identity" hidden>
+            <span id="auth-account" class="auth-message"></span>
+            <button id="auth-logout" class="auth-logout" type="button">Se déconnecter</button>
+          </div>
+        </section>
+
+        <div class="status-banner" role="status">
+          <span class="status-icon">i</span>
+          <div><strong id="workspace-status-title">Espace GreenTech sécurisé</strong><span id="workspace-status-copy">Connectez-vous pour charger les sites et les données environnementales autorisées par votre organisation.</span></div>
+          <span class="status-tag">PREVIEW</span>
+        </div>
+
+        <section class="metrics-section" aria-label="Indicateurs du périmètre">
+          <div class="section-heading"><div><span class="section-kicker">SYNTHÈSE / ÉTAT DU PÉRIMÈTRE</span><h2>Vue opérationnelle</h2></div><span class="section-aside">Valeurs en attente de synchronisation</span></div>
+          <div class="metric-grid">
+            <article class="metric-card"><div class="metric-top"><span>SITES RÉFÉRENCÉS</span><span class="metric-symbol">⌖</span></div><div id="metric-sites" class="metric-value">—</div><div class="metric-foot">Registre géographique</div></article>
+            <article class="metric-card"><div class="metric-top"><span>OBSERVATIONS</span><span class="metric-symbol">◌</span></div><div id="metric-observations" class="metric-value">—</div><div class="metric-foot">Données NASA POWER chargées</div></article>
+          </div>
+        </section>
+
+        <section id="sites" class="workspace-panel panel" aria-labelledby="sites-title">
+          <div class="panel-heading"><div><span class="section-kicker">02 / TERRAIN</span><h2 id="sites-title">Mes exploitations</h2></div><span class="panel-index">GT—LOC</span></div>
+          <p class="panel-description">Ajoutez les fermes, serres et parcelles que vous souhaitez suivre. Commencez par un nom et un code : la position peut être renseignée plus tard.</p>
+          <div id="sites-status" role="status" tabindex="-1" aria-live="polite">Connexion requise pour consulter les sites.</div>
+          <div id="sites-list" class="site-list" aria-live="polite"></div>
+          <form id="site-form" class="site-form" hidden>
+            <div class="site-form-heading"><strong>Ajouter une exploitation ou une parcelle</strong><span>La position est facultative : vous pourrez la compléter plus tard.</span></div>
+            <label>Petit code pour le retrouver<input name="code" maxlength="80" required placeholder="Ex. FERME-01"></label>
+            <label>Nom de votre exploitation ou parcelle<input name="name" maxlength="160" required placeholder="Ex. Ferme familiale"></label>
+            <label>Que souhaitez-vous suivre ?<select name="locationType"><option value="farm">Exploitation</option><option value="greenhouse">Serre</option><option value="plot">Parcelle</option><option value="monitoring">Point de suivi</option><option value="other">Autre</option></select></label>
+            <label>Latitude<input name="latitude" type="number" min="-90" max="90" step="any" placeholder="Facultatif"></label>
+            <label>Longitude<input name="longitude" type="number" min="-180" max="180" step="any" placeholder="Facultatif"></label>
+            <button type="submit" class="auth-submit">Enregistrer le site</button>
+          </form>
+          <div class="assistant-import" aria-labelledby="assistant-import-title">
+            <h3 id="assistant-import-title" data-i18n="assistant.title">Décrire mes exploitations avec un assistant IA</h3>
+            <p data-i18n="assistant.intro">Vous pouvez parler normalement à ChatGPT, Gemini ou un autre assistant. Copiez le prompt, décrivez votre ferme, puis collez ici le JSON qu’il vous donnera.</p>
+            <div class="assistant-actions">
+              <button id="assistant-copy-prompt" type="button" data-i18n="assistant.copyPrompt">Copier le prompt</button>
+            </div>
+            <label class="auth-field"><span data-i18n="assistant.promptLabel">Prompt à copier si le bouton ne fonctionne pas</span>
+              <textarea id="assistant-prompt" class="assistant-prompt" readonly spellcheck="false"></textarea>
+            </label>
+            <label class="auth-field"><span data-i18n="assistant.jsonLabel">Coller ici la réponse JSON de votre assistant</span>
+              <textarea id="assistant-json" class="assistant-json" spellcheck="false" autocomplete="off" placeholder='{"schema":"cultureops.greentech.assistant-import","version":1,"sites":[]}'></textarea>
+            </label>
+            <div class="assistant-actions">
+              <button id="assistant-validate" type="button" data-i18n="assistant.validate">Vérifier le JSON</button>
+              <button id="assistant-import" type="button" disabled data-i18n="assistant.import">Importer les exploitations</button>
+            </div>
+            <div id="assistant-preview" class="assistant-preview" role="status" aria-live="polite" tabindex="-1" data-i18n="assistant.previewEmpty">Aucune donnée vérifiée pour le moment.</div>
+            <small data-i18n="assistant.review">L’importation ne se fait jamais automatiquement : vous confirmez avant chaque enregistrement.</small>
+          </div>
+        </section>
+        <section id="observations" class="workspace-panel panel" aria-labelledby="observations-title">
+          <div class="panel-heading"><div><span class="section-kicker">03 / MESURES</span><h2 id="observations-title">Météo & observations</h2></div><span class="panel-index">GT—OBS</span></div>
+          <p class="panel-description" data-i18n="weather.provenance">NASA POWER fournit des estimations quotidiennes calculées sur une grille régionale : ce ne sont pas des mesures prises par un capteur installé sur votre exploitation. Les observations déclarées restent dans le journal de terrain ; les données satellitaires et les futurs capteurs gardent leurs propres sources.</p>
+          <div class="weather-toolbar"><label>Site suivi<select id="weather-site" disabled><option value="">Aucun site disponible</option></select></label><label>Du<input id="weather-start" type="date"></label><label>Au<input id="weather-end" type="date"></label><button id="weather-load" type="button" class="auth-submit" disabled>Charger la météo</button></div>
+          <p id="weather-status" role="status" aria-live="polite" tabindex="-1">Les observations NASA POWER apparaîtront après sélection d’un site géoréférencé.</p>
+          <div id="weather-results" class="weather-results" aria-live="polite"></div>
+          <section class="environmental-timeline" aria-labelledby="timeline-title">
+            <div class="subpanel-heading">
+              <div><h3 id="timeline-title" data-i18n="timeline.title">Chronologie environnementale</h3>
+                <p class="panel-description" data-i18n="timeline.intro">Une vue datée qui rassemble les déclarations du terrain et les estimations météo externes, sans confondre leurs origines.</p></div>
+            </div>
+            <div class="weather-toolbar">
+              <label><span data-i18n="timeline.site">Site de la chronologie</span><select id="timeline-site" disabled><option value="">Aucun site disponible</option></select></label>
+              <button id="timeline-load" type="button" class="auth-submit" disabled data-i18n="timeline.load">Actualiser la chronologie</button>
+            </div>
+            <p id="timeline-status" role="status" aria-live="polite" tabindex="-1"></p>
+            <div id="timeline-list" class="environmental-timeline-list" aria-live="polite"></div>
+          </section>
+
+        </section>
+        <section id="satellite" class="workspace-panel panel" aria-labelledby="satellite-title">
+          <div class="panel-heading"><div><span class="section-kicker">04 / IMAGES</span><h2 id="satellite-title">Observer la végétation</h2></div><span class="panel-index">GT—SAT</span></div>
+          <div class="satellite-toolbar">
+            <label>Site géoréférencé<select id="satellite-site" disabled><option value="">Aucun site disponible</option></select></label>
+            <label>Du<input id="satellite-start" type="date"></label>
+            <label>Au<input id="satellite-end" type="date"></label>
+            <label>Nuages max.<select id="satellite-cloud"><option value="20">20 %</option><option value="40">40 %</option><option value="60">60 %</option><option value="80" selected>80 %</option></select></label>
+            <button id="satellite-search" type="button" class="auth-submit" disabled>Rechercher les scènes</button>
+          </div>
+          <p id="satellite-status" role="status" aria-live="polite" tabindex="-1">Choisissez un site géoréférencé puis recherchez les acquisitions Sentinel-2 L2A disponibles.</p>
+          <div id="satellite-scenes" class="scene-list" aria-live="polite"></div>
+          <div id="ndvi-status" role="status" aria-live="polite" tabindex="-1" class="ndvi-status">L’aperçu NDVI sera calculé à la demande pour une date d’acquisition.</div>
+          <div id="ndvi-output" class="ndvi-output" aria-live="polite"></div>
+          <p class="panel-description">La recherche Copernicus fournit des métadonnées de scènes. L’aperçu NDVI est un calcul séparé sur une fenêtre d’étude approximative autour du point du site (environ 1,1 km), pas une délimitation de parcelle ni une mesure de rendement.</p>
+        </section>
+        <details class="future-workspaces">
+          <summary>
+            <span class="section-kicker" data-i18n="roadmap.kicker">EN DÉVELOPPEMENT</span>
+            <strong data-i18n="roadmap.title">Modules complémentaires en préparation</strong>
+            <span data-i18n="roadmap.summary">Veille et instrumentation — ouvrir pour consulter leur état.</span>
+          </summary>
+          <div class="future-workspaces-content">
+        <section id="osint" class="workspace-panel panel" aria-labelledby="osint-title">
+          <div class="panel-heading"><div><span class="section-kicker">07 / SOURCES EXTERNES</span><h2 id="osint-title">Veille OSINT</h2></div><span class="panel-index">GT—INT</span></div>
+          <p class="panel-description">Qualifier les sources externes, leur date, leur fiabilité et leur relation avec un site ou une observation.</p>
+          <p role="status">Le catalogue de sources et les archives OSINT restent à intégrer.</p>
+        </section>
+        <section id="devices" class="workspace-panel panel" aria-labelledby="devices-title">
+          <div class="panel-heading"><div><span class="section-kicker">08 / INSTRUMENTATION</span><h2 id="devices-title">Capteurs & appareils</h2></div><span class="panel-index">GT—IOT</span></div>
+          <p class="panel-description">Déclarer les capteurs, leurs paramètres, leur site d’installation et leur cycle de vie.</p>
+          <p role="status">Aucun appareil n’est chargé. Les relevés ne seront acceptés qu’avec une provenance et une configuration valides.</p>
+        </section>
+          </div>
+        </details>
+        <section id="history" class="workspace-panel panel" aria-labelledby="history-title">
+          <div class="panel-heading"><div><span class="section-kicker">05 / TRAÇABILITÉ</span><h2 id="history-title">Historique environnemental</h2></div><span class="panel-index">GT—LOG</span></div>
+          <p class="panel-description">Retrouvez les observations déclarées sur chaque exploitation. Les mesures météo et les données satellite restent consultables dans leurs espaces dédiés, avec leur propre provenance.</p>
+          <div id="field-journal" class="field-journal">
+            <div class="panel-heading"><div><h3 data-i18n="fieldNotes.title">Journal de terrain</h3></div><span class="panel-index">GT—NOTE</span></div>
+            <p class="panel-description" data-i18n="fieldNotes.intro">Notez ce que vous observez réellement sur le terrain. Ces notes restent distinctes des mesures des capteurs et des estimations satellite.</p>
+            <form id="field-note-form" class="site-form">
+              <label><span data-i18n="fieldNotes.site">Exploitation ou parcelle</span><select id="field-note-site" name="siteId" required disabled><option value="">Aucun site disponible</option></select></label>
+              <label><span data-i18n="fieldNotes.noteTitle">Titre de l’observation</span><input id="field-note-title" name="title" maxlength="120" required></label>
+              <label><span data-i18n="fieldNotes.category">Catégorie</span><select id="field-note-category" name="category">
+                <option value="general" data-i18n="fieldNotes.category.general">Général</option>
+                <option value="crop" data-i18n="fieldNotes.category.crop">Culture</option>
+                <option value="soil" data-i18n="fieldNotes.category.soil">Sol</option>
+                <option value="water" data-i18n="fieldNotes.category.water">Eau</option>
+                <option value="weather" data-i18n="fieldNotes.category.weather">Météo ressentie ou constatée</option>
+                <option value="equipment" data-i18n="fieldNotes.category.equipment">Équipement</option>
+                <option value="other" data-i18n="fieldNotes.category.other">Autre</option>
+              </select></label>
+              <label><span data-i18n="fieldNotes.date">Date de l’observation</span><input id="field-note-date" name="observedAt" type="date"></label>
+              <label><span data-i18n="fieldNotes.description">Que voyez-vous ?</span><textarea id="field-note-description" name="description" maxlength="4000" rows="3" required></textarea></label>
+              <button id="field-note-save" type="submit" class="auth-submit" data-i18n="fieldNotes.save">Enregistrer la note</button>
+            </form>
+            <p id="field-note-status" role="status" aria-live="polite" tabindex="-1"></p>
+            <div class="field-note-filters">
+              <label><span data-i18n="fieldNotes.filterCategory">Filtrer par catégorie</span><select id="field-note-filter-category">
+                <option value="all" data-i18n="fieldNotes.filterAll">Toutes les catégories</option>
+                <option value="general" data-i18n="fieldNotes.category.general">Général</option>
+                <option value="crop" data-i18n="fieldNotes.category.crop">Culture</option>
+                <option value="soil" data-i18n="fieldNotes.category.soil">Sol</option>
+                <option value="water" data-i18n="fieldNotes.category.water">Eau</option>
+                <option value="weather" data-i18n="fieldNotes.category.weather">Météo ressentie ou constatée</option>
+                <option value="equipment" data-i18n="fieldNotes.category.equipment">Équipement</option>
+                <option value="other" data-i18n="fieldNotes.category.other">Autre</option>
+              </select></label>
+              <label><span data-i18n="fieldNotes.filterOrigin">Origine de la saisie</span><select id="field-note-filter-origin">
+                <option value="all" data-i18n="fieldNotes.filterAllOrigins">Toutes les origines</option>
+                <option value="manual" data-i18n="fieldNotes.filterManual">Saisie directe</option>
+                <option value="external_llm" data-i18n="fieldNotes.filterExternal">Assistant externe confirmé</option>
+              </select></label>
+            </div>
+            <div id="field-note-list" class="field-note-list" aria-live="polite"></div>
+          </div>
+        </section>
+        <footer class="footer"><span>BA LABS · CULTUREOPS NEXT</span><span>GREENTECH / APPLICATION 03</span><span>RUST CORE · DOMAIN ISOLATION</span></footer>
+      </main>
+    </div>
+  </div>
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>
