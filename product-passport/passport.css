@@ -102,13 +102,13 @@ a { color: inherit; }
 .code-inline { margin-left: 8px; color: var(--copper); }
 .category-line { margin: 0; color: #75837a; font-size: 13px; }
 .seal {
-  width: 83px; height: 83px; flex: 0 0 83px; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 3px;
-  border: 1px solid #b9cbbb; border-radius: 50%; color: var(--forest-2);
-  outline: 1px solid #dce6da; outline-offset: 4px;
+  width: 96px; min-height: 84px; flex: 0 0 96px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 5px;
+  border: 1px solid var(--copper); border-radius: 8px; color: var(--ink);
+  background: var(--paper); outline: none;
 }
-.seal span { font: 800 20px Manrope, sans-serif; letter-spacing: -.1em; }
-.seal small { text-align: center; color: #71877a; font: 7px/1.35 "DM Mono", monospace; letter-spacing: .09em; }
+.seal img { display:block; width:32px; height:32px; object-fit:contain; }
+.seal small { text-align:center; color:var(--copper); font:700 8px/1.35 "DM Mono",monospace; letter-spacing:.09em; }
 .lot-strip {
   display: flex; align-items: center; justify-content: space-between; gap: 18px;
   padding: 19px clamp(22px, 5vw, 54px); color: #f2f4ec; background: var(--forest);
