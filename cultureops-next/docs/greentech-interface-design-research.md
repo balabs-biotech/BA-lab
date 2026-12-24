@@ -656,3 +656,11 @@ The Iteration 5 comparison above is a historical baseline, not a statement of th
 
 These are source-level findings backed by the current implementation and automated checks. They do not imply live authenticated provider verification, visual browser acceptance, TalkBack testing, or real-device RTL validation. Those gates remain open.
 
+## Navigation alignment — 2026-12-24
+
+- Web GreenTech primary navigation now uses the four user-facing destinations: Accueil, Exploitations, Climat, Végétation (FR/EN/AR).
+- The mobile fixed bottom navigation keeps the four destinations and reserves the device safe area both for page content and anchor scrolling.
+- Android GreenTech home exposes Sites, Climat and Végétation as its three workspaces; the home screen itself remains the first destination. Sensor inventory and OSINT watch are no longer presented as primary workspaces while they remain incomplete.
+- Android labels and descriptions are localized in French, English and Arabic. The vegetation workspace still opens the existing satellite/NDVI flow; it does not imply parcel-level diagnosis.
+- Static regression checks were extended for the navigation hierarchy, localized labels, safe-area spacing and Android section routing.
+- No browser/device visual inspection or RTL physical-device test is claimed. No successful CI run has yet been observed for this navigation tranche.
