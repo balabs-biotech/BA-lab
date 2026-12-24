@@ -306,6 +306,16 @@ assert.match(androidTimelineTests, /satelliteCatalogueResultsKeepAcquisitionMeta
 assert.match(androidTimelineTests, /satelliteDateOnlyAcquisitionIsPlacedAtUtcStartOfDayWithoutInventingTime/, "Android tests date-only acquisitions without inventing a time");
 assert.match(androidTimelineTests, /malformedSatelliteTimestampIsNotDowngradedToDateOnly/, "Android rejects malformed timestamps instead of treating their date prefix as an acquisition date");
 assert.match(androidGreenTechActivity, /timeline_satellite_not_persisted/, "Android tells users catalogue scenes are temporary search results");
+assert.match(androidGreenTechActivity, /private var timelineRequestVersion = 0/, "Android versions environmental timeline requests");
+assert.match(androidGreenTechActivity, /private var satelliteRequestVersion = 0/, "Android versions satellite catalogue requests");
+const androidSessionHandlerForRequests = androidGreenTechActivity.slice(androidGreenTechActivity.indexOf("private fun handleSessionResult"), androidGreenTechActivity.indexOf("private fun showFieldNotesDialog"));
+assert.match(androidSessionHandlerForRequests, /timelineRequestVersion\+\+/, "Android invalidates pending timeline responses when the session scope changes");
+assert.match(androidSessionHandlerForRequests, /satelliteRequestVersion\+\+/, "Android invalidates pending satellite responses when the session scope changes");
+const androidSatelliteSectionForRequests = androidGreenTechActivity.slice(androidGreenTechActivity.indexOf("private fun renderSatelliteSection"), androidGreenTechActivity.indexOf("private fun renderNdviSection"));
+assert.match(androidSatelliteSectionForRequests, /val requestVersion = \+\+satelliteRequestVersion[\s\S]*?if \(requestVersion != satelliteRequestVersion\) return@executeAuthenticated/, "Android ignores satellite responses superseded by a newer site search");
+const androidWeatherSectionForRequests = androidGreenTechActivity.slice(androidGreenTechActivity.indexOf("private fun renderWeatherSection"), androidGreenTechActivity.indexOf("private fun sectionTitle"));
+assert.match(androidWeatherSectionForRequests, /val requestVersion = \+\+timelineRequestVersion[\s\S]*?if \(requestVersion != timelineRequestVersion\) return@executeAuthenticated/, "Android ignores timeline responses superseded by a newer site selection");
+
 assert.match(androidGreenTechActivity, /timeline_acquisition_date_only/, "Android never displays a fabricated midnight time for date-only satellite acquisitions");
 const androidSessionHandler = androidGreenTechActivity.slice(androidGreenTechActivity.indexOf("private fun handleSessionResult"), androidGreenTechActivity.indexOf("private fun showFieldNotesDialog"));
 assert.match(androidSessionHandler, /environmentalTimeline = emptyList\(\)/, "Android clears organization-scoped timeline entries when the session scope changes");
