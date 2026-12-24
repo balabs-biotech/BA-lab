@@ -251,7 +251,7 @@ function renderSites(records) {
   nodes.timelineSite.disabled = !timelineSiteId;
   nodes.timelineLoad.disabled = !timelineSiteId;
   if (timelineSiteId) void loadEnvironmentalTimeline(timelineSiteId);
-  if (firstMappable) void loadWeather(firstMappable);
+  else if (firstMappable) void loadWeather(firstMappable);
   else nodes.weatherStatus.textContent = records.length
     ? i18n.t("sites.noCoordinates")
     : i18n.t("sites.addFirst");
@@ -393,6 +393,18 @@ async function loadEnvironmentalTimeline(locationId) {
   const fieldNotes = notesResult.status === "fulfilled" ? notesResult.value : [];
   const weatherObservations = weatherResult.status === "fulfilled" ? weatherResult.value.observations : [];
   renderEnvironmentalTimeline({ fieldNotes, weatherObservations });
+  if (locationId === selectedSiteId && weatherResult.status === "fulfilled") {
+    renderWeather(weatherObservations);
+    const weather = weatherResult.value;
+    nodes.weatherStatus.textContent = weather.refreshError
+      ? (weatherObservations.length
+        ? i18n.t("weather.cache", { count: weatherObservations.length })
+        : i18n.t("weather.unavailable"))
+      : i18n.t("weather.refreshSummary", {
+        count: weatherObservations.length,
+        refresh: weather.refresh?.cached ? i18n.t("weather.refresh.cached") : i18n.t("weather.refresh.done"),
+      });
+  }
   nodes.timelineStatus.textContent = notesResult.status === "rejected" || weatherResult.status === "rejected"
     ? i18n.t("timeline.partial") : "";
   nodes.timelineLoad.disabled = false;
@@ -742,10 +754,18 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
   nodes.weatherSite.addEventListener("change", () => {
     selectedSiteId = nodes.weatherSite.value;
     nodes.weatherLoad.disabled = !selectedSiteId;
-    if (selectedSiteId) void loadWeather(selectedSiteId);
+    if (selectedSiteId && selectedSiteId === nodes.timelineSite.value) {
+      void loadEnvironmentalTimeline(selectedSiteId);
+    } else if (selectedSiteId) {
+      void loadWeather(selectedSiteId);
+    }
   });
   nodes.weatherLoad.addEventListener("click", () => {
-    if (selectedSiteId) void loadWeather(selectedSiteId);
+    if (selectedSiteId && selectedSiteId === nodes.timelineSite.value) {
+      void loadEnvironmentalTimeline(selectedSiteId);
+    } else if (selectedSiteId) {
+      void loadWeather(selectedSiteId);
+    }
   });
   nodes.timelineSite.addEventListener("change", () => {
     if (nodes.timelineSite.value) void loadEnvironmentalTimeline(nodes.timelineSite.value);
