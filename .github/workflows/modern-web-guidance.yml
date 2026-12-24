@@ -12,6 +12,7 @@ on:
       - "ecosystem-preview/**"
       - "batch-tracker/**"
       - "scripts/test-*.mjs"
+      - "scripts/verify-modern-web-guidance-report.mjs"
       - "cultureops-next/apps/web/**"
       - "cultureops-next/scripts/check-*.mjs"
       - "scripts/check-cultureops-portal.mjs"
@@ -42,6 +43,8 @@ jobs:
           exit "$status"
       - name: Verify fixed Modern Web Guidance findings
         run: node scripts/check-modern-web-guidance-cleanups.mjs
+      - name: Reject unexpected remaining guidance findings
+        run: node scripts/verify-modern-web-guidance-report.mjs
       - name: Upload Modern Web Guidance report
         if: always()
         uses: actions/upload-artifact@v4
