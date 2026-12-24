@@ -3,6 +3,7 @@ import { createGreenTechAuth } from "./auth.mjs";
 import { createGreenTechI18n } from "./i18n.mjs";
 import { buildSatelliteWindow, buildWeatherWindow, createGreenTechData } from "./data.mjs";
 import { buildGreenTechAssistantPrompt, parseGreenTechAssistantImport } from "./assistant-import.mjs";
+import { buildGreenTechEnvironmentalTimeline } from "./environmental-timeline.mjs";
 
 const SUPABASE_URL = "https://axcouwiodqsauwnsiotn.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_8H4XRh8V07Hlo0WwdfOXwg_2RXRX992";
@@ -22,6 +23,7 @@ const nodes = {
   assistantImport: $("#assistant-import"), assistantPreview: $("#assistant-preview"),
   weatherSite: $("#weather-site"), weatherLoad: $("#weather-load"),
   weatherStatus: $("#weather-status"), weatherResults: $("#weather-results"),
+  timelineSite: $("#timeline-site"), timelineLoad: $("#timeline-load"), timelineStatus: $("#timeline-status"), timelineList: $("#timeline-list"),
   siteMetric: $("#metric-sites"), observationMetric: $("#metric-observations"),
   weatherStart: $("#weather-start"), weatherEnd: $("#weather-end"),
   satelliteSite: $("#satellite-site"), satelliteStart: $("#satellite-start"), satelliteEnd: $("#satellite-end"),
@@ -47,6 +49,7 @@ let data;
 let auth;
 let validatedAssistantImport = null;
 let currentFieldNotes = [];
+let timelineRequest = 0;
 
 function clearWorkspace() {
   nodes.siteStatus.textContent = i18n.t("sites.login");
@@ -69,6 +72,12 @@ function clearWorkspace() {
   nodes.weatherLoad.disabled = true;
   nodes.weatherStatus.textContent = i18n.t("weather.login");
   nodes.weatherResults.replaceChildren();
+  nodes.timelineSite.replaceChildren(new Option(i18n.t("sites.empty"), ""));
+  nodes.timelineSite.disabled = true;
+  nodes.timelineLoad.disabled = true;
+  nodes.timelineStatus.textContent = i18n.t("sites.login");
+  nodes.timelineList.replaceChildren();
+  timelineRequest++;
   nodes.satelliteSite.replaceChildren(new Option("Aucun site disponible", ""));
   nodes.satelliteSite.disabled = true;
   nodes.satelliteSearch.disabled = true;
@@ -132,6 +141,7 @@ function renderSites(records) {
   nodes.weatherSite.replaceChildren(new Option(i18n.t("site.selectMapped"), ""));
   nodes.satelliteSite.replaceChildren(new Option("Choisir un site géoréférencé", ""));
   nodes.fieldNoteSite.replaceChildren(new Option(i18n.t("sites.empty"), ""));
+  nodes.timelineSite.replaceChildren(new Option(i18n.t("sites.empty"), ""));
   let firstMappable = "";
 
   for (const site of records) {
@@ -211,6 +221,7 @@ function renderSites(records) {
     option.disabled = !mapped;
     nodes.weatherSite.add(option);
     nodes.fieldNoteSite.add(new Option(`${site.name} · ${site.code}`, site.id));
+    nodes.timelineSite.add(new Option(`${site.name} · ${site.code}`, site.id));
     const satelliteOption = new Option(`${site.name} · ${site.code}`, site.id);
     satelliteOption.disabled = !mapped;
     nodes.satelliteSite.add(satelliteOption);
@@ -235,6 +246,11 @@ function renderSites(records) {
   nodes.satelliteSite.value = firstMappable;
   nodes.satelliteSite.disabled = !firstMappable;
   nodes.satelliteSearch.disabled = !firstMappable;
+  const timelineSiteId = firstMappable || records[0]?.id || "";
+  nodes.timelineSite.value = timelineSiteId;
+  nodes.timelineSite.disabled = !timelineSiteId;
+  nodes.timelineLoad.disabled = !timelineSiteId;
+  if (timelineSiteId) void loadEnvironmentalTimeline(timelineSiteId);
   if (firstMappable) void loadWeather(firstMappable);
   else nodes.weatherStatus.textContent = records.length
     ? i18n.t("sites.noCoordinates")
@@ -310,6 +326,76 @@ async function refreshFieldNotes(locationId) {
       nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.error");
     }
   }
+}
+
+function renderEnvironmentalTimeline({ fieldNotes = [], weatherObservations = [] } = {}) {
+  const entries = buildGreenTechEnvironmentalTimeline({ fieldNotes, weatherObservations });
+  nodes.timelineList.replaceChildren();
+  if (!entries.length) {
+    nodes.timelineList.append(el("p", "", i18n.t("timeline.empty")));
+    return;
+  }
+  for (const item of entries) {
+    const card = el("article", `timeline-entry timeline-entry--${item.type}`);
+    const heading = el("div", "timeline-entry-heading");
+    const time = document.createElement("time");
+    time.dateTime = item.timestamp;
+    time.textContent = new Date(item.timestamp).toLocaleString(i18n.locale, {
+      dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
+    }) + " UTC";
+    heading.append(time);
+    const sourceLabel = item.type === "weather"
+      ? i18n.t("timeline.weather")
+      : i18n.t(item.provenance.inputMethod === "external_llm" ? "timeline.external" : "timeline.manual");
+    heading.append(el("small", "timeline-source", sourceLabel));
+    card.append(heading);
+    if (item.dateBasis === "recorded_at") {
+      card.append(el("small", "timeline-date-note", i18n.t("timeline.recordedDate")));
+    }
+    if (item.type === "field_note") {
+      card.append(el("strong", "", item.title));
+      card.append(el("p", "", item.description));
+      card.append(el("small", "timeline-category", i18n.t(`fieldNotes.category.${item.category}`)));
+    } else {
+      const key = `weather.variable.${item.title}`;
+      const variable = i18n.t(key) === key ? item.title : i18n.t(key);
+      const hasValue = item.value !== null && item.value !== "" && Number.isFinite(Number(item.value));
+      const value = hasValue
+        ? `${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 2 }).format(Number(item.value))} ${item.unit || ""}`.trim()
+        : "—";
+      card.append(el("strong", "", variable));
+      card.append(el("p", "timeline-value", value));
+      const details = [item.provenance.provider, item.provenance.dataset].filter(Boolean);
+      if (item.spatialResolutionM !== null) {
+        details.push(i18n.t("timeline.resolution", {
+          value: new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 0 }).format(item.spatialResolutionM / 1000),
+        }));
+      }
+      if (item.quality) details.push(item.quality);
+      card.append(el("small", "timeline-category", details.join(" · ")));
+    }
+    nodes.timelineList.append(card);
+  }
+}
+
+async function loadEnvironmentalTimeline(locationId) {
+  const request = ++timelineRequest;
+  const site = sites.find((item) => item.id === locationId);
+  if (!site || !activeOrganizationId) return;
+  nodes.timelineStatus.textContent = i18n.t("timeline.loading");
+  nodes.timelineLoad.disabled = true;
+  const noteTask = data.loadFieldNotes(activeOrganizationId, locationId);
+  const weatherTask = site.latitude !== null && site.longitude !== null
+    ? data.loadWeather(locationId, { startDate: nodes.weatherStart.value, endDate: nodes.weatherEnd.value })
+    : Promise.resolve({ observations: [] });
+  const [notesResult, weatherResult] = await Promise.allSettled([noteTask, weatherTask]);
+  if (request !== timelineRequest || locationId !== nodes.timelineSite.value || !activeOrganizationId) return;
+  const fieldNotes = notesResult.status === "fulfilled" ? notesResult.value : [];
+  const weatherObservations = weatherResult.status === "fulfilled" ? weatherResult.value.observations : [];
+  renderEnvironmentalTimeline({ fieldNotes, weatherObservations });
+  nodes.timelineStatus.textContent = notesResult.status === "rejected" || weatherResult.status === "rejected"
+    ? i18n.t("timeline.partial") : "";
+  nodes.timelineLoad.disabled = false;
 }
 
 function renderWeather(observations) {
@@ -657,6 +743,12 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
   });
   nodes.weatherLoad.addEventListener("click", () => {
     if (selectedSiteId) void loadWeather(selectedSiteId);
+  });
+  nodes.timelineSite.addEventListener("change", () => {
+    if (nodes.timelineSite.value) void loadEnvironmentalTimeline(nodes.timelineSite.value);
+  });
+  nodes.timelineLoad.addEventListener("click", () => {
+    if (nodes.timelineSite.value) void loadEnvironmentalTimeline(nodes.timelineSite.value);
   });
   nodes.satelliteSearch.addEventListener("click", () => void loadSatelliteScenes());
   nodes.satelliteSite.addEventListener("change", () => {
