@@ -101,7 +101,9 @@ internal fun buildGreenTechEnvironmentalTimeline(
             provider = "Copernicus Data Space",
             dataset = "Sentinel-2",
             provenance = GreenTechTimelineProvenance.SATELLITE_CATALOGUE_RESULT,
-            sourceUrl = scene.browserUrl.takeIf { value ->\n                runCatching { URI(value).let { it.scheme == "https" && it.host == "browser.dataspace.copernicus.eu" } }.getOrDefault(false)\n            },
+            sourceUrl = scene.browserUrl.takeIf { value ->
+                runCatching { URI(value).let { it.scheme == "https" && it.host == "browser.dataspace.copernicus.eu" } }.getOrDefault(false)
+            },
         )
     }
 
