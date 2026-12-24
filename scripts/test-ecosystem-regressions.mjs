@@ -124,7 +124,8 @@ for (const id of expectedExplorerDomains) assert.ok(universeEntry.includes("'" +
 for (const id of expectedExplorerDomains) {
   assert.ok(html.includes('data-domain-page="' + id + '"'), 'Homepage universe card must route to ' + id);
   assert.ok(html.includes("data-universe=\"" + id + "\""), 'Homepage quick navigation must expose ' + id);
-  assert.ok(html.includes(id + ":{fr:'https://app.notion.com/p/"), 'Homepage language routing must map ' + id + ' to Notion');
+  const frenchRoot = languageTrees.fr.domains.find(domain => domain.id === id);
+  assert.ok(frenchRoot?.url === 'https://app.notion.com/p/' + frenchRoot.notionId, 'French Notion manifest must map ' + id + ' to its canonical public page');
 }
 assert.match(html, /explorer-2d\.js\?v=[^"']+/, 'Homepage must invalidate cached 2D engine code after each public explorer geometry rebuild');
 
