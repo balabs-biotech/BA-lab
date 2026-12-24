@@ -96,6 +96,9 @@ h1 em { color: var(--product-accent-strong); font-style: normal; }
 .workspace-panel { margin-top: 14px; scroll-margin-top: 78px; }
 .panel-description { max-width: 760px; margin: 15px 0; color: #a5afa7; font-size: 11px; line-height: 1.65; }
 .workspace-panel [role="status"] { margin: 16px 0 0; border-left: 2px solid var(--product-accent); background: rgba(145,173,121,.045); color: #9ba69c; font-size: 10px; line-height: 1.6; }
+.status-retry { display: inline-flex; min-height: 28px; align-items: center; margin: 4px 0 4px 8px; padding: 3px 10px; border: 1px solid rgba(189,138,98,.45); background: rgba(189,138,98,.08); color: var(--ivory); font: inherit; cursor: pointer; }
+.status-retry:hover, .status-retry:focus-visible { border-color: var(--copper); background: rgba(189,138,98,.16); }
+.status-retry:disabled { opacity: .55; cursor: wait; }
 .satellite-preview { position: relative; display: grid; min-height: 170px; overflow: hidden; place-items: center; margin-top: 18px; border: 1px solid rgba(145,173,121,.18); background: radial-gradient(ellipse at center, rgba(91,122,79,.17), transparent 65%), #101a1b; }
 .satellite-grid { position: absolute; inset: 0; opacity: .45; background-image: linear-gradient(rgba(145,173,121,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(145,173,121,.08) 1px,transparent 1px); background-size: 26px 26px; mask-image: linear-gradient(transparent,black 20%,black 80%,transparent); }
 .satellite-center { position: relative; display: grid; gap: 8px; text-align: center; }
