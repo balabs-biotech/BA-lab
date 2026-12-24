@@ -235,7 +235,7 @@
   import('https://cdn.jsdelivr.net/npm/animejs@4.1.3/+esm').then(({animate,stagger})=>{
     if(typeof animate!=='function' || reduce) return;
     const sections=[...document.querySelectorAll(
-      '#accueil,.editorial-work,.editorial-feature,.editorial-about,.editorial-method,.field-atlas,.product-catalogue,.scene'
+      '#accueil,.editorial-work,.editorial-feature,.editorial-about,.editorial-method,.field-atlas,.scene'
     )];
     const seen=new WeakSet();
 
@@ -244,10 +244,10 @@
       seen.add(section);
 
       const hero=section.matches('#accueil');
-      const title=section.querySelector(hero?'h1':'.work-heading h2,.editorial-copy h2,.about-copy h2,.method-top h2,.field-atlas-head,.scenehead strong,.product-catalogue-head h2');
-      const image=section.querySelector(hero?'.hero-micrograph':'.editorial-art img,.feature-photo,.field-frame img,.product-catalogue-visual-img');
+      const title=section.querySelector(hero?'h1':'.work-heading h2,.editorial-copy h2,.about-copy h2,.method-top h2,.field-atlas-head,.scenehead strong');
+      const image=section.querySelector(hero?'.hero-micrograph':'.editorial-art img,.feature-photo,.field-frame img');
       const copy=section.querySelectorAll(hero?'.hero p,.hero-actions,.aside':'.work-heading p,.editorial-copy p,.about-copy p,.method-top p,.field-frame figcaption');
-      const cards=section.querySelectorAll('.work-card,.method-steps li,.value-item,.product-catalogue-card');
+      const cards=section.querySelectorAll('.work-card,.method-steps li,.value-item');
 
       if(title) animate(title,{opacity:[.72,1],translateY:[12,0],duration:1050,ease:'out(3)'});
       if(image && !image.closest('.inline-explorer')) animate(image,{
