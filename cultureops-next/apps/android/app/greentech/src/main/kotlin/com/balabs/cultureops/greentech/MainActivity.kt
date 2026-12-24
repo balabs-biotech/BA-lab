@@ -403,10 +403,24 @@ class MainActivity : ProductShellActivity() {
                     ndviLoading = false
                     ndviPreview = null
                     ndviStatus = getString(R.string.ndvi_login_required)
+                    timelineLoading = false
+                    environmentalTimeline = emptyList()
+                    timelineStatus = getString(R.string.weather_session_required)
                 } else if (siteLoadStartedForOrganization != organizationId) {
                     siteLoadStartedForOrganization = organizationId
                     sites = emptyList()
                     sitesStatus = getString(R.string.sites_loading)
+                    weatherLoading = false
+                    weatherObservations = emptyList()
+                    weatherSelectedSiteId = null
+                    satelliteLoading = false
+                    satelliteScenes = emptyList()
+                    satelliteSelectedSiteId = null
+                    ndviLoading = false
+                    ndviPreview = null
+                    timelineLoading = false
+                    environmentalTimeline = emptyList()
+                    timelineStatus = getString(R.string.weather_session_required)
                     sessionRunner.executeAuthenticated(
                         operation = { accessToken -> siteReader.list(accessToken, organizationId) },
                     ) { protectedResult ->
