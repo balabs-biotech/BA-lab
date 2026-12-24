@@ -44,6 +44,12 @@ class GreenTechSiteContextTest {
     }
 
     @Test
+    fun registryRefreshNeverKeepsOrSelectsBlankSiteIds() {
+        assertEquals("site-a", resolveGreenTechActiveSiteId("", listOf("", "site-a")))
+        assertNull(resolveGreenTechActiveSiteId(null, listOf("", "  ")))
+    }
+
+    @Test
     fun aNewRegistrySelectsItsFirstSiteWhenThereWasNoActiveSite() {
         assertEquals("site-a", resolveGreenTechActiveSiteId(null, listOf("site-a", "site-b")))
     }
