@@ -30,7 +30,10 @@ jobs:
           node --check cultureops-next/apps/web/greentech/app.mjs
           node --check cultureops-next/apps/web/greentech/auth.mjs
           node --check cultureops-next/apps/web/greentech/data.mjs
+          node --check cultureops-next/apps/web/greentech/environmental-timeline.mjs
       - name: Verify authentication, site registry and NASA POWER integration
         run: node cultureops-next/scripts/check-greentech-workspaces.mjs
       - name: Verify field journal data validation and provenance
         run: node cultureops-next/scripts/check-greentech-field-notes.mjs
+      - name: Verify shared environmental timeline ordering and provenance
+        run: node cultureops-next/scripts/check-greentech-timeline.mjs
