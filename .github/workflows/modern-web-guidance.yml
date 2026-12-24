@@ -31,6 +31,8 @@ jobs:
           curl --fail --location --silent --show-error https://cdn.jsdelivr.net/npm/daisyui@5.8.1/daisyui.css --output /tmp/daisyui.css
           hash=$(openssl dgst -sha384 -binary /tmp/daisyui.css | openssl base64 -A)
           echo "DaisyUI 5.8.1 CSS integrity: sha384-$hash"
+      - name: Verify fixed Modern Web Guidance findings
+        run: node scripts/check-modern-web-guidance-cleanups.mjs
       - name: Run Modern Web Guidance legacy scan
         id: scan
         continue-on-error: true
