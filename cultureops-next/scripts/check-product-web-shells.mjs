@@ -68,11 +68,11 @@ assert.match(greenTechCss, /min-height: 48px/,
   "GreenTech form controls must meet the minimum touch target size");
 assert.match(greenTechCss, /@media \(pointer: coarse\)[\s\S]*min-height: 52px/,
   "GreenTech touch controls must expand on coarse pointer devices");
-assert.doesNotMatch(greenTechCss, /outline:\\s*none/i,
+assert.doesNotMatch(greenTechCss, /outline:\s*none/i,
   "GreenTech must not suppress focus outlines");
-assert.match(greenTechCss, /\\.assistant-import p,[\\s\\S]*font-size:\\s*\\.875rem/,
+assert.match(greenTechCss, /\.assistant-import p,[\s\S]*font-size:\s*\.875rem/,
   "GreenTech assistant guidance must remain readable");
-assert.match(greenTechCss, /\\.scene-actions :is\\(a, button\\)[\\s\\S]*min-height:\\s*48px/,
+assert.match(greenTechCss, /\.scene-actions :is\(a, button\)[\s\S]*min-height:\s*48px/,
   "satellite scene actions must remain usable on touch screens");
 
 console.log("CultureOps: three independent Web shells and shared visual foundation verified.");
