@@ -104,7 +104,7 @@ assert.equal(androidResourceKeys.size, stringNames(androidStringsFr).length, "An
 for (const [, key] of androidGreenTechActivity.matchAll(/(?<!android\.)R\.string\.([a-zA-Z0-9_]+)/g)) {
   assert.ok(androidResourceKeys.has(key), `Android GreenTech references an existing localized resource: ${key}`);
 }
-for (const key of ["weather_heading", "weather_load_30", "weather_summary", "satellite_heading", "satellite_search_90", "satellite_scene_summary", "ndvi_context", "session_offline"]) {
+for (const key of ["weather_heading", "timeline_intro", "timeline_load", "timeline_title", "weather_summary", "satellite_heading", "satellite_search_90", "satellite_scene_summary", "ndvi_context", "session_offline"]) {
   assert.match(androidGreenTechActivity, new RegExp(`getString\\(R\.string\.${key}`), `Android GreenTech localizes the ${key} workflow text`);
 }
 assert.match(androidGreenTechActivity, /sectionTitle\(section\.title\)/, "Android workspace navigation labels are localized at render time");
