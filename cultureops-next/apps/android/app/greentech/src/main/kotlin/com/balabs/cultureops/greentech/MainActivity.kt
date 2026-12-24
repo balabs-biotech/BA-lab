@@ -1004,14 +1004,18 @@ private data class AssistantImportBatch(
             showPage()
             val endDate = LocalDate.now(ZoneOffset.UTC).minusDays(1)
             val startDate = endDate.minusDays(29)
+            val organizationId = (sessionState as? SessionState.Authenticated)?.organizationId
+                ?: return@nativeButton
             sessionRunner.executeAuthenticated(
                 operation = { token ->
-                    val organizationId = (sessionState as? SessionState.Authenticated)?.organizationId
-                        ?: throw IllegalStateException("An authorized organization is required.")
-                    val notes = runCatching { siteReader.listFieldNotes(token, organizationId, site.id) }
-                    val weather = if (site.latitude != null && site.longitude != null) {
-                        runCatching { weatherReader.load(token, site.id, startDate.toString(), endDate.toString()) }
-                    } else Result.success(emptyList())
+                    val notes: Result<List<GreenTechFieldNote>> =
+                        runCatching { siteReader.listFieldNotes(token, organizationId, site.id) }
+                    val weather: Result<List<GreenTechWeatherObservation>> =
+                        if (site.latitude != null && site.longitude != null) {
+                            runCatching { weatherReader.load(token, site.id, startDate.toString(), endDate.toString()) }
+                        } else {
+                            Result.success(emptyList())
+                        }
                     Pair(notes, weather)
                 },
             ) { result ->
