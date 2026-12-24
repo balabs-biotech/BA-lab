@@ -305,7 +305,7 @@ assert.match(androidTimeline, /catalogue_result_not_persisted/, "Android marks s
 assert.match(androidTimelineTests, /satelliteCatalogueResultsKeepAcquisitionMetadataAndRemainExplicitlyEphemeral/, "Android tests Sentinel-2 catalogue metadata and ephemeral status");
 assert.match(androidTimelineTests, /satelliteDateOnlyAcquisitionIsPlacedAtUtcStartOfDayWithoutInventingTime/, "Android tests date-only acquisitions without inventing a time");
 assert.match(androidGreenTechActivity, /timeline_satellite_not_persisted/, "Android tells users catalogue scenes are temporary search results");
-assert.match(androidGreenTechActivity, /browser\.dataspace\.copernicus\.eu/, "Android opens only the allowlisted Copernicus scene URL");
+assert.match(androidTimeline, /browser\.dataspace\.copernicus\.eu/, "Android retains only the allowlisted Copernicus scene URL");
 assert.match(environmentalTimeline, /satellite_catalogue_result/, "Web timeline keeps Sentinel-2 catalogue results distinct");
 assert.match(environmentalTimeline, /catalogue_result_not_persisted/, "Web timeline labels satellite results as non-persisted");
 assert.match(environmentalTimelineTests, /satelliteTimeline/, "Web tests Sentinel-2 timeline metadata");
