@@ -1,4 +1,4 @@
-name: Deploy BA Labs website to GitHub Pages
+name: Deploy BA Labs website and CultureOps GreenTech to GitHub Pages
 
 on:
   push:
@@ -21,17 +21,45 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Check out BA Labs public website
         uses: actions/checkout@v4
+        with:
+          path: site
+
+      - name: Check out CultureOps GreenTech source
+        uses: actions/checkout@v4
+        with:
+          repository: balabs-biotech/BA-lab
+          ref: cultureops-next/rust-first
+          path: cultureops-source
+
+      - name: Assemble the combined Pages site
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p site/greentech site/shared
+          cp -R cultureops-source/cultureops-next/apps/web/greentech/. site/greentech/
+          cp cultureops-source/cultureops-next/apps/web/shared/product-shell.css site/shared/product-shell.css
+          test -s site/index.html
+          test -s site/greentech/index.html
+          test -s site/greentech/app.mjs
+          test -s site/greentech/auth.mjs
+          test -s site/shared/product-shell.css
+          grep -q 'href="../shared/product-shell.css"' site/greentech/index.html
+          grep -q 'src="app.mjs"' site/greentech/index.html
+          echo "GreenTech bundle assembled at /greentech/ without replacing the existing BA Labs homepage."
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Upload static website
+
+      - name: Upload complete Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .
+          path: site
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
