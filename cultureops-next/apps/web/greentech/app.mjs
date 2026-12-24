@@ -610,6 +610,8 @@ async function loadSatelliteScenes() {
   if (!siteId) return;
   const request = ++satelliteRequest;
   nodes.satelliteSearch.disabled = true;
+  nodes.satelliteStatus.setAttribute("role", "status");
+  nodes.satelliteStatus.setAttribute("aria-live", "polite");
   nodes.satelliteStatus.textContent = i18n.t("satellite.searching")
   nodes.satelliteScenes.replaceChildren();
   currentSatelliteSiteId = "";
@@ -673,6 +675,8 @@ async function loadSatelliteScenes() {
 async function loadNdviPreview(siteId, date, trigger) {
   const request = ++ndviRequest;
   trigger.disabled = true;
+  nodes.ndviStatus.setAttribute("role", "status");
+  nodes.ndviStatus.setAttribute("aria-live", "polite");
   nodes.ndviStatus.textContent = i18n.t("ndvi.calculating", { date });
   nodes.ndviOutput.replaceChildren();
   try {
