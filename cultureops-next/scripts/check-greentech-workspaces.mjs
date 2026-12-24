@@ -169,6 +169,8 @@ assert.match(authApp, /feedback\.setAttribute\("tabindex", "-1"\)/, "coordinate 
 assert.match(authApp, /feedback\.setAttribute\("role", "alert"\)[\s\S]*?feedback\.focus\(\)/, "coordinate save errors are announced assertively and receive focus");
 assert.match(authApp, /nodes\.satelliteStatus\.setAttribute\("role", "alert"\)[\s\S]*?nodes\.satelliteStatus\.focus\(\)/, "satellite search errors are announced assertively and receive focus");
 assert.match(authApp, /nodes\.ndviStatus\.setAttribute\("role", "alert"\)[\s\S]*?nodes\.ndviStatus\.focus\(\)/, "NDVI preview errors are announced assertively and receive focus");
+assert.match(authApp, /nodes\.satelliteStatus\.setAttribute\("role", "status"\)[\s\S]*?nodes\.satelliteStatus\.setAttribute\("aria-live", "polite"\)/, "a new satellite search restores polite progress announcements");
+assert.match(authApp, /nodes\.ndviStatus\.setAttribute\("role", "status"\)[\s\S]*?nodes\.ndviStatus\.setAttribute\("aria-live", "polite"\)/, "a new NDVI preview restores polite progress announcements");
 assert.match(authApp, /feedback\.setAttribute\("role", "status"\)[\s\S]*?feedback\.setAttribute\("aria-live", "polite"\)/, "coordinate editor progress remains a polite status");
 assert.match(html, /id="site-form"/, "authenticated users can register a site");
 assert.match(html, /id="weather-results"/, "the workspace exposes a live weather result surface");
