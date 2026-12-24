@@ -172,7 +172,7 @@
 #app.balabs-ui .experience-progress span{background:linear-gradient(90deg,#16a6c6,#c58a3e)}
 @media(max-width:760px){
  #app.balabs-ui .site-nav{gap:3px;padding-block:5px 8px}
- #app.balabs-ui .site-nav a{min-height:32px;padding:6px 8px;font-size:8px}
+ #app.balabs-ui .site-nav a{min-height:44px;padding:10px 12px;font-size:13px}
  #app.balabs-ui .experience-page .work-heading,
  #app.balabs-ui .experience-page .universe-index-heading,
  #app.balabs-ui .experience-page .product-catalogue-head,
@@ -279,7 +279,7 @@
 }
 @media(max-width:420px){
  #app.balabs-ui .top{padding-inline:10px}
- #app.balabs-ui .site-nav a{padding-inline:7px;font-size:7px;letter-spacing:.07em}
+ #app.balabs-ui .site-nav a{padding-inline:8px;font-size:12px;letter-spacing:.04em}
  #app.balabs-ui .experience-page h2{font-size:clamp(27px,8.4vw,38px)}
  #app.balabs-ui .experience-page .field-frame,
  #app.balabs-ui .experience-page .work-media,
@@ -336,7 +336,7 @@
   }
 }
 @media(max-width:420px){
-  #app.balabs-ui .experience-page .experience-page-label{font-size:8px!important;letter-spacing:.14em!important;}
+  #app.balabs-ui .experience-page .experience-page-label{font-size:12px!important;letter-spacing:.12em!important;}
   #app.balabs-ui .experience-page :is(.editorial-about,.editorial-method,.field-atlas,.product-catalogue,.value-principles){padding-inline:6px;}
 }
 @media(prefers-reduced-motion:reduce){
