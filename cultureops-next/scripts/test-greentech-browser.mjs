@@ -20,6 +20,10 @@ try {
   assert.equal(await page.locator(".side-nav > .nav-link:visible").count(), 4,
     "desktop navigation exposes exactly four primary destinations");
   assert.equal(await page.locator("#language-select").count(), 1);
+  assert.equal(await page.locator("#language-select").inputValue(), "fr",
+    "the French screenshot starts with the French locale selected");
+  assert.match(await page.locator(".side-nav").innerText(), /Vue d’ensemble|Vue d' ensemble/,
+    "the French screenshot navigation is fully localized");
   assert.equal(await page.locator("#auth-form").isVisible(), true,
     "the signed-out entry state remains available without a preconfigured account");
   await page.screenshot({ path: `${artifacts}/greentech-desktop-fr.png`, fullPage: true });
