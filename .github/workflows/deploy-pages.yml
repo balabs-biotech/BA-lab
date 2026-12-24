@@ -1,4 +1,4 @@
-name: Deploy BA Labs website and CultureOps GreenTech to GitHub Pages
+name: Publish BA Labs Ecosystem + CultureOps GreenTech
 
 on:
   push:
@@ -16,38 +16,44 @@ concurrency:
 
 jobs:
   deploy:
+    name: Publish /ecosystem and /greentech
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Check out BA Labs public website
+      - name: Check out the CultureOps application portal (site root)
         uses: actions/checkout@v4
         with:
           path: site
 
-      - name: Check out CultureOps GreenTech source
+      - name: Check out the GreenTech application source
         uses: actions/checkout@v4
         with:
           repository: balabs-biotech/BA-lab
           ref: cultureops-next/rust-first
           path: cultureops-source
 
-      - name: Assemble the combined Pages site
+      - name: Assemble the three distinct public entry points
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p site/greentech site/shared
           cp -R cultureops-source/cultureops-next/apps/web/greentech/. site/greentech/
           cp cultureops-source/cultureops-next/apps/web/shared/product-shell.css site/shared/product-shell.css
+
+          # The BA Labs public website lives in /ecosystem, not at the repository root.
+          test -s site/ecosystem/index.html
+          # The repository root is the CultureOps application portal.
           test -s site/index.html
+          # GreenTech is a separate application route within the same Pages site.
           test -s site/greentech/index.html
           test -s site/greentech/app.mjs
           test -s site/greentech/auth.mjs
           test -s site/shared/product-shell.css
           grep -q 'href="../shared/product-shell.css"' site/greentech/index.html
           grep -q 'src="app.mjs"' site/greentech/index.html
-          echo "GreenTech bundle assembled at /greentech/ without replacing the existing BA Labs homepage."
+          echo "Verified: /ecosystem = BA Labs public website; / = CultureOps portal; /greentech = GreenTech app."
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -60,7 +66,7 @@ jobs:
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: site
 
-      - name: Deploy to GitHub Pages
+      - name: Deploy the combined Pages site
         id: deployment
         uses: actions/deploy-pages@v4
         with:
