@@ -1331,3 +1331,31 @@ body>.chapter-rail.neural-rail .neural-node.is-active .neural-node-core{
   }
   #app.balabs-ui .universe-rail button{min-width:48px!important}
 }
+
+
+/* PASS 72 — enforce readable contrast on navy editorial surfaces and the white header mark. */
+#app.balabs-ui>.top .brand-lockup{
+  background:linear-gradient(135deg,#102b49,#071b36)!important;
+  border-color:rgba(225,184,109,.62)!important;
+}
+#app.balabs-ui>.top .brand-logo{
+  background:transparent!important;
+}
+#app.balabs-ui .editorial-feature,
+#app.balabs-ui .editorial-about,
+#app.balabs-ui .editorial-method,
+#app.balabs-ui .value-item{
+  color:#f3eee3!important;
+}
+#app.balabs-ui .editorial-feature :is(h1,h2,h3,h4,p,li,small,strong,span),
+#app.balabs-ui .editorial-about :is(h1,h2,h3,h4,p,li,small,strong,span),
+#app.balabs-ui .editorial-method :is(h1,h2,h3,h4,p,li,small,strong,span),
+#app.balabs-ui .value-item :is(h1,h2,h3,h4,p,li,small,strong,span){
+  color:#e8e4d9!important;
+}
+#app.balabs-ui .editorial-feature :is(a,button),
+#app.balabs-ui .editorial-about :is(a,button),
+#app.balabs-ui .editorial-method :is(a,button),
+#app.balabs-ui .value-item :is(a,button){
+  color:#e1b86d!important;
+}
