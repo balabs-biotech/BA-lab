@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const html=read('../ecosystem/index.html');
+const storeHtml=read('../store/index.html');
 const css=read('../ecosystem/bal-brand-identity.css');
 const suppliedMaster = new URL('../brand-assets/bal-logo-dark.png', import.meta.url);
 const mark=read('../ecosystem/assets/bal-mark.svg');
@@ -49,13 +50,9 @@ assert.ok(css.includes('grid-template-columns:minmax(0,1.08fr) minmax(320px,.92f
 assert.ok(css.includes('@media(max-width:680px)'));
 assert.ok(css.includes('.work-grid{'));
 assert.ok(css.includes('.universe-index-card'));
-assert.ok(css.includes('.product-catalogue-card'));
 assert.ok(css.includes('.editorial-feature'));
 assert.ok(css.includes('.editorial-about'));
 assert.ok(css.includes('.editorial-method'));
-assert.ok(css.includes('.product-catalogue-visuals{'));
-assert.ok(css.includes('.product-catalogue-grid{'));
-assert.ok(css.includes('.product-catalogue-card .product-ref'));
 assert.ok(css.includes('.product-filter[aria-pressed="true"]'));
 assert.ok(css.includes('.foot-brand-logo'));
 assert.ok(css.includes('aspect-ratio:960/346!important'),'Header and footer must preserve the supplied horizontal logo ratio');
@@ -65,7 +62,12 @@ assert.ok(html.includes('rel="apple-touch-icon" href="../brand-assets/apple-touc
 assert.ok(!css.includes('Temporary official square mark lockup'),'Temporary square override must be removed');
 assert.ok(css.includes('.foot-nav'));
 assert.ok(css.includes('@media(max-width:560px)'));
-assert.equal((html.match(/class="product-catalogue-card"/g)||[]).length,12,'Public catalogue should expose 12 documented references');
+assert.ok(!html.includes('id="product-catalogue"'),'Duplicated catalogue must be removed from Ecosystem');
+assert.ok(!html.includes('product-catalogue-filters.js'),'Retired catalogue filter script must not load');
+assert.ok(html.includes('space-transition.js?v=1'),'Ecosystem must load BAL transition');
+assert.ok(storeHtml.includes('space-transition.js?v=1'),'Store must load BAL transition');
+assert.ok(html.includes('data-bal-transition="store"'),'Store entry must use BAL transition');
+assert.ok(html.includes('data-bal-transition="explorer"'),'Explorer entry must use BAL transition');
 assert.ok(html.includes('Sétif, Algérie'));
 assert.ok(html.includes('Photographies documentaires des méthodes de culture'));
 assert.ok(html.includes('id="inlineExplorer"'),'The Vernpixi 2D explorer remains the active public domain map');
@@ -83,11 +85,11 @@ assert.ok(html.includes('<div class="view universe-closed" id="mainView" hidden 
 
 
 const nav=html.match(/<nav class="site-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
-const navOrder=['navHome','navWork','navExplore','navCatalogue','navFeatured','navAbout','navMethod','navStore'];
+const navOrder=['navHome','navWork','navExplore','navFeatured','navAbout','navMethod','navStore'];
 let previous=-1;
 for(const key of navOrder){const next=nav.indexOf('data-i18n="'+key+'"');assert.ok(next>previous);previous=next;}
 assert.ok(!nav.includes('Crédits images'));
-assert.ok(html.includes('<a href="#product-catalogue" data-domain-page="products" data-i18n="navCatalogue">Catalogue</a>'), 'Footer catalogue navigation must target the product catalogue, not the universe explorer');
+assert.ok(!nav.includes('navCatalogue'),'Primary navigation must not duplicate the Store catalogue');
 const ids=[...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match=>match[1]);
 assert.equal(new Set(ids).size,ids.length,'Duplicate HTML IDs are not allowed');
 const idSet=new Set(ids);
