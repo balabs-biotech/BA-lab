@@ -136,7 +136,7 @@ function clearWorkspace() {
   nodes.timelineStatus.textContent = i18n.t("sites.login");
   nodes.timelineList.replaceChildren();
   timelineRequest++;
-  nodes.satelliteSite.replaceChildren(new Option("Aucun site disponible", ""));
+  nodes.satelliteSite.replaceChildren(new Option(i18n.t("satellite.noSites"), ""));
   nodes.satelliteSite.disabled = true;
   nodes.satelliteSearch.disabled = true;
   nodes.satelliteScenes.replaceChildren();
