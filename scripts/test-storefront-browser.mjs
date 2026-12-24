@@ -9,6 +9,7 @@ page.on("pageerror", error => pageErrors.push(error.message));
 
 try {
   await page.addInitScript(() => localStorage.setItem("balabs-privacy-notice-v1", "acknowledged"));
+  await page.addInitScript(() => { HTMLMediaElement.prototype.play = () => Promise.resolve(); });
   await page.goto(base, { waitUntil: "networkidle" });
   assert.equal(await page.locator("#biologicalIntro").count(), 0, "The obsolete biological intro must be removed");
   assert.equal(await page.locator(".orbit-core").count(), 0, "The obsolete BA-in-a-sphere motif must be removed");
