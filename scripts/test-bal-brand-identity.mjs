@@ -99,7 +99,10 @@ assert.ok(css.includes('prefers-reduced-motion'),'Reduced-motion preferences mus
 assert.ok(explorer.includes('BAL — Biotechnologie Appliquée'));
 assert.ok(css.includes('--bg:var(--bal-navy)'));
 assert.ok(css.includes('--lime:var(--bal-gold-light)'));
-assert.ok(explorer.includes('bal-mark.svg?v=1'));
+assert.ok(explorer.includes('../brand-assets/bal-mark.png?v=1'));
+assert.ok(explorer.includes('../brand-assets/favicon.ico?v=2'));
+assert.ok(explorer.includes('../brand-assets/app-32x32.png?v=2'));
+assert.ok(explorer.includes('../brand-assets/apple-touch-icon.png?v=2'));
 assert.ok(explorer.includes('BIOTECHNOLOGIE APPLIQUÉE · SÉTIF, ALGÉRIE'));
 assert.ok(explorer.includes('SÉTIF, ALGÉRIE'));
 assert.ok(explorer.includes('explorer-2d.js?v=bal-identity-visibility-'));
