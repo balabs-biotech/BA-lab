@@ -337,6 +337,11 @@ assert.doesNotMatch(i18nModule, /"tzm"/, "Tamazight is not selectable as a suppo
 assert.match(html, /data-i18n="nav.sites"/, "navigation labels are translation-keyed");
 assert.match(html, /data-i18n="guide.title"/, "beginner onboarding is translation-keyed");
 assert.match(authApp, /createGreenTechI18n\(\)/, "the application initializes the multilingual interface");
+assert.match(authApp, /new Option\(i18n\.t\("satellite\.chooseSite"\), ""\)/, "satellite site placeholder is localized at render time");
+assert.doesNotMatch(authApp, /new Option\("Choisir un site géoréférencé"/, "satellite site placeholder contains no hardcoded French text");
+for (const [locale, source] of [["French", i18nModule], ["English", i18nModule], ["Arabic", i18nModule]]) {
+  assert.match(source, /"satellite\.chooseSite"/, `${locale} web catalogue includes the satellite site placeholder`);
+}
 assert.match(i18nModule, /"fr"/, "French is a supported locale");
 assert.match(i18nModule, /"en"/, "English is a supported locale");
 assert.match(i18nModule, /"ar"/, "Arabic is a supported locale");
