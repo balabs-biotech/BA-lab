@@ -88,4 +88,22 @@ class GreenTechEnvironmentalTimelineTest {
         assertEquals("acquisition_date", entries.single().dateBasis)
     }
 
+
+    @Test
+    fun satelliteSceneLinkRejectsLookalikeCopernicusHostnames() {
+        val entries = buildGreenTechEnvironmentalTimeline(
+            satelliteScenes = listOf(
+                GreenTechSatelliteScene(
+                    "scene-spoofed",
+                    "2026-12-12",
+                    null,
+                    "Sentinel-2",
+                    "https://browser.dataspace.copernicus.eu.attacker.example/scene",
+                ),
+            ),
+        )
+
+        assertNull(entries.single().sourceUrl)
+    }
+
 }
