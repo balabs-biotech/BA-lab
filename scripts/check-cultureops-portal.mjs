@@ -37,9 +37,33 @@ assert.match(css, /min-height:\s*48px/);
 assert.match(css, /font-size:\s*max\(1rem,\s*1em\)/);
 assert.match(css, /prefers-reduced-motion/);
 
+const brandPath = new URL("shared/bal-brand-identity.css", root);
+const brand = readFileSync(brandPath, "utf8");
+const portalBrandStart = brand.indexOf("/* CultureOps Next portal */");
+const portalBrandEnd = brand.indexOf("/* GreenTech", portalBrandStart);
+assert.ok(portalBrandStart >= 0 && portalBrandEnd > portalBrandStart, "portal brand override block must exist");
+const portalBrand = brand.slice(portalBrandStart, portalBrandEnd);
+assert.doesNotMatch(portalBrand, /!important/, "portal identity overrides must use the normal cascade");
+assert.match(portalBrand, /:focus-visible[\\s\\S]*outline: 2px/,
+  "portal links and controls must retain a visible keyboard focus ring");
+assert.match(brand, /--bal-blue-light:#9cc5d9/,
+  "the laboratory accent must use a contrast-safe light blue");
+
 const script = readFileSync(scriptPath, "utf8");
 assert.doesNotMatch(script, /\.innerHTML\s*=/);
 assert.doesNotMatch(script, /soon1/);
+const bindingBlock = script.match(/const textBindings = Object\\.freeze\\(\\{([\\s\\S]*?)\\}\\);/)?.[1];
+assert.ok(bindingBlock, "portal locale bindings must be explicit");
+const bindingIds = [...bindingBlock.matchAll(/^\\s*(?:"([^"]+)"|([a-zA-Z][\\w-]*))\\s*:/gm)]
+  .map((match) => match[1] || match[2]);
+for (const id of bindingIds) {
+  assert.match(html, new RegExp(`id="${id}"`), `locale binding ${id} must exist in the portal markup`);
+}
+assert.match(html, /class="skip-link" href="#main"/);
+assert.match(html, /brand-logo[^>]+width="1024" height="369"/);
+assert.match(css, /\\.module:focus-visible\\{outline:2px/);
+assert.doesNotMatch(css, /outline:\\s*none/i);
+
 assert.match(script, /localStorage\.getItem/);
 assert.match(script, /localStorage\.setItem/);
 assert.match(script, /document\.documentElement\.dir/);
