@@ -13,6 +13,10 @@ const siteContextModule = readFileSync(new URL("../apps/web/greentech/site-conte
 assert.match(siteContextModule, /previousSite\.id !== nextSite\.id/, "site context comparison includes stable site identity");
 assert.match(siteContextModule, /previousSite\.latitude/, "site context comparison includes latitude");
 assert.match(siteContextModule, /previousSite\.longitude/, "site context comparison includes longitude");
+
+assert.match(html, /<details class="future-workspaces">[\\s\\S]*?<summary>[\\s\\S]*?<\\/summary>[\\s\\S]*?<section id="osint"[\\s\\S]*?<\\/section>[\\s\\S]*?<section id="devices"[\\s\\S]*?<\\/section>[\\s\\S]*?<\\/details>/,
+  "unfinished OSINT and sensor destinations must be grouped in one collapsed, clearly labelled future-work area");
+
 const i18nModule = readFileSync(new URL("../apps/web/greentech/i18n.mjs", import.meta.url), "utf8");
 
 const fieldNotesMigration = readFileSync(new URL("../../supabase/migrations/20261223190000_add_greentech_field_notes.sql", import.meta.url), "utf8");
