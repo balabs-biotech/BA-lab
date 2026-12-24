@@ -13,6 +13,10 @@ on:
       - "cultureops-next/apps/android/**"
       - ".github/workflows/cultureops-greentech-android.yml"
 
+concurrency:
+  group: greentech-android-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
