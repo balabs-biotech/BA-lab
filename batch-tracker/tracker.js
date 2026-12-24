@@ -459,7 +459,7 @@ function showMessage(
   type = "success"
 ) {
 
-  message.innerHTML = "";
+  message.replaceChildren();
 
   const div =
     document.createElement("div");
@@ -500,7 +500,7 @@ function setButtonBusy(button, busy) {
 
 function clearMessage() {
 
-  message.innerHTML = "";
+  message.replaceChildren();
 
 }
 
@@ -1287,8 +1287,7 @@ async function loadStrainOptions() {
     data || [];
 
 
-  strainSelect.innerHTML =
-    "";
+  strainSelect.replaceChildren();
 
 
   const defaultOption =
@@ -1442,8 +1441,7 @@ function workspaceMeasurementVariables(variables, domain = document.body.dataset
 
 function loadCultureTypes() {
 
-  cultureTypeSelect.innerHTML =
-    "";
+  cultureTypeSelect.replaceChildren();
 
 
   const defaultOption =
@@ -1510,8 +1508,7 @@ function loadCultureTypes() {
 
 function loadProtocols() {
 
-  protocolSelect.innerHTML =
-    "";
+  protocolSelect.replaceChildren();
 
 
   const defaultOption =
@@ -2812,8 +2809,7 @@ document.getElementById("compareBatchesButton")?.addEventListener("click", compa
 
 function renderBatchList() {
 
-  batchList.innerHTML =
-    "";
+  batchList.replaceChildren();
 
 
   if (
@@ -3438,8 +3434,7 @@ function renderBatchStages(
   stages
 ) {
 
-  batchStageList.innerHTML =
-    "";
+  batchStageList.replaceChildren();
 
 
   const orderedStages = stages.length
@@ -3545,8 +3540,7 @@ function renderBatchQc(
   qcChecks
 ) {
 
-  batchQcList.innerHTML =
-    "";
+  batchQcList.replaceChildren();
 
 
   if (
@@ -5763,7 +5757,7 @@ function renderCultureCatalog() {
   }
 
   count.textContent = String(filtered.length);
-  list.innerHTML = "";
+  list.replaceChildren();
   if (!filtered.length) {
     const empty = document.createElement("p");
     empty.className = "muted";
@@ -5904,7 +5898,7 @@ async function loadStatistics() {
   }
   const button = document.getElementById("loadStatisticsButton");
   button.disabled = true; setButtonBusy(button, true); button.textContent = L.buttonLoading;
-  status.textContent = L.loading; chart.innerHTML = '<p class="muted">' + L.loadingData + '</p>'; summary.innerHTML = ""; tbody.innerHTML = "";
+  status.textContent = L.loading; chart.innerHTML = '<p class="muted">' + L.loadingData + '</p>'; summary.replaceChildren(); tbody.replaceChildren();
   try {
     let batchEventIds = null;
     let cultureEventIds = null;
@@ -6076,7 +6070,7 @@ async function loadStatistics() {
     const addSummary = (label,value) => { const item=document.createElement("div"); item.className="statistics-summary-item"; const name=document.createElement("span"); name.textContent=label; const number=document.createElement("strong"); number.textContent=value; item.append(name,number); summary.appendChild(item); };
     addSummary(L.loadedMeasurements,String(rows.length)); addSummary(L.numericValues,String(numericValueCount)); addSummary(L.comparableValues,String(plotted.length));
     status.textContent = rows.length ? (excluded ? L.excluded(excluded) : "") + L.loaded : L.empty;
-    chart.innerHTML = "";
+    chart.replaceChildren();
     if (plotted.length < 2) {
       const demoSets = {
         agronomy: { title: "GreenTech · suivi végétal illustratif", metric: "Humidité relative", unit: "%", values: [61, 64, 60, 68, 66, 71, 69], stroke: "#65b982" },
@@ -6133,7 +6127,7 @@ async function loadStatistics() {
       tbody.appendChild(tableRows);
       if (rows.length > 200) { const tr = document.createElement("tr"), td = document.createElement("td"); td.colSpan = 5; td.textContent = L.limited(rows.length); tr.appendChild(td); tbody.appendChild(tr); }
     }
-  } catch(error) { if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return; console.error("Analyse des mesures impossible :",error); status.textContent=L.loadError+error.message; chart.innerHTML='<p class="muted">' + L.graphError + '</p>'; summary.innerHTML=""; tbody.innerHTML='<tr><td colspan="5">' + L.unavailable + '</td></tr>'; }
+  } catch(error) { if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return; console.error("Analyse des mesures impossible :",error); status.textContent=L.loadError+error.message; chart.innerHTML='<p class="muted">' + L.graphError + '</p>'; summary.replaceChildren(); tbody.innerHTML='<tr><td colspan="5">' + L.unavailable + '</td></tr>'; }
   finally { if (isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) { button.disabled=false; setButtonBusy(button, false); button.textContent=L.buttonAnalyze; } }
 }
 
@@ -6356,7 +6350,7 @@ async function loadCultureDetail(cultureId) {
   panel.classList.remove("hidden");
   title.textContent = culture.code || "Culture sans code";
   meta.textContent = culture.culture_type || "Type de culture non renseigné";
-  summary.innerHTML = "";
+  summary.replaceChildren();
   [
     ["Identifiant", culture.code || "Non renseigné"],
     ["Type", culture.culture_type || "Non renseigné"],
@@ -6463,7 +6457,7 @@ async function loadCultureDetail(cultureId) {
     const fields = summary.querySelectorAll(".culture-detail-field strong");
     if (fields[4]) fields[4].textContent = String(events.length);
     if (fields[5]) fields[5].textContent = String(measurements.length + observations.length);
-    timeline.innerHTML = "";
+    timeline.replaceChildren();
     if (batches.length) {
       const batchSection = document.createElement("section");
       batchSection.className = "culture-linked-batches";
@@ -6533,7 +6527,7 @@ async function loadCultureDetail(cultureId) {
   } catch (error) {
     if (requestId !== cultureDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
     console.error("Chargement de la fiche culture :", error);
-    timeline.innerHTML = "";
+    timeline.replaceChildren();
     const message = document.createElement("p");
     message.className = "error info";
     message.textContent = "Impossible de charger l’historique de cette culture : " + error.message;
@@ -6731,6 +6725,7 @@ function setupUiEnhancements() {
   authPassword.addEventListener(
     "keydown",
     (event) => {
+      if (event.isComposing || event.keyCode === 229) return;
       if (
         event.key === "Enter" &&
         !signInButton.disabled
