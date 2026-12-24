@@ -664,3 +664,25 @@ These are source-level findings backed by the current implementation and automat
 - Android labels and descriptions are localized in French, English and Arabic. The vegetation workspace still opens the existing satellite/NDVI flow; it does not imply parcel-level diagnosis.
 - Static regression checks were extended for the navigation hierarchy, localized labels, safe-area spacing and Android section routing.
 - No browser/device visual inspection or RTL physical-device test is claimed. No successful CI run has yet been observed for this navigation tranche.
+
+## Amazigh localization — groundwork and decision gate (2026-12-24)
+
+Amazigh support is a planned fourth language family for GreenTech, but it must not be represented as one interchangeable locale. Algeria has several Amazigh varieties; the initial translation target and writing system must be explicit.
+
+- The ISO/CLDR language identifier for Kabyle is `kab`; CLDR identifies its endonym as Taqbaylit. This is a suitable candidate for an initial Algerian localization, but must not be assumed without product-owner confirmation.
+- Kabyle is commonly written in the Latin alphabet in Algerian educational use; Neo-Tifinagh is also used and is increasing. Tifinagh must be treated as a writing-system choice, not as a separate language or an automatic RTL mode.
+- Unicode encodes Tifinagh in U+2D30..U+2D7F. Neo-Tifinagh is left-to-right; direction must follow the selected script rather than a broad "Amazigh" label.
+- Other Algerian varieties (including Chaoui/Tachawit, Mozabite/Tumzabt, Chenoua and Tuareg varieties) must remain addable as separate locales, without implying that Kabyle text is valid for all Amazigh speakers.
+- Do not publish a selectable locale until its complete UI catalog has been reviewed by a fluent speaker. Never fill missing Kabyle strings with French or machine-generated text while presenting the locale as complete.
+
+Implementation sequence once the product owner confirms the first variety/script:
+1. Add explicit locale identifiers (for example `kab-Latn` and, if reviewed, `kab-Tfng`) to Web and Android locale configuration.
+2. Add complete reviewed Web and Android catalogs with key-parity checks; preserve the existing external-LLM JSON workflow and its prompts.
+3. Test language persistence, correct `lang` metadata, script-aware direction, Unicode glyph rendering and mixed-script content.
+4. Verify the Tifinagh font fallback and layout on actual Android devices and mobile browsers.
+
+Reference material:
+- UK Government, *Algeria Toponymic Factfile* (2026), section on Amazigh languages and Algerian orthographies: https://assets.publishing.service.gov.uk/media/69b1739195b7465160349650/Algeria_Toponymic_Factfile.pdf
+- Unicode CLDR, Kabyle locale summary: https://www.unicode.org/cldr/charts/50/summary/kab.html
+- Unicode Technical Note #59, *Representing Tifinagh in Unicode* (2024): https://www.unicode.org/notes/tn59/utn59_Tfng-2.pdf
+- INALCO, *The tifinagh / Berber alphabet: history and current status*: https://inalco.fr/en/tifinagh/berber-alphabet-history-and-current-status
