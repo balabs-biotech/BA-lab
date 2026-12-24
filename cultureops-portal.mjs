@@ -130,6 +130,7 @@ function applyLanguage(locale) {
   document.getElementById("title-accent").textContent = messages.titleAccent;
   document.querySelector(".modules").setAttribute("aria-label", messages.navLabel);
   select.value = activeLocale;
+  select.setAttribute("aria-label", messages.label);
 }
 
 function readSavedLocale() {
