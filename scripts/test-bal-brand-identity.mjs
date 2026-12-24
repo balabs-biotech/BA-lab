@@ -73,7 +73,8 @@ assert.ok(storeHtml.includes('space-transition.js?v=1'),'Store must load BAL tra
 assert.ok(html.includes('data-bal-transition="store"'),'Store entry must use BAL transition');
 assert.ok(html.includes('data-bal-transition="explorer"'),'Explorer entry must use BAL transition');
 assert.ok(html.includes('Sétif, Algérie'));
-assert.ok(html.includes('Photographies documentaires des méthodes de culture'));
+assert.ok(html.includes('data-i18n="navStore"'),'Ecosystem must link to the dedicated Store catalogue');
+assert.ok(storeHtml.includes('id="catalogue"'),'Store must retain the sole public catalogue');
 assert.ok(html.includes('id="inlineExplorer"'),'The Vernpixi 2D explorer remains the active public domain map');
 assert.ok(!html.includes('#hint,.relation-legend,.inline-explorer-title p{display:none!important}'),'The relationship legend and its explanatory note must remain visible');
 assert.ok(html.includes('.inline-explorer-title p{font-size:9px;line-height:1.35'),'The graph explanation must remain compact and legible');
