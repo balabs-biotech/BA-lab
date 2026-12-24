@@ -77,6 +77,7 @@ assert.match(androidGreenTechActivity, /getString\(R\.string\.ndvi_acquisition_l
 for (const [locale, strings] of [["fr", androidStringsFr], ["en", androidStringsEn], ["ar", androidStringsAr]]) {
   assert.match(strings, /name="site_position_label"/, `site coordinate label is translated in ${locale}`);
   assert.match(strings, /name="ndvi_acquisition_label"/, `satellite acquisition label is translated in ${locale}`);
+  assert.match(strings, /name="ndvi_acquisition_label">%1\$s|name="ndvi_acquisition_label">[^<]*%1\$s/, `satellite acquisition label preserves its date placeholder in ${locale}`);
 }
 for (const [locale, strings] of [["fr", androidStringsFr], ["en", androidStringsEn], ["ar", androidStringsAr]]) {
   assert.match(strings, /name="ndvi_session_required"/, `NDVI session requirement is translated in ${locale}`);
