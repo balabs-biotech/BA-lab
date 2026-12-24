@@ -35,8 +35,13 @@ internal object GreenTechAssistantImport {
         require(raw.length <= 128_000) { "Le JSON dépasse la taille maximale autorisée (128 Ko)." }
         val root = runCatching { JSONObject(raw) }
             .getOrElse { throw IllegalArgumentException("Le texte collé n’est pas un JSON valide.") }
-        val version = root.optInt("version", -1)
-        require(root.optString("schema") == SCHEMA && version in 1..2) {
+        val schema = root.opt("schema") as? String
+        val versionValue = root.opt("version")
+        require(versionValue is Int || versionValue is Long) {
+            "La version du format doit être un entier JSON."
+        }
+        val version = (versionValue as Number).toInt()
+        require(schema == SCHEMA && version in 1..2) {
             "Format non reconnu. Utilisez le modèle JSON GreenTech."
         }
         val rows = root.optJSONArray("sites") ?: throw IllegalArgumentException("La liste des sites est absente.")
