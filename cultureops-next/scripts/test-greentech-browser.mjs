@@ -22,7 +22,7 @@ try {
   assert.equal(await page.locator("#language-select").count(), 1);
   assert.equal(await page.locator("#language-select").inputValue(), "fr",
     "the French screenshot starts with the French locale selected");
-  assert.match(await page.locator(".side-nav").innerText(), /Vue d’ensemble|Vue d'ensemble/,
+  assert.match(await page.locator(".side-nav").innerText(), /Accueil/,
     "the French screenshot navigation is fully localized");
   assert.equal(await page.locator("#auth-form").isVisible(), true,
     "the signed-out entry state remains available without a preconfigured account");
