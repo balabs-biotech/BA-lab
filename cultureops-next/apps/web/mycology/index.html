@@ -7,10 +7,11 @@
   <meta name="description" content="CultureOps Mycology — gestion des cultures, souches et productions mycicoles.">
   <title>CultureOps Mycology</title>
   <link rel="icon" href="../brand-assets/favicon.ico?v=3"><link rel="icon" type="image/png" sizes="32x32" href="../brand-assets/app-32x32.png?v=3"><link rel="apple-touch-icon" href="../brand-assets/apple-touch-icon.png?v=3">
-  <link rel="stylesheet" href="../shared/product-shell.css">
-  <link rel="stylesheet" href="../shared/bal-brand-identity.css?v=1">
+  <link rel="stylesheet" href="../shared/product-shell.css?v=2">
+  <link rel="stylesheet" href="../shared/bal-brand-identity.css?v=2">
 </head>
-<body style="--product-accent: var(--copper)">
+<body>
+  <a class="skip-link" href="#main">Aller au contenu principal</a>
   <div class="shell">
     <header class="topbar">
       <a class="brand" href="./" aria-label="BA Labs — CultureOps Next Mycology, accueil">
@@ -21,7 +22,7 @@
         <a href="#cultures">Cultures</a><a href="#strains">Souches</a><a href="#production">Production</a><a href="#stocks">Stocks</a>
       </nav>
     </header>
-    <main>
+    <main id="main" tabindex="-1">
       <section class="hero" aria-labelledby="page-title">
         <div class="eyebrow">CultureOps / 01 — Mycology</div>
         <h1 id="page-title">Piloter le vivant, culture après culture.</h1>
@@ -35,8 +36,8 @@
           <a class="workspace-item" id="strains" href="#strains"><span class="workspace-index">02 / RÉFÉRENTIEL</span><h3>Souches & matériaux</h3><p>Organiser les souches, milieux, substrats et lots associés.</p></a>
           <a class="workspace-item" id="production" href="#production"><span class="workspace-index">03 / OPÉRATIONS</span><h3>Production & récoltes</h3><p>Tracer les cycles, quantités récoltées et rendements.</p></a>
           <a class="workspace-item" id="stocks" href="#stocks"><span class="workspace-index">04 / INVENTAIRE</span><h3>Stocks & consommations</h3><p>Relier les lots de matières aux opérations de culture.</p></a>
-          <a class="workspace-item" href="#observations"><span class="workspace-index">05 / SUIVI</span><h3>Observations</h3><p>Conserver les mesures et notes liées aux cultures.</p></a>
-          <a class="workspace-item" href="#sync"><span class="workspace-index">06 / CONTINUITÉ</span><h3>Mode hors ligne</h3><p>Le socle partagé prépare le travail local et la synchronisation.</p></a>
+          <a class="workspace-item" id="observations" href="#observations"><span class="workspace-index">05 / SUIVI</span><h3>Observations</h3><p>Conserver les mesures et notes liées aux cultures.</p></a>
+          <a class="workspace-item" id="sync" href="#sync"><span class="workspace-index">06 / CONTINUITÉ</span><h3>Mode hors ligne</h3><p>Le socle partagé prépare le travail local et la synchronisation.</p></a>
         </div>
       </section>
     </main>
