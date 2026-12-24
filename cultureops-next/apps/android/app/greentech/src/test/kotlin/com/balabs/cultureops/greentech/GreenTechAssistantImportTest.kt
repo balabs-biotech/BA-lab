@@ -93,6 +93,23 @@ class GreenTechAssistantImportTest {
         assertThrows(IllegalArgumentException::class.java) { GreenTechAssistantImport.parse(empty) }
     }
 
+
+    @Test fun rejectsRootSchemaAndVersionWithIncorrectJsonTypes() {
+        val invalidRoots = listOf(
+            validJson.replace("\"schema\":\"cultureops.greentech.assistant-import\"", "\"schema\":42"),
+            validJson.replace("\"schema\":\"cultureops.greentech.assistant-import\"", "\"schema\":null"),
+            validJson.replace("\"version\":1", "\"version\":\"1\""),
+            validJson.replace("\"version\":1", "\"version\":1.5"),
+            validJson.replace("\"version\":1", "\"version\":true"),
+            validJson.replace("\"version\":1", "\"version\":null"),
+        )
+        invalidRoots.forEach { json ->
+            assertThrows(IllegalArgumentException::class.java) {
+                GreenTechAssistantImport.parse(json)
+            }
+        }
+    }
+
     @Test fun promptIsAvailableInThreeLanguagesAndForbidsInventedData() {
         assert(GreenTechAssistantImport.prompt("fr").contains("N’invente jamais"))
         assert(GreenTechAssistantImport.prompt("en").contains("Never invent data"))
