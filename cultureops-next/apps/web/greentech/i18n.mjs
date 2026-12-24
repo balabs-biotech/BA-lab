@@ -172,7 +172,11 @@ const MESSAGES = Object.freeze({
     "timeline.external": "Déclaration préparée par un assistant externe puis confirmée",
     "timeline.weather": "Estimation météo NASA POWER",
     "timeline.recordedDate": "Date d’enregistrement utilisée : date d’observation inconnue",
-    "timeline.resolution": "Résolution indicative : {{value}} km"
+    "timeline.resolution": "Résolution indicative : {{value}} km",
+    "timeline.satellite": "Résultat du catalogue Copernicus · Sentinel-2",
+    "timeline.satelliteNotPersisted": "Résultat temporaire de recherche · non enregistré dans le journal.",
+    "timeline.acquisitionDateOnly": "Date d’acquisition uniquement · heure non fournie.",
+    "timeline.openScene": "Ouvrir la scène dans Copernicus"
   },
   en: {
     "language.label": "Language",
@@ -344,7 +348,11 @@ const MESSAGES = Object.freeze({
     "timeline.external": "Prepared with an external assistant and confirmed by the user",
     "timeline.weather": "NASA POWER weather estimate",
     "timeline.recordedDate": "Recording date used because observation date is unknown",
-    "timeline.resolution": "Indicative resolution: {{value}} km"
+    "timeline.resolution": "Indicative resolution: {{value}} km",
+    "timeline.satellite": "Copernicus catalogue result · Sentinel-2",
+    "timeline.satelliteNotPersisted": "Temporary search result · not saved to the journal.",
+    "timeline.acquisitionDateOnly": "Acquisition date only · time not provided.",
+    "timeline.openScene": "Open scene in Copernicus"
   },
   ar: {
     "language.label": "اللغة",
@@ -516,7 +524,11 @@ const MESSAGES = Object.freeze({
     "timeline.external": "إفادة أعدها مساعد خارجي وأكدها المستخدم",
     "timeline.weather": "تقدير الطقس من NASA POWER",
     "timeline.recordedDate": "استُخدم تاريخ التسجيل لعدم توفر تاريخ الملاحظة",
-    "timeline.resolution": "الدقة المكانية التقريبية: {{value}} كم"
+    "timeline.resolution": "الدقة المكانية التقريبية: {{value}} كم",
+    "timeline.satellite": "نتيجة من فهرس كوبرنيكوس · Sentinel-2",
+    "timeline.satelliteNotPersisted": "نتيجة بحث مؤقتة · غير محفوظة في السجل.",
+    "timeline.acquisitionDateOnly": "تاريخ الالتقاط فقط · الوقت غير متوفر.",
+    "timeline.openScene": "فتح المشهد في كوبرنيكوس"
   }
 });
 
