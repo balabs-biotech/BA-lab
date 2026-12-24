@@ -323,8 +323,8 @@ assert.match(androidGreenTechSiteTests, /rejectsImpossibleFieldNoteDateBeforeNet
 
 
 assert.match(html, /class="metrics-section"[\s\S]*?class="section-kicker">SYNTHÈSE \/ ÉTAT DU PÉRIMÈTRE/, "dashboard summary is visually distinct from numbered primary workspaces");
-assert.match(html, /class="site-panel"[\s\S]*?class="section-kicker">APERÇU \/ SITES/, "dashboard site shortcut is not numbered as a second primary workspace");
-assert.match(html, /class="signal-panel"[\s\S]*?class="section-kicker">APERÇU \/ SIGNAUX/, "dashboard signal shortcut is not numbered as a primary workspace");
+assert.match(html, /class="panel site-panel"[\s\S]*?class="section-kicker">APERÇU \/ SITES/, "dashboard site shortcut is not numbered as a second primary workspace");
+assert.match(html, /class="panel signal-panel"[\s\S]*?class="section-kicker">APERÇU \/ SIGNAUX/, "dashboard signal shortcut is not numbered as a primary workspace");
 
 assert.match(html, /class="plain-guide"/, "the default workspace explains the first steps in plain language");
 assert.match(html, /1\. Ajouter une exploitation/, "the beginner flow starts by adding an agricultural site");
