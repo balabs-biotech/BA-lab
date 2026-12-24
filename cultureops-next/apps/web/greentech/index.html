@@ -302,7 +302,7 @@
           <div class="panel-heading"><div><span class="section-kicker">05 / MESURES</span><h2 id="observations-title">Météo & observations</h2></div><span class="panel-index">GT—OBS</span></div>
           <p class="panel-description" data-i18n="weather.provenance">NASA POWER fournit des estimations quotidiennes calculées sur une grille régionale : ce ne sont pas des mesures prises par un capteur installé sur votre exploitation. Les observations déclarées restent dans le journal de terrain ; les données satellitaires et les futurs capteurs gardent leurs propres sources.</p>
           <div class="weather-toolbar"><label>Site suivi<select id="weather-site" disabled><option value="">Aucun site disponible</option></select></label><label>Du<input id="weather-start" type="date"></label><label>Au<input id="weather-end" type="date"></label><button id="weather-load" type="button" class="auth-submit" disabled>Charger la météo</button></div>
-          <p id="weather-status" role="status">Les observations NASA POWER apparaîtront après sélection d’un site géoréférencé.</p>
+          <p id="weather-status" role="status" aria-live="polite" tabindex="-1">Les observations NASA POWER apparaîtront après sélection d’un site géoréférencé.</p>
           <div id="weather-results" class="weather-results" aria-live="polite"></div>
           <section class="environmental-timeline" aria-labelledby="timeline-title">
             <div class="subpanel-heading">
@@ -313,7 +313,7 @@
               <label><span data-i18n="timeline.site">Site de la chronologie</span><select id="timeline-site" disabled><option value="">Aucun site disponible</option></select></label>
               <button id="timeline-load" type="button" class="auth-submit" disabled data-i18n="timeline.load">Actualiser la chronologie</button>
             </div>
-            <p id="timeline-status" role="status" aria-live="polite"></p>
+            <p id="timeline-status" role="status" aria-live="polite" tabindex="-1"></p>
             <div id="timeline-list" class="environmental-timeline-list" aria-live="polite"></div>
           </section>
 
