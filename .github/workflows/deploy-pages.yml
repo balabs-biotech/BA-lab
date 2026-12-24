@@ -42,6 +42,7 @@ jobs:
           cp -R cultureops-source/cultureops-next/apps/web/greentech/. site/greentech/
           cp -R cultureops-source/cultureops-next/apps/web/mycology/. site/mycology/
           cp cultureops-source/cultureops-next/apps/web/shared/product-shell.css site/shared/product-shell.css
+          cp cultureops-source/cultureops-next/apps/web/shared/bal-brand-identity.css site/shared/bal-brand-identity.css
 
           # The BA Labs public website lives in /ecosystem, not at the repository root.
           test -s site/ecosystem/index.html
@@ -52,11 +53,14 @@ jobs:
           test -s site/greentech/app.mjs
           test -s site/greentech/auth.mjs
           test -s site/shared/product-shell.css
+          test -s site/shared/bal-brand-identity.css
           test -s site/mycology/index.html
           test -s site/mycology/icon.svg
           grep -q 'href="../shared/product-shell.css"' site/greentech/index.html
+          grep -q 'href="../shared/bal-brand-identity.css?v=1"' site/greentech/index.html
           grep -q 'src="app.mjs"' site/greentech/index.html
           grep -q 'href="../shared/product-shell.css"' site/mycology/index.html
+          grep -q 'href="../shared/bal-brand-identity.css?v=1"' site/mycology/index.html
           ! grep -q 'batch-tracker/' site/mycology/index.html
           echo "Verified: /ecosystem = BA Labs public website; / = CultureOps portal; /greentech = GreenTech app; /mycology = CultureOps Mycology shell."
 
