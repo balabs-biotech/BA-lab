@@ -848,6 +848,18 @@ private data class AssistantImportBatch(
                         jsonInput.error = getString(R.string.assistant_import_invalid)
                         return@setOnClickListener
                     }
+                val referenceIssues = GreenTechAssistantImport.validateReferences(
+                    importDraft, sites.map { it.code to it.name },
+                )
+                if (referenceIssues.isNotEmpty()) {
+                    jsonInput.error = referenceIssues.joinToString(" · ") { issue ->
+                        when (issue.type) {
+                            "site_code_collision" -> "Code de site déjà utilisé par un autre site : ${issue.code}"
+                            else -> "Site introuvable pour cette note de terrain : ${issue.code}"
+                        }
+                    }
+                    return@setOnClickListener
+                }
                 dialog.dismiss()
                 val summary = importDraft.sites.joinToString("\n\n") { draft ->
                     val coordinates = if (draft.latitude != null && draft.longitude != null)
@@ -882,7 +894,14 @@ private data class AssistantImportBatch(
                                 var imported = 0
                                 var importedNotes = 0
                                 var failed = 0
-                                val locationsByCode = siteReader.list(token, organizationId)
+                                val currentSites = siteReader.list(token, organizationId)
+                                val currentReferences = GreenTechAssistantImport.validateReferences(
+                                    importDraft, currentSites.map { it.code to it.name },
+                                )
+                                require(currentReferences.isEmpty()) {
+                                    "Les sites ont changé depuis la prévisualisation. Vérifiez à nouveau les codes de site."
+                                }
+                                val locationsByCode = currentSites
                                     .associateBy { it.code.lowercase() }.toMutableMap()
                                 importDraft.sites.forEach { draft ->
                                     val key = draft.code.lowercase()
