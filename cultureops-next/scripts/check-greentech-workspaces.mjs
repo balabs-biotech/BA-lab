@@ -341,6 +341,8 @@ assert.match(authApp, /new Option\(i18n\.t\("satellite\.chooseSite"\), ""\)/, "s
 assert.doesNotMatch(authApp, /new Option\("Choisir un site géoréférencé"/, "satellite site placeholder contains no hardcoded French text");
 assert.match(authApp, /new Option\(i18n\.t\("satellite\.noSites"\), ""\)/, "empty satellite site state is localized at render time");
 assert.doesNotMatch(authApp, /new Option\("Aucun site disponible"/, "empty satellite site state contains no hardcoded French text");
+assert.doesNotMatch(authApp, /error instanceof TypeError\s*\?\s*error\.message/, "validation errors are not displayed in their source language");
+assert.doesNotMatch(authApp, /\?\s*error\.message\s*:/, "raw technical errors are not displayed in the interface");
 for (const [locale, source] of [["French", i18nModule], ["English", i18nModule], ["Arabic", i18nModule]]) {
   assert.match(source, /"satellite\.chooseSite"/, `${locale} web catalogue includes the satellite site placeholder`);
 }
