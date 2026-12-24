@@ -29,6 +29,7 @@ internal data class GreenTechAssistantSiteDraft(
 internal object GreenTechAssistantImport {
     private const val SCHEMA = "cultureops.greentech.assistant-import"
     private val siteTypes = setOf("farm", "greenhouse", "plot", "monitoring", "other")
+    private val isoDatePattern = Regex("""\\d{4}-\\d{2}-\\d{2}""")
 
     fun parse(raw: String): GreenTechAssistantImportDraft {
         require(raw.isNotBlank()) { "Collez le JSON fourni par votre assistant." }
@@ -80,7 +81,7 @@ internal object GreenTechAssistantImport {
             }
             if (metadata["planting_date"] is String) {
                 val date = metadata["planting_date"] as String
-                require(runCatching { LocalDate.parse(date) }.isSuccess) {
+                require(isValidDate(date)) {
                     "La date de plantation du site $name doit utiliser AAAA-MM-JJ."
                 }
             }
@@ -114,13 +115,16 @@ internal object GreenTechAssistantImport {
                 "La catégorie de la note de terrain n’est pas reconnue."
             }
             val observedAt = cleanText(note, "observed_at", maxLength = 10)
-            if (observedAt != null) require(runCatching { LocalDate.parse(observedAt) }.isSuccess) {
+            if (observedAt != null) require(isValidDate(observedAt)) {
                 "La date de la note doit utiliser AAAA-MM-JJ."
             }
             GreenTechAssistantFieldNoteDraft(siteCode, title, description, category, observedAt)
         }
         return GreenTechAssistantImportDraft(sites, fieldNotes)
     }
+
+    private fun isValidDate(value: String): Boolean =
+        isoDatePattern.matches(value) && runCatching { LocalDate.parse(value) }.isSuccess
 
     private fun cleanText(site: JSONObject, key: String, required: Boolean = false, maxLength: Int = 500): String? {
         if (!site.has(key) || site.isNull(key)) {
