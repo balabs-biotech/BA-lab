@@ -151,8 +151,8 @@
     <string name="field_notes_filter_manual">إدخال مباشر</string>
     <string name="field_notes_filter_external">مساعد خارجي</string>
     <string name="field_notes_filtered_empty">لا توجد ملاحظات تطابق عوامل التصفية هذه.</string>
-    <string name="timeline_intro">خط زمني للموقع يجمع إفادات الميدان وتقديرات الطقس مع الحفاظ على تمييز مصادرها.</string>
-    <string name="timeline_load">تحميل الخط الزمني لآخر 30 يوماً</string>
+    <string name="timeline_intro">الملاحظات الميدانية المتاحة وتقديرات الطقس لآخر 30 يوماً مع الحفاظ على تمييز مصادرها.</string>
+    <string name="timeline_load">تحميل الخط الزمني المتاح</string>
     <string name="timeline_loading">جارٍ تحميل الإفادات والتقديرات المتاحة…</string>
     <string name="timeline_title">الخط الزمني البيئي</string>
     <string name="timeline_empty">لا توجد عناصر مؤرخة متاحة لهذا الموقع.</string>
