@@ -59,8 +59,8 @@ internal object GreenTechAssistantImport {
                 "Le code du site doit faire 80 caractères maximum et son nom 160."
             }
             require(codes.add(code.lowercase())) { "Le code $code est répété dans le JSON." }
-            val hasLatitude = site.has("latitude") && !site.isNull("latitude")
-            val hasLongitude = site.has("longitude") && !site.isNull("longitude")
+            val hasLatitude = site.has("latitude") && !site.isNull("latitude") && site.opt("latitude") != ""
+            val hasLongitude = site.has("longitude") && !site.isNull("longitude") && site.opt("longitude") != ""
             require(hasLatitude == hasLongitude) { "Le site $name doit avoir les deux coordonnées ou aucune." }
             if (hasLatitude) require(site.opt("latitude") is Number && site.opt("longitude") is Number) {
                 "Les coordonnées du site $name doivent être des nombres JSON."
@@ -83,7 +83,7 @@ internal object GreenTechAssistantImport {
                     "La date de plantation du site $name doit utiliser AAAA-MM-JJ."
                 }
             }
-            if (site.has("area_ha") && !site.isNull("area_ha")) {
+            if (site.has("area_ha") && !site.isNull("area_ha") && site.opt("area_ha") != "") {
                 require(site.opt("area_ha") is Number) { "La surface du site $name doit être un nombre JSON." }
                 val area = site.optDouble("area_ha", Double.NaN)
                 require(area.isFinite() && area > 0 && area <= 1_000_000) {
@@ -103,7 +103,7 @@ internal object GreenTechAssistantImport {
         val fieldNotes = (0 until noteRows.length()).map { index ->
             val note = noteRows.optJSONObject(index)
                 ?: throw IllegalArgumentException("La note de terrain ${index + 1} est invalide.")
-            val siteCode = cleanText(note, "site_code", required = true)!!
+            val siteCode = cleanText(note, "site_code", required = true, maxLength = 80)!!
             val title = cleanText(note, "title", required = true, maxLength = 120)!!
             val description = cleanText(note, "description", required = true, maxLength = 4000)!!
             val categoryValue = if (!note.has("category") || note.isNull("category")) "general" else note.opt("category")
