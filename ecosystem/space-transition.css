@@ -1,6 +1,27 @@
-.bal-space-transition{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;overflow:hidden;background:#071b36;animation:bal-space-in .22s ease-out both}
-.bal-space-transition__video{width:100%;height:100%;object-fit:cover}
-.bal-space-transition__skip{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));min-width:48px;min-height:44px;padding:10px 16px;border:1px solid #c58a3e;border-radius:999px;background:#071b36ef;color:#f3eee3;font:600 12px/1 system-ui,sans-serif;cursor:pointer}
+.bal-space-transition{
+ position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;overflow:hidden;
+ padding:clamp(18px,4vw,52px);background:radial-gradient(ellipse at center,#102b49 0%,#071b36 72%);
+ animation:bal-space-in .32s ease-out both;
+}
+.bal-space-transition__video{
+ display:block;width:min(76vw,920px);height:auto;max-height:66vh;object-fit:contain;
+ opacity:.94;transform:scale(.94);filter:saturate(.92);
+ animation:bal-video-in .42s cubic-bezier(.2,.7,.2,1) both;
+}
+.bal-space-transition__skip{
+ position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));
+ min-width:48px;min-height:44px;padding:10px 16px;border:1px solid #c58a3e;border-radius:999px;
+ background:#071b36e8;color:#f3eee3;font:600 12px/1 system-ui,sans-serif;cursor:pointer;
+}
 .bal-space-transition__skip:focus-visible{outline:2px solid #f3eee3;outline-offset:3px}
 @keyframes bal-space-in{from{opacity:0}to{opacity:1}}
-@media(prefers-reduced-motion:reduce){.bal-space-transition{animation:none}.bal-space-transition__video{display:none}}
+@keyframes bal-video-in{from{opacity:0;transform:scale(.88)}to{opacity:.94;transform:scale(.94)}}
+@media(max-width:700px){
+ .bal-space-transition{padding:14px}
+ .bal-space-transition__video{width:88vw;max-height:58vh;transform:scale(.96)}
+ .bal-space-transition__skip{right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom))}
+}
+@media(prefers-reduced-motion:reduce){
+ .bal-space-transition{animation:none}
+ .bal-space-transition__video{display:none}
+}
