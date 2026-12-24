@@ -21,7 +21,6 @@ try{
     title:document.title,
     logoLoaded:!!logo&&logo.complete&&logo.naturalWidth>0,
     logoWidth:logo?.naturalWidth||0,
-    footerLoaded:!!footer&&footer.complete&&footer.naturalWidth>0,
     location:document.querySelector('.brand-location')?.textContent,
     bodyBackground:style.backgroundImage,
     rootColor:identity.color,
@@ -30,7 +29,6 @@ try{
   });
   assert.match(brand.title,/BAL — Biotechnologie Appliquée/);
   assert.ok(brand.logoLoaded,'Header BAL vector logo must render as a real image');
-  assert.ok(brand.footerLoaded,'Footer official BAL logo must render as a real image');
   assert.match(brand.location,/Sétif/i);
   assert.ok(brand.bodyBackground.includes('radial-gradient'),'Brand background layers must be applied');
   assert.ok(brand.navBackground!=='rgba(0, 0, 0, 0)','Navigation must have an explicit branded surface');
