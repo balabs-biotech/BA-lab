@@ -153,4 +153,19 @@ class GreenTechAssistantImportTest {
         }
     }
 
+
+    @Test fun rejectsExtendedYearDatesLikeWebImport() {
+        val invalidPlantingDate = validJson.replace(
+            "\\"notes\\":",
+            "\\"planting_date\\":\\"+10000-01-01\\",\\"notes\\":",
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            GreenTechAssistantImport.parse(invalidPlantingDate)
+        }
+        val invalidObservedAt = """{"schema":"cultureops.greentech.assistant-import","version":2,"sites":[],"field_notes":[{"site_code":"S1","title":"Note","description":"Observation","observed_at":"+10000-01-01"}]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            GreenTechAssistantImport.parse(invalidObservedAt)
+        }
+    }
+
 }
