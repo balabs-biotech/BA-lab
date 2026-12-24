@@ -176,7 +176,12 @@ const syntax = spawnSync(process.execPath, ["--check", fileURLToPath(new URL("..
 assert.equal(syntax.status, 0, syntax.stderr || "GreenTech app module must parse");
 assert.match(shellCss, /prefers-reduced-motion/, "the shared shell respects reduced motion");
 assert.match(shellCss, /greentech-mobile-nav/, "GreenTech mobile navigation has a dedicated four-destination layout");
-assert.match(shellCss, /padding-block-end: 88px/, "mobile content clears the fixed bottom navigation");
+assert.match(shellCss, /padding-block-end:\s*calc\(88px\s*\+\s*env\(safe-area-inset-bottom\)\)/, "mobile content clears the fixed navigation and device safe area");
+assert.match(shellCss, /scroll-padding-block-end:\s*calc\(88px\s*\+\s*env\(safe-area-inset-bottom\)\)/, "anchor navigation accounts for the fixed bottom bar and device safe area");
+assert.match(html, /data-i18n="nav\.overview"/, "the first primary destination is localized");
+assert.match(html, /data-i18n="nav\.sites"/, "the farms destination is localized");
+assert.match(html, /data-i18n="nav\.weather"/, "the climate destination is localized");
+assert.match(html, /data-i18n="nav\.satellite"/, "the vegetation destination is localized");
 assert.match(shellCss, /\.nav-link:nth-child\(n\s*\+\s*5\)/, "unfinished secondary destinations are not exposed as primary navigation");
 console.log("GreenTech console structure and truthful disconnected-data states verified.");
 
