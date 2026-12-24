@@ -156,8 +156,8 @@ class GreenTechAssistantImportTest {
 
     @Test fun rejectsExtendedYearDatesLikeWebImport() {
         val invalidPlantingDate = validJson.replace(
-            "\\"notes\\":",
-            "\\"planting_date\\":\\"+10000-01-01\\",\\"notes\\":",
+            "\"notes\":",
+            "\"planting_date\":\"+10000-01-01\",\"notes\":",
         )
         assertThrows(IllegalArgumentException::class.java) {
             GreenTechAssistantImport.parse(invalidPlantingDate)
