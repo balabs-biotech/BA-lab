@@ -42,6 +42,7 @@ const el = (tag, className, text) => {
 let activeOrganizationId = "";
 let sites = [];
 let selectedSiteId = "";
+let activeSiteContextId = "";
 let siteRequest = 0;
 let weatherRequest = 0;
 let fieldNoteRequest = 0;
@@ -61,6 +62,14 @@ function syncSiteSelectors(locationId) {
   if (!site) return null;
   const mapped = site.latitude !== null && site.longitude !== null &&
     Number.isFinite(Number(site.latitude)) && Number.isFinite(Number(site.longitude));
+  const siteChanged = activeSiteContextId !== locationId;
+  activeSiteContextId = locationId;
+  if (siteChanged) {
+    weatherRequest++;
+    nodes.weatherResults.replaceChildren();
+    nodes.observationMetric.textContent = "—";
+    nodes.weatherStatus.textContent = mapped ? i18n.t("weather.loading") : i18n.t("sites.noCoordinates");
+  }
   const satelliteSiteChanged = nodes.satelliteSite.value !== locationId;
   if (satelliteSiteChanged) {
     satelliteRequest++;
@@ -86,6 +95,7 @@ function syncSiteSelectors(locationId) {
 }
 
 function clearWorkspace() {
+  activeSiteContextId = "";
   nodes.siteStatus.textContent = i18n.t("sites.login");
   nodes.siteList.replaceChildren();
   nodes.siteForm.hidden = true;
@@ -289,7 +299,11 @@ function renderSites(records) {
     nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.empty");
     nodes.timelineList.replaceChildren();
     nodes.timelineStatus.textContent = i18n.t("timeline.empty");
+    activeSiteContextId = "";
     selectedSiteId = "";
+    nodes.weatherResults.replaceChildren();
+    nodes.observationMetric.textContent = "—";
+    nodes.weatherStatus.textContent = i18n.t("sites.noCoordinates");
   }
   if (!firstMappable) nodes.weatherStatus.textContent = records.length
     ? i18n.t("sites.noCoordinates")
@@ -832,6 +846,7 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
     const siteId = nodes.weatherSite.value;
     if (!siteId) return;
     syncSiteSelectors(siteId);
+    void refreshFieldNotes(siteId);
     void loadEnvironmentalTimeline(siteId);
   });
   nodes.weatherLoad.addEventListener("click", () => {
