@@ -110,3 +110,8 @@ const spoofedSatelliteOrigin = buildGreenTechEnvironmentalTimeline({
   }],
 });
 assert.equal(spoofedSatelliteOrigin[0].sourceUrl, null, "a lookalike Copernicus hostname is never exposed as a trusted link");
+
+const invalidCalendarDate = buildGreenTechEnvironmentalTimeline({
+  satelliteScenes: [{ id: "scene-invalid-date", acquired_at: "2026-02-30", platform: "Sentinel-2" }],
+});
+assert.equal(invalidCalendarDate.length, 0, "impossible calendar dates are rejected rather than normalized by Date.parse");
