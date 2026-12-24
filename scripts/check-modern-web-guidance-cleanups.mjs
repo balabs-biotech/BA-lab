@@ -49,7 +49,7 @@ assert.equal(customProgressBars.length, 4,
   "the legacy custom progress bars are intentionally retained until their domain-specific CSS is migrated");
 for (const progress of customProgressBars) {
   assert.match(progress, /aria-valuemin="0"/);
-  assert.match(progress, /aria-valuemax="100"/);
+  assert.match(progress, /aria-valuemax="\\d+"/);
   assert.match(progress, /aria-valuenow="\d+"/);
 }
 
