@@ -734,11 +734,10 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
       const referenceIssues = validateGreenTechAssistantReferences(validatedAssistantImport, sites);
       if (referenceIssues.length) {
         validatedAssistantImport = null;
-        nodes.assistantPreview.textContent = referenceIssues.map((issue) =>
-          issue.type === "site_code_collision"
-            ? `Code de site déjà utilisé par un autre site : ${issue.code}`
-            : `Site introuvable pour cette note de terrain : ${issue.code}`,
-        ).join(" · ");
+        nodes.assistantPreview.textContent = referenceIssues.map((issue) => i18n.t(
+          issue.type === "site_code_collision" ? "assistant.referenceCollision" : "assistant.referenceUnknown",
+          { code: issue.code },
+        )).join(" · ");
         return;
       }
       const lines = validatedAssistantImport.sites.map((site) => {
@@ -766,11 +765,10 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
     if (referenceIssues.length) {
       validatedAssistantImport = null;
       nodes.assistantImport.disabled = true;
-      nodes.assistantPreview.textContent = referenceIssues.map((issue) =>
-        issue.type === "site_code_collision"
-          ? `Code de site déjà utilisé par un autre site : ${issue.code}`
-          : `Site introuvable pour cette note de terrain : ${issue.code}`,
-      ).join(" · ");
+      nodes.assistantPreview.textContent = referenceIssues.map((issue) => i18n.t(
+        issue.type === "site_code_collision" ? "assistant.referenceCollision" : "assistant.referenceUnknown",
+        { code: issue.code },
+      )).join(" · ");
       return;
     }
     nodes.assistantImport.disabled = true;
