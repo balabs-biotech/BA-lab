@@ -24,37 +24,31 @@ try {
     "the French screenshot starts with the French locale selected");
   assert.match(await page.locator(".side-nav").innerText(), /Accueil/,
     "the French screenshot navigation is fully localized");
-  const desktopPanels = await page.evaluate(() => {
-    const workspace = document.querySelector("#main-content");
-    const sites = document.querySelector("#sites").getBoundingClientRect();
-    const observations = document.querySelector("#observations").getBoundingClientRect();
-    return {
-      columns: getComputedStyle(workspace).gridTemplateColumns.split(" ").length,
-      sitesTop: Math.round(sites.top),
-      observationsTop: Math.round(observations.top),
-      workspaceOverflowY: getComputedStyle(workspace).overflowY,
-    };
-  });
-  assert.ok(desktopPanels.columns >= 2,
-    `desktop workspace must use side-by-side columns: ${JSON.stringify(desktopPanels)}`);
-  assert.ok(Math.abs(desktopPanels.sitesTop - desktopPanels.observationsTop) < 40,
-    `sites and observations should share a horizontal row: ${JSON.stringify(desktopPanels)}`);
-  const lowerPanels = await page.evaluate(() => {
-    const satellite = document.querySelector("#satellite").getBoundingClientRect();
-    const history = document.querySelector("#history").getBoundingClientRect();
-    const roadmap = document.querySelector(".future-workspaces").getBoundingClientRect();
-    return {
-      satelliteTop: Math.round(satellite.top),
-      historyTop: Math.round(history.top),
-      roadmapTop: Math.round(roadmap.top),
-      satelliteBottom: Math.round(satellite.bottom),
-      historyBottom: Math.round(history.bottom),
-    };
-  });
-  assert.ok(Math.abs(lowerPanels.satelliteTop - lowerPanels.historyTop) < 40,
-    `satellite and field journal should share a horizontal row: ${JSON.stringify(lowerPanels)}`);
-  assert.ok(lowerPanels.roadmapTop >= Math.min(lowerPanels.satelliteBottom, lowerPanels.historyBottom),
-    `future workspaces should follow the active panels: ${JSON.stringify(lowerPanels)}`);
+  const workspaceState = await page.evaluate(() => ({
+    sitesHidden: document.querySelector("#sites").hidden,
+    observationsHidden: document.querySelector("#observations").hidden,
+    satelliteHidden: document.querySelector("#satellite").hidden,
+    historyHidden: document.querySelector("#history").hidden,
+    overviewVisible: !document.querySelector(".overview").hidden,
+  }));
+  assert.deepEqual(workspaceState, {
+    sitesHidden: true, observationsHidden: true, satelliteHidden: true,
+    historyHidden: true, overviewVisible: true,
+  }, "overview opens as a compact landing view; operational panels stay out of the way");
+  await page.locator(".nav-link[href='#sites']").click();
+  await page.waitForFunction(() => location.hash === "#sites" && !document.querySelector("#sites").hidden);
+  assert.equal(await page.locator("#observations").isHidden(), true);
+  assert.equal(await page.locator("#satellite").isHidden(), true);
+  await page.locator(".nav-link[href='#observations']").click();
+  await page.waitForFunction(() => location.hash === "#observations" && !document.querySelector("#observations").hidden);
+  assert.equal(await page.locator("#sites").isHidden(), true);
+  await page.locator(".nav-link[href='#satellite']").click();
+  await page.waitForFunction(() => location.hash === "#satellite" && !document.querySelector("#satellite").hidden);
+  assert.equal(await page.locator("#history").isHidden(), true);
+  await page.locator(".nav-link[href='#history']").click();
+  await page.waitForFunction(() => location.hash === "#history" && !document.querySelector("#history").hidden);
+  await page.locator(".nav-link[href='#overview']").click();
+  await page.waitForFunction(() => location.hash === "#overview" && document.querySelector("#sites").hidden);
   assert.equal(await page.locator("#auth-form").isVisible(), true,
     "the signed-out entry state remains available without a preconfigured account");
   await page.screenshot({ path: `${artifacts}/greentech-desktop-fr.png`, fullPage: true });
