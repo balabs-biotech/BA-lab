@@ -169,6 +169,10 @@ assert.match(authApp, /feedback\.setAttribute\("tabindex", "-1"\)/, "coordinate 
 assert.match(authApp, /feedback\.setAttribute\("role", "alert"\)[\s\S]*?feedback\.focus\(\)/, "coordinate save errors are announced assertively and receive focus");
 assert.match(authApp, /nodes\.satelliteStatus\.setAttribute\("role", "alert"\)[\s\S]*?nodes\.satelliteStatus\.focus\(\)/, "satellite search errors are announced assertively and receive focus");
 assert.match(authApp, /nodes\.ndviStatus\.setAttribute\("role", "alert"\)[\s\S]*?nodes\.ndviStatus\.focus\(\)/, "NDVI preview errors are announced assertively and receive focus");
+assert.match(html, /id="weather-status"[^>]*tabindex="-1"/, "weather status can receive keyboard focus");
+assert.match(authApp, /nodes\.weatherStatus\.setAttribute\("role", "alert"\)[\s\S]*?nodes\.weatherStatus\.focus\(\)/, "weather retrieval errors are announced assertively and receive focus");
+assert.match(html, /id="timeline-status"[^>]*tabindex="-1"/, "environmental timeline status can receive keyboard focus");
+assert.match(authApp, /nodes\.timelineStatus\.setAttribute\("role", "alert"\)[\s\S]*?nodes\.timelineStatus\.focus\(\)/, "timeline source failures are announced assertively and receive focus");
 assert.match(authApp, /nodes\.satelliteStatus\.setAttribute\("role", "status"\)[\s\S]*?nodes\.satelliteStatus\.setAttribute\("aria-live", "polite"\)/, "a new satellite search restores polite progress announcements");
 assert.match(authApp, /nodes\.ndviStatus\.setAttribute\("role", "status"\)[\s\S]*?nodes\.ndviStatus\.setAttribute\("aria-live", "polite"\)/, "a new NDVI preview restores polite progress announcements");
 assert.match(authApp, /feedback\.setAttribute\("role", "status"\)[\s\S]*?feedback\.setAttribute\("aria-live", "polite"\)/, "coordinate editor progress remains a polite status");
