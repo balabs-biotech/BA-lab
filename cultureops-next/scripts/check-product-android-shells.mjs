@@ -39,11 +39,16 @@ for (const product of products) {
   assert.ok(gradleText.includes("sourceCompatibility = JavaVersion.VERSION_17"), `${product.module} Java source target must be 17`);
   assert.ok(gradleText.includes('jvmTarget = "17"'), `${product.module} Kotlin target must be 17`);
   const manifestText = readFileSync(manifest, "utf8");
+  const strings = new URL("src/main/res/values/strings.xml", app);
   const activityText = readFileSync(activity, "utf8");
   assert.ok(gradleText.includes(`applicationId = "${product.applicationId}"`), `wrong applicationId for ${product.module}`);
   assert.ok(gradleText.includes('implementation(project(":shared-shell"))'), `${product.module} must reuse only the shared shell`);
   assert.ok(!gradleText.includes(":app:"), `${product.module} must not depend on another product application`);
-  assert.ok(manifestText.includes(`android:label="${product.label}"`), `wrong app label for ${product.module}`);
+  const labelResource = manifestText.match(/android:label="@string\/([^"]+)"/)?.[1];
+  const labelIsCorrect = manifestText.includes(`android:label="${product.label}"`) ||
+    (labelResource && existsSync(strings) &&
+      readFileSync(strings, "utf8").includes(`<string name="${labelResource}">${product.label}</string>`));
+  assert.ok(labelIsCorrect, `wrong app label for ${product.module}`);
   assert.match(manifestText, /android:exported="true"/);
   assert.match(manifestText, /android.intent.action.MAIN/);
   assert.ok(activityText.includes(`"${product.domain}"`), `wrong domain binding for ${product.module}`);
