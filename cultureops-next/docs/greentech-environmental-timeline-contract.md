@@ -31,11 +31,11 @@ Règles :
 - Les deux sources sont chargées indépendamment : une indisponibilité partielle n'efface pas les entrées de la source disponible.
 - Les notes sans coordonnées restent consultables dans la chronologie ; les observations météo ne sont chargées que pour un site géoréférencé.
 - La chronologie n'inclut pas encore les scènes Sentinel-2 ni les aperçus NDVI : le catalogue renvoie actuellement des résultats temporaires à la recherche et aucune persistance satellite dans `environmental_observations\` n'est établie sur cette branche.
-- L'interface Android n'a pas encore cette vue agrégée. Ses écrans météo et journal restent séparés à cette étape.
+- L'application Android native dispose maintenant d'une vue agrégée dans l'espace Environnement. Elle charge les notes et les estimations météo indépendamment, conserve les éléments disponibles en cas d'échec partiel et signale la date d'enregistrement lorsqu'elle remplace une date d'observation absente.
 - Aucun capteur IoT n'est injecté dans cette vue. Les futures mesures instrumentales devront conserver l'identité de l'appareil, la méthode, l'unité et l'horodatage, et être ajoutées comme une famille distincte — jamais requalifiées en estimations.
 
 ## Vérification
 
 Le script `cultureops-next/scripts/check-greentech-timeline.mjs\` couvre le tri, la date d'enregistrement de repli, la distinction entre déclaration humaine et estimation sur grille, la provenance NASA POWER, la résolution spatiale et l'exclusion des entrées sans date exploitable.
 
-La CI GreenTech Web vérifie la syntaxe du module, le contrat pur et les garde-fous structurels. Un test navigateur réel, une vérification d'accessibilité et la validation Android restent nécessaires avant de déclarer la vue prête à déployer.
+La CI GreenTech Web vérifie la syntaxe du module, le contrat pur et les garde-fous structurels. Le workflow CI du dépôt exécute également les tests unitaires Gradle de l'application Android GreenTech. Un test navigateur réel, une vérification d'accessibilité et une validation sur appareil Android restent nécessaires avant de déclarer la vue prête à déployer.
