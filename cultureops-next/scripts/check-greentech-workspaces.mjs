@@ -156,6 +156,9 @@ assert.match(html, /id="ndvi-output"/, "satellite workspace exposes a dedicated 
 assert.match(html, /data-ui-version="greentech-console-1"/, "the GreenTech console interface version is explicit");
 assert.match(html, /id="auth-form"/, "GreenTech exposes a dedicated sign-in form");
 assert.match(html, /id="auth-message"[^>]*role="status"/, "authentication feedback is announced accessibly");
+assert.match(html, /id="auth-message"[^>]*tabindex="-1"/, "authentication feedback can receive keyboard focus");
+assert.match(authApp, /nodes\.message\.setAttribute\("role", "alert"\)[\s\S]*?nodes\.message\.focus\(\)/, "authentication errors are announced assertively and receive focus");
+assert.match(authApp, /nodes\.message\.setAttribute\("role", "status"\)[\s\S]*?nodes\.message\.setAttribute\("aria-live", "polite"\)/, "non-error authentication states use polite status announcements");
 assert.match(html, /id="assistant-preview"[^>]*role="status"[^>]*aria-live="polite"/, "assistant import validation feedback is announced to assistive technology");
 assert.match(authApp, /nodes\.assistantPreview\.focus\(\)/, "assistant validation moves keyboard focus to its result summary");
 assert.match(authApp, /nodes\.siteStatus\.setAttribute\("role", "alert"\)[\s\S]*?nodes\.siteStatus\.focus\(\)/, "site save errors are announced assertively and receive focus");
