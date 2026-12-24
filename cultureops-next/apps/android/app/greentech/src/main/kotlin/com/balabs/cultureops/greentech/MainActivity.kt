@@ -1103,7 +1103,7 @@ private data class AssistantImportBatch(
                 true,
             ))
             container.addView(nativeText(
-                "${preview.source}  ·  Acquisition ${preview.acquiredAt}",
+                "${preview.source}  ·  ${getString(R.string.ndvi_acquisition_label, preview.acquiredAt)}",
                 9,
                 MUTED,
                 false,
