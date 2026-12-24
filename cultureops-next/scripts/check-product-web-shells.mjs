@@ -32,6 +32,15 @@ const css = readFileSync(sharedStyle, "utf8");
 for (const token of ["--ink:", "--graphite:", "--copper:", "--patinated-gold:", "--ivory:"]) {
   assert.ok(css.includes(token), `missing brand token ${token}`);
 }
+const greenTechHtmlPath = new URL("web/greentech/index.html", root);
+const greenTechCssPath = new URL("web/greentech/greentech.css", root);
+assert.ok(existsSync(greenTechCssPath), "GreenTech page styles must be served from a cacheable external stylesheet");
+const greenTechHtml = readFileSync(greenTechHtmlPath, "utf8");
+assert.match(greenTechHtml, /href="greentech\\.css(?:\\?[^"]*)?"/, "GreenTech must load its external page stylesheet");
+assert.doesNotMatch(greenTechHtml, /<style(?:\\s|>)/i, "GreenTech must not keep a large inline style block");
+assert.doesNotMatch(greenTechHtml, /\\sstyle\\s*=/i, "GreenTech must not require inline style attributes");
+assert.match(greenTechHtml, /style-src 'self'; style-src-attr 'none'/, "GreenTech CSP must reject inline styles");
+
 console.log("CultureOps: three independent Web shells and shared visual foundation verified.");
 
 // GreenTech workspace navigation contract.
