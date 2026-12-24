@@ -86,7 +86,7 @@ assert.ok(engine.includes('تتبع الفروع الصفحات الموثقة')
 assert.ok(engine.includes('Os ramos seguem as páginas documentadas'),'Portuguese explorer must distinguish visual filaments from documented relations');
 assert.ok(engine.includes('التسلسل الهرمي للصفحات'),'Arabic page hierarchy legend must be localized');
 assert.ok(engine.includes('Hierarquia de páginas'),'Portuguese page hierarchy legend must be localized');
-assert.ok(!html.includes('id="mainView"') && !html.includes('id="miniView"') && !html.includes('class="hub"') && !html.includes('class="sphere '),
+assert.ok(!html.includes('id="mainView"') && !html.includes('id="miniView"') && !html.includes('class="hub"') && !html.includes('class="sphere ') && !html.includes('class="cluster-key"') && !html.includes('id="homeBtn"'),
   'The retired BA sphere/orbit prototype must be removed from the public document, not merely hidden');
 assert.ok(/editorial-legibility\.css\?v=/.test(html),'The public ecosystem must load its final legibility layer');
 assert.ok(html.includes('id="store-bridge"'),'The dedicated Store must have a coherent seventh editorial gateway');
