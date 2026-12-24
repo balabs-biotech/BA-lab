@@ -12,6 +12,8 @@ const motion=read('../ecosystem/motion-system.js');
 const chapters=read('../ecosystem/chapter-navigation.js');
 const adapter=read('../ecosystem/explorer-2d-pixi.js');
 const shared=read('../ecosystem-core/explorer-2d-pixi.js');
+const passportHtml=read('../product-passport/index.html');
+const passportCss=read('../product-passport/passport.css');
 const legacyStyles=['site-base.css','brand-system.css','site-overrides.css','chapter-navigation.css','reactbits-adaptations.css','vengeance-adaptation.css','editorial-refinement.css','chapter-atmosphere.css','visual-continuity.css','chapter-repair.css','desktop-home-refinement.css'].map(name=>read('../ecosystem/'+name));
 assert.ok(html.includes('<title>BAL — Biotechnologie Appliquée · Sétif, Algérie</title>'));
 assert.ok(html.includes('src="../brand-assets/bal-logo-dark.png?v=5"'),'Header must use the white master lockup on its transparent navy surface');
@@ -88,6 +90,9 @@ assert.ok(engine.includes('التسلسل الهرمي للصفحات'),'Arabic 
 assert.ok(engine.includes('Hierarquia de páginas'),'Portuguese page hierarchy legend must be localized');
 assert.ok(!html.includes('id="mainView"') && !html.includes('id="miniView"') && !html.includes('class="hub"') && !html.includes('class="sphere ') && !html.includes('class="cluster-key"') && !html.includes('id="homeBtn"'),
   'The retired BA sphere/orbit prototype must be removed from the public document, not merely hidden');
+assert.ok(!passportHtml.includes('class="brand-mark"'),'Product Passport must not retain the BA-in-a-circle monogram');
+assert.ok(passportHtml.includes('brand-mark-tile') && passportHtml.includes('../brand-assets/bal-mark.png?v=1'),'Product Passport must use the official BAL mark');
+assert.ok(passportCss.includes('.seal img'),'The verification seal must use the official BAL mark, not a BA monogram');
 assert.ok(/editorial-legibility\.css\?v=/.test(html),'The public ecosystem must load its final legibility layer');
 assert.ok(html.includes('id="store-bridge"'),'The dedicated Store must have a coherent seventh editorial gateway');
 for (const chapter of ['home','research','network','featured','about','method','store']) {
