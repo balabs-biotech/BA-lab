@@ -1158,3 +1158,91 @@ body>.chapter-rail.neural-rail .neural-node.is-active .neural-node-core{
 @media(max-width:390px){
  #app.balabs-ui>.top .brand-lockup{width:180px!important;max-width:55vw!important;padding:5px 7px!important}
 }
+
+
+/* Brand refinement — remove the pale logo tile and unify the homepage composition. */
+#app.balabs-ui>.top .brand-lockup,
+#app.balabs-ui>.foot .foot-home{
+  background:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+  padding:0!important;
+  border-radius:0!important;
+}
+#app.balabs-ui>.top .brand-lockup{
+  width:clamp(205px,23vw,285px)!important;
+}
+#app.balabs-ui>.top .brand-logo,
+#app.balabs-ui>.foot .foot-brand-logo{
+  filter:drop-shadow(0 2px 8px rgba(0,0,0,.18))!important;
+}
+#app.balabs-ui>.foot .foot-home{width:min(230px,62vw)!important}
+#app.balabs-ui #accueil.hero{
+  display:block!important;
+  min-height:min(760px,calc(100svh - 146px))!important;
+  padding:clamp(64px,9vw,124px) clamp(22px,7vw,104px) 72px!important;
+  background:linear-gradient(90deg,rgba(7,27,54,.97) 0%,rgba(7,27,54,.88) 42%,rgba(7,27,54,.42) 100%),linear-gradient(0deg,rgba(7,27,54,.76),transparent 48%)!important;
+}
+#app.balabs-ui #accueil.hero>.hero-micrograph{
+  position:absolute!important;
+  z-index:-1!important;
+  inset:0!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  max-height:none!important;
+  object-fit:cover!important;
+  object-position:center 46%!important;
+  border:0!important;
+  opacity:.42!important;
+  filter:grayscale(.22) saturate(.72) contrast(1.08) brightness(.82)!important;
+  box-shadow:none!important;
+}
+#app.balabs-ui #accueil.hero>div:first-of-type{
+  max-width:760px!important;
+  min-height:420px!important;
+  display:flex!important;
+  flex-direction:column!important;
+  justify-content:center!important;
+}
+#app.balabs-ui #accueil.hero h1{max-width:12ch!important}
+#app.balabs-ui #accueil.hero .aside{
+  display:flex!important;
+  width:fit-content!important;
+  max-width:min(560px,100%)!important;
+  margin:28px 0 0!important;
+  padding:13px 0 13px 18px!important;
+  border:0!important;
+  border-left:2px solid var(--bal-gold)!important;
+  border-radius:0!important;
+  background:linear-gradient(90deg,rgba(7,27,54,.72),transparent)!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+}
+#app.balabs-ui #accueil.hero .hero-credit{
+  bottom:22px!important;
+  max-width:42%!important;
+  color:rgba(243,238,227,.78)!important;
+}
+@media(max-width:680px){
+  #app.balabs-ui #accueil.hero{
+    min-height:0!important;
+    padding:58px 22px 54px!important;
+    background:linear-gradient(90deg,rgba(7,27,54,.94),rgba(7,27,54,.76)),linear-gradient(0deg,rgba(7,27,54,.72),transparent)!important;
+  }
+  #app.balabs-ui #accueil.hero>.hero-micrograph{
+    position:absolute!important;
+    inset:0!important;
+    width:100%!important;
+    height:100%!important;
+    min-height:0!important;
+    max-height:none!important;
+    order:initial!important;
+  }
+  #app.balabs-ui #accueil.hero>div:first-of-type{
+    min-height:390px!important;
+    justify-content:center!important;
+  }
+  #app.balabs-ui #accueil.hero .aside{margin-top:20px!important}
+  #app.balabs-ui #accueil.hero .hero-credit{margin-top:14px!important}
+}
