@@ -310,6 +310,9 @@ assert.match(androidGreenTechActivity, /timeline_acquisition_date_only/, "Androi
 const androidSessionHandler = androidGreenTechActivity.slice(androidGreenTechActivity.indexOf("private fun handleSessionResult"), androidGreenTechActivity.indexOf("private fun showFieldNotesDialog"));
 assert.match(androidSessionHandler, /environmentalTimeline = emptyList\(\)/, "Android clears organization-scoped timeline entries when the session scope changes");
 assert.match(androidTimeline, /browser\.dataspace\.copernicus\.eu/, "Android retains only the allowlisted Copernicus scene URL");
+assert.match(androidTimeline, /isTrustedCopernicusBrowserUrl/, "Android centralizes exact-origin Copernicus URL validation");
+assert.match(androidGreenTechActivity, /isTrustedCopernicusBrowserUrl\(scene\.browserUrl\)/, "Android scene-opening action uses the trusted URL validator");
+assert.match(androidTimelineTests, /trustedCopernicusBrowserLinkRequiresExactHttpsOriginWithoutCredentials/, "Android tests the Copernicus URL allowlist and credential rejection");
 assert.match(environmentalTimeline, /satellite_catalogue_result/, "Web timeline keeps Sentinel-2 catalogue results distinct");
 assert.match(environmentalTimeline, /catalogue_result_not_persisted/, "Web timeline labels satellite results as non-persisted");
 assert.match(environmentalTimelineTests, /satelliteTimeline/, "Web tests Sentinel-2 timeline metadata");
