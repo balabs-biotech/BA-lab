@@ -58,6 +58,35 @@ body{background:radial-gradient(ellipse at 50% 42%,#1a2b43 0%,#0b2440 48%,#071b3
   .controls .btn{width:48px;height:48px}
   .page-index-close{width:48px!important;height:48px!important;min-height:48px!important}
 }
+
+/* Explorer identity and reading scale — no monogram inside a decorative sphere. */
+.brand-lockup{width:44px!important;height:44px!important;flex:0 0 44px!important;padding:3px!important;border-radius:8px!important;background:#f3eee3!important;border:1px solid #c58a3e!important}
+.brand-logo{width:100%!important;height:100%!important;max-height:none!important;object-fit:contain!important}
+.brand-copy strong{font-size:14px!important;line-height:1.25!important;letter-spacing:.16em!important}
+.brand-copy small{font-size:10px!important;line-height:1.4!important;letter-spacing:.08em!important}
+.breadcrumbs{font-size:13px!important;line-height:1.5!important}
+.breadcrumb-link{font-size:13px!important;line-height:1.4!important}
+.actions .btn,.lang-select{font-size:12px!important;min-height:42px!important;height:42px!important}
+.eyebrow{font-size:11px!important;line-height:1.5!important;letter-spacing:.14em!important}
+.stage-title h1{font-size:clamp(24px,2.3vw,32px)!important;line-height:1.15!important}
+.stage-title p{font-size:14px!important;line-height:1.65!important;max-width:46ch!important}
+.controls .btn{width:44px!important;height:44px!important;min-height:44px!important;font-size:19px!important}
+.page-index-head h2{font-size:20px!important;line-height:1.25!important}
+.page-index-head p{font-size:13px!important;line-height:1.5!important}
+.page-search{font-size:14px!important;min-height:44px!important;height:44px!important}
+.page-index-results,.page-index-results button,.page-index-results a{font-size:13px!important;line-height:1.5!important}
+.child-branches .btn{font-size:12px!important;line-height:1.4!important;min-height:34px!important}
+.hint{font-size:11px!important;line-height:1.4!important;padding:9px 12px!important}
+@media(max-width:700px){
+ .brand-lockup{width:38px!important;height:38px!important;flex-basis:38px!important}
+ .brand-copy strong{font-size:13px!important}
+ .stage-title{max-width:calc(100% - 112px)!important}
+ .stage-title h1{font-size:clamp(22px,6vw,27px)!important}
+ .stage-title p{font-size:13px!important;line-height:1.55!important}
+ .page-index-head h2{font-size:18px!important}
+ .hint{font-size:10px!important;max-width:calc(100% - 24px)}
+}
+
 </style></head><body>
 <div class="explorer"><header class="topbar navbar" aria-label="BAL — Biotechnologie Appliquée explorer"><a class="brand" href="./index.html" data-bal-transition="explorer" aria-label="Retour au site BAL — Biotechnologie Appliquée"><span class="brand-lockup"><img class="brand-logo" src="../brand-assets/bal-mark.png?v=1" alt="Symbole officiel BAL" width="256" height="256"></span><span class="brand-copy"><strong>BAL</strong><small>BIOTECHNOLOGIE APPLIQUÉE · SÉTIF, ALGÉRIE</small></span></a><nav class="crumbs breadcrumbs" aria-label="Navigation du réseau"><ul id="crumbs"><li><span>BAL</span></li></ul></nav><div class="actions"><button class="btn btn-sm index-trigger" id="indexToggle" type="button" aria-expanded="false" aria-controls="pageIndex">⌕ Pages</button><select class="select select-sm lang-select" id="language" aria-label="Choisir la langue"><option value="fr">🇫🇷 FR</option><option value="en">🇬🇧 EN</option><option value="ar">🇩🇿 العربية</option><option value="pt">🇵🇹 PT</option></select><span class="badge badge-outline">PIXIJS · WEBGL 2D</span></div></header><main class="stage"><canvas id="field" aria-label="Réseau mycélien continu et explorable des huit univers BAL"></canvas><div class="stage-title"><div class="eyebrow" id="kicker">EXPLORATION / 2D</div><h1 id="heading">Un seul réseau vivant.</h1><p id="description">Zoome dans les ramifications et sélectionne chaque branche.</p></div><aside class="page-index" id="pageIndex" hidden aria-label="Index des pages Notion"><div class="page-index-head"><div><div class="eyebrow" id="pageIndexEyebrow">CARTOGRAPHIE NOTION</div><h2 id="pageIndexTitle">Pages documentées</h2><p id="pageIndexCount">Chargement des pages…</p></div><button class="btn btn-square btn-sm page-index-close" id="pageIndexClose" type="button" aria-label="Fermer l’index">×</button></div><label class="sr-only" for="pageSearch">Rechercher une page</label><input class="input input-sm page-search" id="pageSearch" type="search" placeholder="Rechercher une page ou un sujet…" autocomplete="off"><div class="page-index-results" id="pageIndexResults"></div></aside><div class="controls" aria-label="Contrôles de la carte"><button class="btn btn-square btn-sm" id="zoomIn" aria-label="Zoom avant">+</button><button class="btn btn-square btn-sm" id="zoomOut" aria-label="Zoom arrière">−</button><button class="btn btn-square btn-sm" id="reset" aria-label="Recentrer">⌖</button><button class="btn btn-square btn-sm" id="back" aria-label="Retour" disabled>↶</button></div><section id="selection" aria-live="polite"></section><div class="hint" id="hint">GLISSER · PINCER POUR ZOOMER · SÉLECTIONNER UN NŒUD</div><nav class="accessible-nodes" id="accessibleNodes" aria-label="Branches visibles"></nav><div class="loading" id="loading"><div class="card"><div class="card-body"><span class="loading loading-spinner loading-md"></span><p>Chargement du réseau…</p></div></div></div></main></div>
 <script type="importmap">{"imports":{"pixi.js":"https://cdn.jsdelivr.net/npm/pixi.js@8.23.0/dist/pixi.min.mjs"}}</script>
