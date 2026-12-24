@@ -1246,3 +1246,22 @@ body>.chapter-rail.neural-rail .neural-node.is-active .neural-node-core{
   #app.balabs-ui #accueil.hero .aside{margin-top:20px!important}
   #app.balabs-ui #accueil.hero .hero-credit{margin-top:14px!important}
 }
+
+
+/* Definitive logo tile removal — explicit transparent lockup on the navy header. */
+#app.balabs-ui>header.top>.brand>a.brand-lockup,
+#app.balabs-ui>footer.foot>a.foot-home,
+#app.balabs-ui>.foot>a.foot-home{
+  background:transparent!important;
+  background-color:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+  outline:0!important;
+  padding:0!important;
+  border-radius:0!important;
+}
+#app.balabs-ui>header.top>.brand>a.brand-lockup .brand-logo{
+  background:transparent!important;
+  mix-blend-mode:normal!important;
+  display:block!important;
+}
