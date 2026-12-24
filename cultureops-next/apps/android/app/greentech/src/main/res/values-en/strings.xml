@@ -172,5 +172,6 @@
     <string name="timeline_open_scene">Open scene in Copernicus</string>
     <string name="timeline_acquisition_date_only">Acquisition date only · time not provided.</string>
     <string name="ndvi_session_required">A verified session is required to calculate NDVI.</string>
+    <string name="ndvi_acquisition_label">Acquired: %1$s</string>
     <string name="site_position_label">Position: %1$s, %2$s</string>
 </resources>
