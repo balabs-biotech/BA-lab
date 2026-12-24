@@ -54,7 +54,7 @@ internal object GreenTechAssistantImport {
             val name = cleanText(site, "name", required = true)!!
             val typeValue = if (!site.has("location_type") || site.isNull("location_type")) "farm" else site.opt("location_type")
             require(typeValue is String) { "Le type du site $name doit être du texte." }
-            val type = typeValue.trim()
+            val type = typeValue
             require(type in siteTypes) { "Le type du site $name n’est pas reconnu." }
             require(code.length <= 80 && name.length <= 160) {
                 "Le code du site doit faire 80 caractères maximum et son nom 160."
@@ -109,7 +109,7 @@ internal object GreenTechAssistantImport {
             val description = cleanText(note, "description", required = true, maxLength = 4000)!!
             val categoryValue = if (!note.has("category") || note.isNull("category")) "general" else note.opt("category")
             require(categoryValue is String) { "La catégorie de la note doit être du texte." }
-            val category = categoryValue.trim()
+            val category = categoryValue
             require(category in setOf("general", "crop", "soil", "water", "weather", "equipment", "other")) {
                 "La catégorie de la note de terrain n’est pas reconnue."
             }
