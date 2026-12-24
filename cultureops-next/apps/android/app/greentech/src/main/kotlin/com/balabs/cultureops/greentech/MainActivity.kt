@@ -199,7 +199,7 @@ class MainActivity : ProductShellActivity() {
         container.addView(nativeText(sitesStatus, 12, MUTED, false).apply {
             setPadding(0, dp(8), 0, dp(12))
         })
-        if (sitesStatus == getString(R.string.sites_unavailable)) {
+        if (sitesStatus == getString(R.string.sites_unavailable) && organizationId != null) {
             container.addView(nativeButton(getString(R.string.common_retry)) {
                 loadSitesForOrganization(organizationId)
             })
