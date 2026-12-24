@@ -527,6 +527,7 @@ async function loadSatelliteScenes() {
   nodes.satelliteScenes.replaceChildren();
   currentSatelliteSiteId = "";
   currentSatelliteScenes = [];
+  if (nodes.timelineSite.value === siteId) void loadEnvironmentalTimeline(siteId);
   try {
     const catalogue = await data.searchSatellite(siteId, {
       startDate: nodes.satelliteStart.value,
