@@ -907,7 +907,7 @@ private data class AssistantImportBatch(
                 true,
             ).apply { setPadding(0, dp(12), 0, dp(6)) })
             container.addView(nativeText(scene.id, 9, MUTED, false))
-            if (scene.browserUrl.startsWith("https://browser.dataspace.copernicus.eu/")) {
+            if (isTrustedCopernicusBrowserUrl(scene.browserUrl)) {
                 container.addView(nativeButton(getString(R.string.open_copernicus)) {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(scene.browserUrl)))
                 })
