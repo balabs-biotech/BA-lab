@@ -311,7 +311,7 @@ assert.match(androidGreenTechActivity, /private var satelliteRequestVersion = 0/
 const androidSessionHandlerForRequests = androidGreenTechActivity.slice(androidGreenTechActivity.indexOf("private fun handleSessionResult"), androidGreenTechActivity.indexOf("private fun showFieldNotesDialog"));
 assert.match(androidSessionHandlerForRequests, /timelineRequestVersion\+\+/, "Android invalidates pending timeline responses when the session scope changes");
 assert.match(androidSessionHandlerForRequests, /satelliteRequestVersion\+\+/, "Android invalidates pending satellite responses when the session scope changes");
-const androidSatelliteSectionForRequests = androidGreenTechActivity.slice(androidGreenTechActivity.indexOf("private fun renderSatelliteSection"), androidGreenTechActivity.indexOf("private fun renderNdviSection"));
+const androidSatelliteSectionForRequests = androidGreenTechActivity.slice(androidGreenTechActivity.indexOf("private fun renderSatelliteSection"), androidGreenTechActivity.indexOf("private fun renderWeatherSection"));
 assert.match(androidSatelliteSectionForRequests, /val requestVersion = \+\+satelliteRequestVersion[\s\S]*?if \(requestVersion != satelliteRequestVersion\) return@executeAuthenticated/, "Android ignores satellite responses superseded by a newer site search");
 const androidWeatherSectionForRequests = androidGreenTechActivity.slice(androidGreenTechActivity.indexOf("private fun renderWeatherSection"), androidGreenTechActivity.indexOf("private fun sectionTitle"));
 assert.match(androidWeatherSectionForRequests, /val requestVersion = \+\+timelineRequestVersion[\s\S]*?if \(requestVersion != timelineRequestVersion\) return@executeAuthenticated/, "Android ignores timeline responses superseded by a newer site selection");
@@ -331,4 +331,7 @@ assert.match(authApp, /currentSatelliteScenes/, "Web retains current satellite s
 assert.match(authApp, /let satelliteRequest = 0[\s\S]*?let ndviRequest = 0/, "Web initializes satellite and NDVI request guards");
 const clearWorkspaceSource = authApp.slice(authApp.indexOf("function clearWorkspace"), authApp.indexOf("function renderAuth"));
 assert.match(clearWorkspaceSource, /currentSatelliteSiteId = ""[\s\S]*?currentSatelliteScenes = \[\]/, "Web clears temporary satellite results when the authenticated workspace closes");
+assert.match(clearWorkspaceSource, /timelineRequest\+\+/, "Web invalidates pending timeline responses when the authenticated workspace closes");
+assert.match(authApp, /if \(request !== timelineRequest \|\| locationId !== nodes\.timelineSite\.value \|\| !activeOrganizationId\) return/, "Web ignores timeline responses for a superseded site selection");
+
 assert.match(authApp, /timeline\.satelliteNotPersisted/, "Web marks satellite catalogue entries as temporary");
