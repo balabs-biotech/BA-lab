@@ -151,8 +151,8 @@
     <string name="field_notes_filter_manual">Saisie directe</string>
     <string name="field_notes_filter_external">Assistant externe</string>
     <string name="field_notes_filtered_empty">Aucune observation ne correspond à ces filtres.</string>
-    <string name="timeline_intro">Chronologie par exploitation : déclarations de terrain et estimations météo, avec leurs sources clairement séparées.</string>
-    <string name="timeline_load">Charger la chronologie des 30 derniers jours</string>
+    <string name="timeline_intro">Notes de terrain disponibles et estimations météo des 30 derniers jours, avec leurs sources clairement séparées.</string>
+    <string name="timeline_load">Charger la chronologie disponible</string>
     <string name="timeline_loading">Chargement des notes et des estimations disponibles…</string>
     <string name="timeline_title">Chronologie environnementale</string>
     <string name="timeline_empty">Aucun élément daté disponible pour cette exploitation.</string>
