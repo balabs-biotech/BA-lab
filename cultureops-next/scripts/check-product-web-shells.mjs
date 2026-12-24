@@ -41,6 +41,13 @@ assert.doesNotMatch(greenTechHtml, /<style(?:\\s|>)/i, "GreenTech must not keep 
 assert.doesNotMatch(greenTechHtml, /\\sstyle\\s*=/i, "GreenTech must not require inline style attributes");
 assert.match(greenTechHtml, /style-src 'self'; style-src-attr 'none'/, "GreenTech CSP must reject inline styles");
 
+assert.match(css, /body\\s*\\{[^}]*min-height:\\s*100vh;[^}]*min-height:\\s*100dvh;/s,
+  "the document must use dynamic viewport height with a legacy fallback");
+assert.match(css, /\\.app-frame\\s*\\{\\s*min-height:\\s*100vh;\\s*min-height:\\s*100dvh;/,
+  "the app frame must use dynamic viewport height with a legacy fallback");
+assert.match(css, /\\.app-main\\s*\\{\\s*min-height:\\s*100vh;\\s*min-height:\\s*100dvh;/,
+  "the main shell must use dynamic viewport height with a legacy fallback");
+
 console.log("CultureOps: three independent Web shells and shared visual foundation verified.");
 
 // GreenTech workspace navigation contract.
