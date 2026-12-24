@@ -3,7 +3,7 @@ import { readFileSync, existsSync } from 'node:fs';
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const html=read('../ecosystem/index.html');
 const css=read('../ecosystem/bal-brand-identity.css');
-const suppliedMaster = new URL('../brand-assets/bal-logo.png', import.meta.url);
+const suppliedMaster = new URL('../brand-assets/bal-logo-dark.png', import.meta.url);
 const mark=read('../ecosystem/assets/bal-mark.svg');
 const explorer=read('../ecosystem/explorer-2d.html');
 const engine=read('../ecosystem/explorer-2d.js');
@@ -11,11 +11,11 @@ const adapter=read('../ecosystem/explorer-2d-pixi.js');
 const shared=read('../ecosystem-core/explorer-2d-pixi.js');
 const legacyStyles=['site-base.css','brand-system.css','site-overrides.css','chapter-navigation.css','reactbits-adaptations.css','vengeance-adaptation.css','editorial-refinement.css','chapter-atmosphere.css','visual-continuity.css','chapter-repair.css','desktop-home-refinement.css'].map(name=>read('../ecosystem/'+name));
 assert.ok(html.includes('<title>BAL — Biotechnologie Appliquée · Sétif, Algérie</title>'));
-assert.ok(html.includes('src="../brand-assets/bal-logo.png?v=1"'),'Header must use the supplied BAL master lockup');
+assert.ok(html.includes('src="../brand-assets/bal-logo-dark.png?v=4"'),'Header must use the supplied BAL master lockup');
 assert.ok(html.includes('class="brand-location"') && html.includes('SÉTIF · ALGÉRIE'),'Header must show the site location beside the supplied master lockup');
 assert.ok(html.includes('aria-label="BAL — Biotechnologie Appliquée, Sétif, Algérie, accueil"'),'The combined header lockup needs a descriptive accessible name');
 assert.ok(html.includes('class="foot-brand-logo"'));
-assert.ok(html.includes('bal-brand-identity.css?v=9'));
+assert.ok(html.includes('bal-brand-identity.css?v=11'));
 assert.ok(mark.includes('<svg') && mark.includes('viewBox="0 0 256 256"'));
 assert.ok(mark.includes('href="data:image/webp;base64,'));
 assert.ok(mark.includes('Symbole officiel BAL'));
@@ -157,7 +157,7 @@ for (const language of ['fr','en','ar','pt']) {
 }
 
 // Logo asset regression: use the valid square master mark; the former horizontal SVG had a malformed embedded WebP payload.
-assert.match(html, /class="brand-logo" src="\.\.\/brand-assets\/bal-logo\.png\?v=1"/);
-assert.match(html, /class="foot-brand-logo" src="\.\.\/brand-assets\/bal-logo\.png\?v=1"/);
+assert.match(html, /class="brand-logo" src="\\.\\.\\/brand-assets\\/bal-logo-dark\\.png\\?v=4"/);
+assert.match(html, /class="foot-brand-logo" src="\\.\\.\\/brand-assets\\/bal-logo-dark\\.png\\?v=3"/);
 assert.doesNotMatch(html, /bal-biotechnologie-appliquee\.svg/);
 assert.match(html, /class="foot-home-copy"/);
