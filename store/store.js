@@ -66,16 +66,16 @@ cartTitle:'Ma sélection',emptyCart:'Aucune référence sélectionnée pour le m
 cartDisclaimer:'Votre sélection est une demande de renseignements, pas une commande ferme. Les prix et la disponibilité restent à confirmer par BA Labs.',
 requestQuote:'Préparer ma demande',guestNote:'Sans création de compte · Aucun paiement en ligne',
 requestTitle:'Préparer votre<br><em>demande.</em>',
-requestDescription:'L’envoi en ligne n’est pas encore activé. À ce stade, les informations saisies dans ce formulaire ne sont pas transmises. Copiez votre sélection, puis contactez BA Labs pour vérifier les disponibilités et les conditions.',
+requestDescription:'La demande en ligne n’est pas encore disponible. Aucune coordonnée personnelle ne sera transmise depuis cette page. Copiez uniquement votre sélection de références ; les disponibilités et les conditions restent à confirmer auprès de BA Labs.',
 requestDescriptionActive:'Vos coordonnées sont transmises à BA Labs via une connexion sécurisée et enregistrées pour le suivi de votre demande. Aucun paiement n’est effectué en ligne.',integrationNoteActive:'Lorsque l’envoi est activé, vos coordonnées sont transmises de façon sécurisée à BA Labs et enregistrées pour traiter votre demande. Aucun paiement en ligne n’est effectué.',orderReady:'Vérifiez vos informations et validez le contrôle anti-robot pour envoyer votre demande.',
 selectionHeading:'01 / VOTRE SÉLECTION',selectionNote:'Les prix, formats et disponibilités seront confirmés par BA Labs avant toute validation.',customerHeading:'02 / VOS COORDONNÉES',
 copyRequest:'Copier ma sélection',copySuccess:'Sélection copiée',
-integrationNote:'Formulaire en cours de raccordement : aucune coordonnée saisie ici n’est envoyée ni enregistrée. Seule la sélection de références peut être copiée.',
+integrationNote:'Le formulaire de transmission n’est pas activé. Ne saisissez pas de coordonnées personnelles ici : elles ne seraient ni envoyées ni enregistrées. Le bouton ci-dessous copie uniquement les références sélectionnées.',
 privacyNoticeTitle:'Vos données et votre vie privée',
 privacyNoticeText:'Le panier et la préférence de langue sont conservés localement sur cet appareil. Cette version n’active aucun outil publicitaire ni suivi analytique non essentiel.',
 understood:'Compris',learnMore:'Lire la politique de confidentialité',referenceCount:'références',emptySearch:'Aucune référence ne correspond à votre recherche.',
 customerName:'Nom complet *',customerPhone:'Téléphone *',customerEmail:'Adresse e-mail (facultatif)',customerOrg:'Structure / organisation (facultatif)',customerWilaya:'Wilaya (facultatif)',deliveryMode:'Mode de remise souhaité',deliveryUnset:'À définir ensemble',deliveryPickup:'Retrait à Sétif',deliveryDelivery:'Livraison locale',deliveryShipping:'Expédition (à confirmer)',
-customerMessage:'Message / précisions utiles (facultatif)',submitOrder:'Envoyer ma demande',orderNotActive:'Envoi en ligne non activé. Copiez votre sélection et contactez BA Labs.',orderSending:'Transmission en cours…',orderSuccess:'Demande transmise. BA Labs vous recontactera.',orderError:'La transmission a échoué. Vérifiez les informations et réessayez.',turnstileRequired:'Validez le contrôle anti-robot avant l’envoi.',turnstileUnavailable:'Le contrôle anti-robot est indisponible. Réessayez plus tard.',orderEmpty:'Votre sélection est vide.',
+customerMessage:'Message / précisions utiles (facultatif)',submitOrder:'Envoyer ma demande',orderNotActive:'Envoi en ligne non disponible. Seules les références sélectionnées peuvent être copiées.',orderSending:'Transmission en cours…',orderSuccess:'Demande transmise. BA Labs vous recontactera.',orderError:'La transmission a échoué. Vérifiez les informations et réessayez.',turnstileRequired:'Validez le contrôle anti-robot avant l’envoi.',turnstileUnavailable:'Le contrôle anti-robot est indisponible. Réessayez plus tard.',orderEmpty:'Votre sélection est vide.',
 familyLiquid:'CULTURE LIQUIDE',familySpawn:'GRAIN SPAWN',familyAgar:'MILIEUX & GÉLOSE',pricePerUnit:'DA / unité',decreaseQty:'Diminuer la quantité',increaseQty:'Augmenter la quantité',removeItem:'Retirer de la sélection',skipCatalog:'Aller au catalogue',languageLabel:'Langue',openCart:'Ouvrir la sélection',closeCart:'Fermer la sélection',closeDialog:'Fermer la fenêtre',filterLabel:'Filtrer les références',searchLabel:'Rechercher dans le catalogue',legalNav:'Informations légales',honeypotLabel:'Ne pas remplir'
 },
 en:{
@@ -102,16 +102,16 @@ cartTitle:'My selection',emptyCart:'You have not selected any references yet.',c
 cartDisclaimer:'Your selection is an enquiry, not a confirmed order. Prices and availability must be confirmed by BA Labs.',
 requestQuote:'Prepare an enquiry',guestNote:'No account required · No online payment',
 requestTitle:'Prepare your<br><em>enquiry.</em>',
-requestDescription:'Online submission is not active yet. Information entered in this form is not transmitted at this stage. Copy your selection, then contact BA Labs to confirm availability and terms.',
+requestDescription:'Online enquiries are not available yet. No personal details will be sent from this page. Copy your selected references only; availability and terms still need to be confirmed with BA Labs.',
 requestDescriptionActive:'Your details are sent to BA Labs over a secure connection and stored to manage your enquiry. No online payment is taken.',integrationNoteActive:'When online submission is enabled, your details are securely sent to BA Labs and stored to process your enquiry. No online payment is taken.',orderReady:'Review your details and complete the anti-bot check to submit your enquiry.',
 selectionHeading:'01 / YOUR SELECTION',selectionNote:'Prices, formats and availability will be confirmed by BA Labs before any order is accepted.',customerHeading:'02 / YOUR DETAILS',
 copyRequest:'Copy my selection',copySuccess:'Selection copied',
-integrationNote:'Form connection is pending: contact details entered here are neither sent nor stored. You can copy your selected references only.',
+integrationNote:'The enquiry form is not active. Do not enter personal details here: they would not be sent or stored. The button below copies selected references only.',
 privacyNoticeTitle:'Your data and privacy',
 privacyNoticeText:'Your basket and language preference are stored locally on this device. This version does not enable advertising or non-essential analytics tools.',
 understood:'Understood',learnMore:'Read the privacy policy',referenceCount:'references',emptySearch:'No references match your search.',
 customerName:'Full name *',customerPhone:'Phone number *',customerEmail:'Email address (optional)',customerOrg:'Organisation (optional)',customerWilaya:'Wilaya / province (optional)',deliveryMode:'Preferred handover method',deliveryUnset:'To be agreed',deliveryPickup:'Collection in Sétif',deliveryDelivery:'Local delivery',deliveryShipping:'Shipping (to be confirmed)',
-customerMessage:'Message / useful details (optional)',submitOrder:'Submit enquiry',orderNotActive:'Online submission is not active. Copy your selection and contact BA Labs.',orderSending:'Submitting…',orderSuccess:'Enquiry submitted. BA Labs will contact you.',orderError:'Submission failed. Check the details and try again.',turnstileRequired:'Complete the anti-bot check before submitting.',turnstileUnavailable:'The anti-bot check is unavailable. Please try again later.',orderEmpty:'Your selection is empty.',
+customerMessage:'Message / useful details (optional)',submitOrder:'Submit enquiry',orderNotActive:'Online submission is unavailable. Only selected references can be copied.',orderSending:'Submitting…',orderSuccess:'Enquiry submitted. BA Labs will contact you.',orderError:'Submission failed. Check the details and try again.',turnstileRequired:'Complete the anti-bot check before submitting.',turnstileUnavailable:'The anti-bot check is unavailable. Please try again later.',orderEmpty:'Your selection is empty.',
 familyLiquid:'LIQUID CULTURE',familySpawn:'GRAIN SPAWN',familyAgar:'MEDIA & AGAR',pricePerUnit:'DA / unit',decreaseQty:'Decrease quantity',increaseQty:'Increase quantity',removeItem:'Remove from selection',skipCatalog:'Skip to catalogue',languageLabel:'Language',openCart:'Open selection',closeCart:'Close selection',closeDialog:'Close dialog',filterLabel:'Filter references',searchLabel:'Search the catalogue',legalNav:'Legal information',honeypotLabel:'Leave this field empty'
 },
 ar:{
@@ -138,16 +138,16 @@ cartTitle:'اختياراتي',emptyCart:'لم تختر أي مرجع بعد.',c
 cartDisclaimer:'هذه القائمة استفسار وليست طلب شراء مؤكداً. يجب تأكيد الأسعار والتوفر من BA Labs.',
 requestQuote:'إعداد الاستفسار',guestNote:'دون إنشاء حساب · لا يوجد دفع إلكتروني',
 requestTitle:'إعداد <br><em>استفسارك.</em>',
-requestDescription:'الإرسال عبر الإنترنت غير مفعل حالياً. لا يتم إرسال المعلومات المدخلة في هذا النموذج في هذه المرحلة. انسخ قائمة اختياراتك ثم تواصل مع BA Labs لتأكيد التوفر والشروط.',
+requestDescription:'طلبات التواصل عبر الإنترنت غير متاحة حالياً. لن تُرسل أي بيانات شخصية من هذه الصفحة. انسخ المراجع التي اخترتها فقط؛ ويجب تأكيد التوفر والشروط مع BA Labs.',
 requestDescriptionActive:'تُرسل بياناتك إلى BA Labs عبر اتصال آمن وتُحفظ لمتابعة طلبك. لا يتم أي دفع عبر الإنترنت.',integrationNoteActive:'عند تفعيل الإرسال، تُرسل بياناتك بأمان إلى BA Labs وتُحفظ لمعالجة استفسارك. لا يتم أي دفع عبر الإنترنت.',orderReady:'راجع بياناتك وأكمل اختبار مكافحة الروبوتات لإرسال استفسارك.',
 selectionHeading:'01 / اختياراتك',selectionNote:'ستؤكد BA Labs الأسعار والتنسيقات والتوفر قبل اعتماد أي طلب.',customerHeading:'02 / بيانات الاتصال',
 copyRequest:'نسخ اختياراتي',copySuccess:'تم نسخ الاختيارات',
-integrationNote:'يجري ربط النموذج: لا يتم إرسال أو حفظ بيانات الاتصال المدخلة هنا. يمكنك فقط نسخ المراجع التي اخترتها.',
+integrationNote:'نموذج إرسال الطلب غير مفعل. لا تُدخل بياناتك الشخصية هنا؛ فلن يتم إرسالها أو حفظها. الزر أدناه ينسخ المراجع المختارة فقط.',
 privacyNoticeTitle:'بياناتك وخصوصيتك',
 privacyNoticeText:'يتم حفظ السلة وتفضيل اللغة محلياً على هذا الجهاز. لا يستخدم هذا الإصدار أدوات إعلانية أو تحليلات غير ضرورية.',
 understood:'فهمت',learnMore:'قراءة سياسة الخصوصية',referenceCount:'مراجع',emptySearch:'لا توجد مراجع تطابق بحثك.',
 customerName:'الاسم الكامل *',customerPhone:'رقم الهاتف *',customerEmail:'البريد الإلكتروني (اختياري)',customerOrg:'الهيئة / المؤسسة (اختياري)',customerWilaya:'الولاية (اختياري)',deliveryMode:'طريقة الاستلام المفضلة',deliveryUnset:'يتم الاتفاق عليها',deliveryPickup:'استلام من سطيف',deliveryDelivery:'توصيل محلي',deliveryShipping:'شحن (يتم التأكيد لاحقاً)',
-customerMessage:'رسالة / تفاصيل إضافية (اختياري)',submitOrder:'إرسال الاستفسار',orderNotActive:'الإرسال عبر الإنترنت غير مفعل. انسخ اختياراتك وتواصل مع BA Labs.',orderSending:'جارٍ الإرسال…',orderSuccess:'تم إرسال الاستفسار. ستتواصل معك BA Labs.',orderError:'تعذر الإرسال. تحقق من البيانات وأعد المحاولة.',turnstileRequired:'أكمل اختبار مكافحة الروبوت قبل الإرسال.',turnstileUnavailable:'اختبار مكافحة الروبوت غير متاح. حاول لاحقاً.',orderEmpty:'قائمة اختياراتك فارغة.',
+customerMessage:'رسالة / تفاصيل إضافية (اختياري)',submitOrder:'إرسال الاستفسار',orderNotActive:'الإرسال عبر الإنترنت غير متاح. يمكن نسخ المراجع المختارة فقط.',orderSending:'جارٍ الإرسال…',orderSuccess:'تم إرسال الاستفسار. ستتواصل معك BA Labs.',orderError:'تعذر الإرسال. تحقق من البيانات وأعد المحاولة.',turnstileRequired:'أكمل اختبار مكافحة الروبوت قبل الإرسال.',turnstileUnavailable:'اختبار مكافحة الروبوت غير متاح. حاول لاحقاً.',orderEmpty:'قائمة اختياراتك فارغة.',
 familyLiquid:'مزرعة سائلة',familySpawn:'حبوب ملقحة',familyAgar:'أوساط وآغار',pricePerUnit:'دج / الوحدة',decreaseQty:'تقليل الكمية',increaseQty:'زيادة الكمية',removeItem:'إزالة من الاختيارات',skipCatalog:'انتقل إلى الكتالوج',languageLabel:'اللغة',openCart:'فتح الاختيارات',closeCart:'إغلاق الاختيارات',closeDialog:'إغلاق النافذة',filterLabel:'تصفية المراجع',searchLabel:'البحث في الكتالوج',legalNav:'معلومات قانونية',honeypotLabel:'اترك هذا الحقل فارغاً'
 },
 pt:{
@@ -174,16 +174,16 @@ cartTitle:'A minha seleção',emptyCart:'Ainda não selecionou nenhuma referênc
 cartDisclaimer:'A sua seleção é um pedido de informação, não uma encomenda confirmada. Os preços e a disponibilidade serão confirmados pela BA Labs.',
 requestQuote:'Preparar pedido',guestNote:'Sem criar conta · Sem pagamento online',
 requestTitle:'Prepare o seu<br><em>pedido.</em>',
-requestDescription:'O envio online ainda não está ativo. Nesta fase, os dados introduzidos neste formulário não são transmitidos. Copie a sua seleção e contacte a BA Labs para confirmar a disponibilidade e as condições.',
+requestDescription:'O envio de pedidos online ainda não está disponível. Nenhum dado pessoal será enviado a partir desta página. Copie apenas as referências selecionadas; a disponibilidade e as condições terão de ser confirmadas com a BA Labs.',
 requestDescriptionActive:'Os seus dados são enviados à BA Labs através de uma ligação segura e guardados para acompanhar o seu pedido. Não é efetuado qualquer pagamento online.',integrationNoteActive:'Quando o envio online está ativo, os seus dados são enviados de forma segura à BA Labs e guardados para tratar o seu pedido. Não é efetuado qualquer pagamento online.',orderReady:'Reveja os seus dados e conclua a verificação anti-robô para enviar o pedido.',
 selectionHeading:'01 / A SUA SELEÇÃO',selectionNote:'Os preços, formatos e disponibilidade serão confirmados pela BA Labs antes de qualquer validação.',customerHeading:'02 / OS SEUS DADOS',
 copyRequest:'Copiar a minha seleção',copySuccess:'Seleção copiada',
-integrationNote:'A ligação do formulário está pendente: os dados de contacto introduzidos aqui não são enviados nem guardados. Só pode copiar as referências selecionadas.',
+integrationNote:'O formulário de envio ainda não está ativo. Não introduza dados pessoais aqui: não serão enviados nem guardados. O botão abaixo copia apenas as referências selecionadas.',
 privacyNoticeTitle:'Os seus dados e a sua privacidade',
 privacyNoticeText:'O cesto e a preferência de idioma são guardados localmente neste dispositivo. Esta versão não ativa publicidade nem ferramentas analíticas não essenciais.',
 understood:'Compreendi',learnMore:'Consultar a política de privacidade',referenceCount:'referências',emptySearch:'Nenhuma referência corresponde à sua pesquisa.',
 customerName:'Nome completo *',customerPhone:'Telefone *',customerEmail:'E-mail (opcional)',customerOrg:'Organização (opcional)',customerWilaya:'Wilaya / província (opcional)',deliveryMode:'Método de entrega preferido',deliveryUnset:'A combinar',deliveryPickup:'Levantamento em Sétif',deliveryDelivery:'Entrega local',deliveryShipping:'Expedição (a confirmar)',
-customerMessage:'Mensagem / informações úteis (opcional)',submitOrder:'Enviar pedido',orderNotActive:'O envio online não está ativo. Copie a seleção e contacte a BA Labs.',orderSending:'A enviar…',orderSuccess:'Pedido enviado. A BA Labs entrará em contacto.',orderError:'O envio falhou. Verifique os dados e tente novamente.',turnstileRequired:'Conclua a verificação anti-robô antes de enviar.',turnstileUnavailable:'A verificação anti-robô está indisponível. Tente novamente mais tarde.',orderEmpty:'A sua seleção está vazia.',
+customerMessage:'Mensagem / informações úteis (opcional)',submitOrder:'Enviar pedido',orderNotActive:'O envio online não está disponível. Apenas as referências selecionadas podem ser copiadas.',orderSending:'A enviar…',orderSuccess:'Pedido enviado. A BA Labs entrará em contacto.',orderError:'O envio falhou. Verifique os dados e tente novamente.',turnstileRequired:'Conclua a verificação anti-robô antes de enviar.',turnstileUnavailable:'A verificação anti-robô está indisponível. Tente novamente mais tarde.',orderEmpty:'A sua seleção está vazia.',
 familyLiquid:'CULTURA LÍQUIDA',familySpawn:'GRÃO INOCULADO',familyAgar:'MEIOS E ÁGAR',pricePerUnit:'DA / unidade',decreaseQty:'Diminuir quantidade',increaseQty:'Aumentar quantidade',removeItem:'Remover da seleção',skipCatalog:'Saltar para o catálogo',languageLabel:'Idioma',openCart:'Abrir seleção',closeCart:'Fechar seleção',closeDialog:'Fechar janela',filterLabel:'Filtrar referências',searchLabel:'Pesquisar no catálogo',legalNav:'Informações legais',honeypotLabel:'Deixe este campo vazio'
 }
 };;
@@ -265,7 +265,7 @@ function loadTurnstile(){
  turnstileScriptLoading=true;
  const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';script.async=true;script.defer=true;script.onload=()=>{turnstileScriptLoading=false;render();};script.onerror=()=>{turnstileScriptLoading=false;orderStatus.textContent=t('turnstileUnavailable');};document.head.appendChild(script);
 }
-if(STORE_ORDER_READY){orderForm.querySelectorAll('input,select,textarea').forEach(el=>{el.disabled=false;});submitOrder.disabled=true;orderStatus.textContent=t('turnstileRequired');}
+if(STORE_ORDER_READY){orderForm.hidden=false;orderForm.querySelectorAll('input,select,textarea').forEach(el=>{el.disabled=false;});submitOrder.disabled=true;orderStatus.textContent=t('turnstileRequired');}
 else{orderForm.querySelectorAll('input,select,textarea,button[type="submit"]').forEach(el=>{el.disabled=true;});}
 orderForm.addEventListener('submit',async event=>{
  event.preventDefault();
