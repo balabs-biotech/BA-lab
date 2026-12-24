@@ -51,7 +51,7 @@
     .auth-copy p, .auth-message { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.6; }
     .auth-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; }
     .auth-field { display: grid; gap: 5px; color: #9da89f; font-size: 8px; letter-spacing: .08em; }
-    .auth-field input { width: 100%; min-width: 0; min-height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 0; outline: none; background: #0e1719; color: var(--ivory); font: inherit; font-size: 11px; }
+    .auth-field input { width: 100%; min-width: 0; min-height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 0; background: #0e1719; color: var(--ivory); font: inherit; font-size: 11px; }
     .auth-field input:focus-visible { border-color: var(--product-accent); }
     .auth-submit, .auth-logout { min-height: 36px; padding: 0 12px; border: 1px solid rgba(22,166,198,.42); border-radius: 0; background: rgba(22,166,198,.09); color: var(--product-accent-strong); font: inherit; font-size: 9px; cursor: pointer; }
     .auth-identity { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
