@@ -3,6 +3,7 @@ const SUPPORTED_LOCALES = Object.freeze(["fr", "en", "ar"]);
 
 const MESSAGES = Object.freeze({
   fr: {
+    "a11y.skipToContent": "Aller au contenu principal",
     "language.label": "Langue",
     "language.selectAriaLabel": "Choisir la langue",
     "nav.caption": "ESPACE DE TRAVAIL",
@@ -183,6 +184,7 @@ const MESSAGES = Object.freeze({
     "timeline.openScene": "Ouvrir la scène dans Copernicus"
   },
   en: {
+    "a11y.skipToContent": "Skip to main content",
     "language.label": "Language",
     "language.selectAriaLabel": "Choose language",
     "nav.caption": "WORKSPACE",
@@ -363,6 +365,7 @@ const MESSAGES = Object.freeze({
     "timeline.openScene": "Open scene in Copernicus"
   },
   ar: {
+    "a11y.skipToContent": "انتقل إلى المحتوى الرئيسي",
     "language.label": "اللغة",
     "language.selectAriaLabel": "اختيار اللغة",
     "nav.caption": "مساحة العمل",
