@@ -1,11 +1,14 @@
 package com.balabs.cultureops.greentech
 
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 internal enum class GreenTechTimelineProvenance {
     USER_REPORT_MANUAL,
     USER_REPORT_EXTERNAL_ASSISTANT,
     GRIDDED_ESTIMATE,
+    SATELLITE_CATALOGUE_RESULT,
 }
 
 internal data class GreenTechEnvironmentalTimelineEntry(
@@ -23,11 +26,13 @@ internal data class GreenTechEnvironmentalTimelineEntry(
     val provider: String?,
     val dataset: String?,
     val provenance: GreenTechTimelineProvenance,
+    val sourceUrl: String? = null,
 )
 
 internal fun buildGreenTechEnvironmentalTimeline(
     fieldNotes: List<GreenTechFieldNote> = emptyList(),
     weatherObservations: List<GreenTechWeatherObservation> = emptyList(),
+    satelliteScenes: List<GreenTechSatelliteScene> = emptyList(),
 ): List<GreenTechEnvironmentalTimelineEntry> {
     val entries = mutableListOf<GreenTechEnvironmentalTimelineEntry>()
 
@@ -78,11 +83,41 @@ internal fun buildGreenTechEnvironmentalTimeline(
         )
     }
 
+    satelliteScenes.forEach { scene ->
+        val acquisition = parseSatelliteAcquisition(scene.acquiredAt) ?: return@forEach
+        entries += GreenTechEnvironmentalTimelineEntry(
+            id = "satellite-" + scene.id,
+            type = "satellite_scene",
+            timestamp = acquisition.first,
+            dateBasis = acquisition.third,
+            title = scene.platform,
+            description = scene.id,
+            category = "satellite",
+            value = scene.cloudCoverPercent?.takeIf { it.isFinite() && it in 0.0..100.0 },
+            unit = "% cloud",
+            spatialResolutionMeters = null,
+            quality = "catalogue_result_not_persisted",
+            provider = "Copernicus Data Space",
+            dataset = "Sentinel-2",
+            provenance = GreenTechTimelineProvenance.SATELLITE_CATALOGUE_RESULT,
+            sourceUrl = scene.browserUrl.takeIf { it.startsWith("https://browser.dataspace.copernicus.eu/") },
+        )
+    }
+
     return entries.sortedWith(
         compareByDescending<GreenTechEnvironmentalTimelineEntry> { Instant.parse(it.timestamp) }
             .thenBy { it.type }
             .thenBy { it.id },
     )
+}
+
+private fun parseSatelliteAcquisition(value: String): Triple<String, Instant, String>? {
+    parseTimelineInstant(value)?.let { return Triple(it.first, it.second, "acquired_at") }
+    return runCatching {
+        val date = LocalDate.parse(value.take(10))
+        val instant = date.atStartOfDay(ZoneOffset.UTC).toInstant()
+        Triple(instant.toString(), instant, "acquisition_date")
+    }.getOrNull()
 }
 
 private fun parseTimelineInstant(value: String?): Pair<String, Instant>? {
