@@ -141,4 +141,16 @@ class GreenTechAssistantImportTest {
         assert(GreenTechAssistantImport.prompt("en").contains("Never invent data"))
         assert(GreenTechAssistantImport.prompt("ar").contains("لا تختلق"))
     }
+
+    @Test fun rejectsWhitespacePaddedEnumValuesLikeWebImport() {
+        val paddedLocationType = validJson.replace("\\"farm\\"", "\\" farm \\"")
+        assertThrows(IllegalArgumentException::class.java) {
+            GreenTechAssistantImport.parse(paddedLocationType)
+        }
+        val paddedCategory = """{"schema":"cultureops.greentech.assistant-import","version":2,"sites":[],"field_notes":[{"site_code":"S1","title":"Note","description":"Observation","category":" soil " }]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            GreenTechAssistantImport.parse(paddedCategory)
+        }
+    }
+
 }
