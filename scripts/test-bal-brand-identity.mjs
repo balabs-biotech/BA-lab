@@ -8,6 +8,8 @@ const suppliedMaster = new URL('../brand-assets/bal-logo-dark.png', import.meta.
 const mark=read('../ecosystem/assets/bal-mark.svg');
 const explorer=read('../ecosystem/explorer-2d.html');
 const engine=read('../ecosystem/explorer-2d.js');
+const motion=read('../ecosystem/motion-system.js');
+const chapters=read('../ecosystem/chapter-navigation.js');
 const adapter=read('../ecosystem/explorer-2d-pixi.js');
 const shared=read('../ecosystem-core/explorer-2d-pixi.js');
 const legacyStyles=['site-base.css','brand-system.css','site-overrides.css','chapter-navigation.css','reactbits-adaptations.css','vengeance-adaptation.css','editorial-refinement.css','chapter-atmosphere.css','visual-continuity.css','chapter-repair.css','desktop-home-refinement.css'].map(name=>read('../ecosystem/'+name));
@@ -63,6 +65,8 @@ assert.ok(!css.includes('Temporary official square mark lockup'),'Temporary squa
 assert.ok(css.includes('.foot-nav'));
 assert.ok(css.includes('@media(max-width:560px)'));
 assert.ok(!html.includes('id="product-catalogue"'),'Duplicated catalogue must be removed from Ecosystem');
+assert.ok(!motion.includes('product-catalogue'),'Motion system must not target the retired catalogue');
+assert.ok(!chapters.includes('product-catalogue'),'Chapter navigation must not target the retired catalogue');
 assert.ok(!html.includes('product-catalogue-filters.js'),'Retired catalogue filter script must not load');
 assert.ok(html.includes('space-transition.js?v=1'),'Ecosystem must load BAL transition');
 assert.ok(storeHtml.includes('space-transition.js?v=1'),'Store must load BAL transition');
