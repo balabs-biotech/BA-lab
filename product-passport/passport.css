@@ -1,15 +1,15 @@
 :root {
   color-scheme: light;
-  --ink: #1b302b;
-  --muted: #718078;
-  --forest: #142d29;
-  --forest-2: #21443a;
-  --sage: #a9c5b0;
-  --sage-pale: #edf3ed;
-  --copper: #a46f4c;
-  --paper: #f5f5ef;
-  --line: #dce3da;
-  --white: #fffefa;
+  --ink: #102b49;
+  --muted: #647b91;
+  --forest: #071b36;
+  --forest-2: #102b49;
+  --sage: #a8b8c6;
+  --sage-pale: #e9eef2;
+  --copper: #c58a3e;
+  --paper: #f3eee3;
+  --line: #cbd4dd;
+  --white: #fffdf8;
   --danger: #9a5146;
   font-family: "DM Sans", sans-serif;
   font-synthesis: none;
@@ -38,21 +38,22 @@ a { color: inherit; }
   border-bottom: 1px solid rgba(169,197,176,.24);
 }
 .brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; }
-.brand-mark {
-  width: 39px; height: 39px; display: grid; place-items: center;
-  border: 1px solid #87a994; border-radius: 50%;
-  color: #d2e3d5; background: rgba(169,197,176,.08);
-  font: 700 13px Manrope, sans-serif; letter-spacing: -.08em;
+.brand-mark-tile {
+  width: 42px; height: 42px; display: grid; place-items: center;
+  padding: 4px; border: 1px solid var(--copper); border-radius: 8px;
+  background: var(--paper); flex: 0 0 42px;
 }
-.brand-name { font: 800 12px Manrope, sans-serif; letter-spacing: .13em; }
+.brand-mark-tile img { display:block; width:100%; height:100%; object-fit:contain; }
+.brand-mark-tile.small-mark { width:30px; height:30px; flex-basis:30px; padding:3px; }
+.brand-name { color:var(--ink); font: 800 13px Manrope, sans-serif; letter-spacing: .13em; }
 .brand-name small, .footer-brand small {
-  display: block; margin-top: 4px; color: #9eb8a5;
+  display: block; margin-top: 4px; color: var(--copper);
   font: 9px "DM Mono", monospace; letter-spacing: .13em;
 }
 .masthead-label, .site-footer, .micro-label, .footer-code {
   font: 9px "DM Mono", monospace; letter-spacing: .13em;
 }
-.masthead-label { color: #a9c5b0; }
+.masthead-label { color: #e1b86d; }
 .masthead-label i, .site-footer i {
   display: inline-block; width: 4px; height: 4px; margin: 0 9px 2px;
   border-radius: 50%; background: var(--copper);
