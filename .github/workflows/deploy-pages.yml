@@ -43,6 +43,7 @@ jobs:
           cp -R cultureops-source/cultureops-next/apps/web/mycology/. site/mycology/
           cp -R cultureops-source/cultureops-next/apps/web/laboratory/. site/laboratory/
           cp cultureops-source/cultureops-next/apps/web/shared/product-shell.css site/shared/product-shell.css
+          test -s site/shared/bal-brand-identity.css
           # Keep the portal-specific brand layer and append the shared CultureOps product identities.
           cat cultureops-source/cultureops-next/apps/web/shared/bal-brand-identity.css >> site/shared/bal-brand-identity.css
 
