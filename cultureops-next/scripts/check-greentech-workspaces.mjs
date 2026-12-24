@@ -324,7 +324,7 @@ assert.match(androidTimeline, /isTrustedCopernicusBrowserUrl/, "Android centrali
 assert.match(androidGreenTechActivity, /isTrustedCopernicusBrowserUrl\(scene\.browserUrl\)/, "Android scene-opening action uses the trusted URL validator");
 assert.match(androidGreenTechActivity, /private var activeEnvironmentalSiteId: String\? = null/, "Android keeps one active environmental site across weather and satellite views");
 assert.match(androidGreenTechActivity, /private var ndviRequestVersion = 0/, "Android versions NDVI requests separately from catalogue searches");
-assert.match(androidGreenTechActivity, /private fun selectEnvironmentalSite\(site: GreenTechSite\)/, "Android centralizes environmental site selection");
+assert.match(androidGreenTechActivity, /private fun selectEnvironmentalSite\(site: GreenTechSite(?:, force: Boolean = false)?\)/, "Android centralizes environmental site selection");
 assert.equal(androidGreenTechActivity.split("selector.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener").length - 1, 2, "Android weather and satellite selectors react immediately to selection changes");
 assert.equal(androidGreenTechActivity.split("if (initialSelectionPending && position == initialSelectedPosition)").length - 1, 2, "Android ignores initial spinner callbacks so opening a view does not silently change the active site");
 assert.match(androidGreenTechActivity, /if \(requestVersion != ndviRequestVersion\) return@executeAuthenticated/, "Android ignores NDVI responses from a superseded site context");
