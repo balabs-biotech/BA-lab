@@ -157,7 +157,7 @@ for (const language of ['fr','en','ar','pt']) {
 }
 
 // Logo asset regression: use the valid square master mark; the former horizontal SVG had a malformed embedded WebP payload.
-assert.match(html, /class="brand-logo" src="\.\.\/brand-assets\/bal-logo-dark\.png\?v=1"/);
-assert.match(html, /class="foot-brand-logo" src="\.\.\/brand-assets\/bal-logo-dark\.png\?v=1"/);
+assert.match(html, /class="brand-logo" src="\.\.\/brand-assets\/bal-logo\.png\?v=1"/);
+assert.match(html, /class="foot-brand-logo" src="\.\.\/brand-assets\/bal-logo\.png\?v=1"/);
 assert.doesNotMatch(html, /bal-biotechnologie-appliquee\.svg/);
 assert.match(html, /class="foot-home-copy"/);
