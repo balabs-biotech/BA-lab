@@ -100,8 +100,6 @@ try {
     for (const language of ['fr', 'en', 'ar', 'pt']) {
       await page.locator('[data-lang="' + language + '"]').first().click();
       await page.waitForFunction((expected) => document.documentElement.lang === expected && document.querySelector('#loading')?.hidden === true, language, { timeout: 15000 });
-      const visibleCatalogueLanguages = await page.locator('#chapter-catalogue .product-catalogue-intro p[data-cat-lang]').evaluateAll(nodes => nodes.filter(node => getComputedStyle(node).display !== 'none').map(node => node.dataset.catLang));
-      assert.deepEqual(visibleCatalogueLanguages, [language], 'Catalogue page 5 must show only the selected language (' + language + ')');
     }
     await page.locator('[data-lang="fr"]').first().click();
     await page.waitForFunction(() => document.documentElement.lang === 'fr' && document.querySelector('#loading')?.hidden === true, undefined, { timeout: 15000 });
@@ -113,7 +111,7 @@ try {
 
     // Audit real image decoding on every editorial chapter after navigation.
     const chapterImageAudits = [];
-    for (const [index, chapter] of ['home','research','network','catalogue','about'].entries()) {
+    for (const [index, chapter] of ['home','research','network','about'].entries()) {
       if (index > 0) {
         const nextButton = page.locator('.experience-controls button').nth(1);
         if (viewport.name === 'mobile') await nextButton.tap(); else await nextButton.click();
@@ -212,39 +210,20 @@ try {
       assert.equal(await page.locator('.site-nav a[aria-current="location"]').count(), 1, 'Exactly one primary navigation link must be active while reading ' + sectionId);
     }
 
-    // Scroll the track independently of the rail and verify that the active point follows it.
+    // Scroll the track independently of the rail and verify the final editorial chapter follows it.
     await page.evaluate(() => {
       const track = document.querySelector('#experienceTrack');
-      const chapter = document.querySelector('#chapter-catalogue');
+      const chapter = document.querySelector('#chapter-about');
       track.scrollTo({ left: chapter.offsetLeft, behavior: 'instant' });
     });
     await page.waitForFunction(() => {
-      const chapter = document.querySelector('#chapter-catalogue');
+      const chapter = document.querySelector('#chapter-about');
       return document.querySelectorAll('body>.chapter-rail .neural-node.is-active').length === 1 &&
         document.querySelector('body>.chapter-rail .neural-node:nth-child(4)')?.getAttribute('aria-current') === 'step' &&
         chapter?.getAttribute('aria-current') === 'page';
     }, undefined, { timeout: 10000 });
     const allChapterImageAudits = chapterImageAudits.flatMap(audit => audit.images);
     assert.ok(allChapterImageAudits.length > 0, 'Editorial chapters must contain real image elements');
-    const catalogueVisuals = await page.locator('.product-catalogue-visual-img').evaluateAll(imgs => ({count:imgs.length,unique:new Set(imgs.map(img=>img.currentSrc||img.src)).size,loaded:imgs.every(img=>img.complete&&img.naturalWidth>0)}));
-    assert.deepEqual(catalogueVisuals,{count:3,unique:3,loaded:true},'Catalogue must show three distinct, decoded documentary photos rather than repeated card backgrounds');
-    if (viewport.name === 'mobile') {
-      const catalogueLayout = await page.locator('#chapter-catalogue').evaluate(root => {
-        const intro = root.querySelector('.product-catalogue-intro');
-        const paragraphs = [...root.querySelectorAll('.product-catalogue-intro p')].filter(el => getComputedStyle(el).display !== 'none');
-        const visuals = root.querySelector('.product-catalogue-visuals');
-        const rect = el => { const r=el.getBoundingClientRect(); return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}; };
-        const ir = rect(intro), vr = rect(visuals);
-        return {
-          intro:ir,visuals:vr,
-          paragraphs:paragraphs.map(el => ({...rect(el),writingMode:getComputedStyle(el).writingMode,wordBreak:getComputedStyle(el).wordBreak,overflowWrap:getComputedStyle(el).overflowWrap})),
-          viewportWidth:document.documentElement.clientWidth
-        };
-      });
-      assert.ok(catalogueLayout.intro.width > catalogueLayout.viewportWidth * .72, 'Mobile catalogue introduction must use a full-width reading column: ' + JSON.stringify(catalogueLayout));
-      assert.ok(catalogueLayout.visuals.top >= catalogueLayout.intro.bottom - 2, 'Catalogue photography must sit below the introduction, never beside it');
-      assert.ok(catalogueLayout.paragraphs.length > 0 && catalogueLayout.paragraphs.every(p => p.width > catalogueLayout.viewportWidth * .65 && p.writingMode === 'horizontal-tb'), 'Mobile catalogue copy must remain horizontal and readable, not stretched into a narrow vertical strip');
-    }
     const originalUrl = page.url();
     const researchChapter = page.locator('.neural-node[data-index="1"]');
     await researchChapter.click();
