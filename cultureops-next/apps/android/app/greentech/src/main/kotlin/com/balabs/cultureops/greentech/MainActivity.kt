@@ -36,7 +36,8 @@ import com.balabs.cultureops.shared.SupabaseSessionOperationRunner
 import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-import java.time.Instant\nimport java.time.LocalDate
+import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 
 class MainActivity : ProductShellActivity() {
@@ -1021,7 +1022,11 @@ private data class AssistantImportBatch(
                         val weatherResult = result.value.second
                         val notes = notesResult.getOrDefault(emptyList())
                         val weather = weatherResult.getOrDefault(emptyList())
-                        environmentalTimeline = buildGreenTechEnvironmentalTimeline(\n                            notes,\n                            weather,\n                            satelliteScenes.takeIf { satelliteSelectedSiteId == site.id }.orEmpty(),\n                        )
+                        environmentalTimeline = buildGreenTechEnvironmentalTimeline(
+                            notes,
+                            weather,
+                            satelliteScenes.takeIf { satelliteSelectedSiteId == site.id }.orEmpty(),
+                        )
                         weatherObservations = weather
                         timelineStatus = if (notesResult.isFailure || weatherResult.isFailure)
                             getString(R.string.timeline_partial)
