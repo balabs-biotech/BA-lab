@@ -68,9 +68,17 @@ export function buildGreenTechEnvironmentalTimeline({
     const acquired = validTimestamp(scene?.acquired_at);
     if (!acquired) continue;
     const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(scene.acquired_at);
-    const browserUrl = typeof scene.browser_url === "string" &&
-      scene.browser_url.startsWith("https://browser.dataspace.copernicus.eu/")
-      ? scene.browser_url : null;
+    let browserUrl = null;
+    if (typeof scene.browser_url === "string") {
+      try {
+        const parsedUrl = new URL(scene.browser_url);
+        if (parsedUrl.protocol === "https:" && parsedUrl.hostname === "browser.dataspace.copernicus.eu") {
+          browserUrl = parsedUrl.href;
+        }
+      } catch {
+        browserUrl = null;
+      }
+    }
     const cloud = scene.cloud_cover_percent === null || scene.cloud_cover_percent === undefined
       ? null : Number(scene.cloud_cover_percent);
     entries.push({
