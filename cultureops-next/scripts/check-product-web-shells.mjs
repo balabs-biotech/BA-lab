@@ -36,16 +36,16 @@ const greenTechHtmlPath = new URL("web/greentech/index.html", root);
 const greenTechCssPath = new URL("web/greentech/greentech.css", root);
 assert.ok(existsSync(greenTechCssPath), "GreenTech page styles must be served from a cacheable external stylesheet");
 const greenTechHtml = readFileSync(greenTechHtmlPath, "utf8");
-assert.match(greenTechHtml, /href="greentech\\.css(?:\\?[^"]*)?"/, "GreenTech must load its external page stylesheet");
-assert.doesNotMatch(greenTechHtml, /<style(?:\\s|>)/i, "GreenTech must not keep a large inline style block");
-assert.doesNotMatch(greenTechHtml, /\\sstyle\\s*=/i, "GreenTech must not require inline style attributes");
+assert.match(greenTechHtml, /href="greentech\.css(?:\?[^"]*)?"/, "GreenTech must load its external page stylesheet");
+assert.doesNotMatch(greenTechHtml, /<style(?:\s|>)/i, "GreenTech must not keep a large inline style block");
+assert.doesNotMatch(greenTechHtml, /\sstyle\s*=/i, "GreenTech must not require inline style attributes");
 assert.match(greenTechHtml, /style-src 'self'; style-src-attr 'none'/, "GreenTech CSP must reject inline styles");
 
-assert.match(css, /body\\s*\\{[^}]*min-height:\\s*100vh;[^}]*min-height:\\s*100dvh;/s,
+assert.match(css, /body\s*\{[^}]*min-height:\s*100vh;[^}]*min-height:\s*100dvh;/s,
   "the document must use dynamic viewport height with a legacy fallback");
-assert.match(css, /\\.app-frame\\s*\\{\\s*min-height:\\s*100vh;\\s*min-height:\\s*100dvh;/,
+assert.match(css, /\.app-frame\s*\{\s*min-height:\s*100vh;\s*min-height:\s*100dvh;/,
   "the app frame must use dynamic viewport height with a legacy fallback");
-assert.match(css, /\\.app-main\\s*\\{\\s*min-height:\\s*100vh;\\s*min-height:\\s*100dvh;/,
+assert.match(css, /\.app-main\s*\{\s*min-height:\s*100vh;\s*min-height:\s*100dvh;/,
   "the main shell must use dynamic viewport height with a legacy fallback");
 
 const greenTechAppPath = new URL("web/greentech/app.mjs", root);
@@ -54,19 +54,19 @@ for (const formId of ["auth-form", "site-form", "field-note-form"]) {
   const formTag = greenTechHtml.match(new RegExp(`<form\\b(?=[^>]*\\bid="${formId}")[^>]*>`))?.[0];
   assert.ok(formTag, `missing ${formId}`);
   assert.match(formTag, /method="post"/, `${formId} must never fall back to GET`);
-  assert.match(formTag, /action="\\.\//, `${formId} must have an explicit safe POST destination`);
+  assert.match(formTag, /action="\.\//, `${formId} must have an explicit safe POST destination`);
   assert.match(formTag, /aria-labelledby="/, `${formId} must have an accessible name`);
 }
-assert.match(greenTechApp, /coordinateForm\\.method = "post"/,
+assert.match(greenTechApp, /coordinateForm\.method = "post"/,
   "the dynamically created coordinate form must never fall back to GET");
-assert.match(greenTechApp, /coordinateForm\\.action = "\.\//,
+assert.match(greenTechApp, /coordinateForm\.action = "\.\//,
   "the dynamically created coordinate form must have an explicit POST destination");
 const greenTechCss = readFileSync(greenTechCssPath, "utf8");
-assert.match(greenTechCss, /font-size: max\\(1rem, 1em\\)/,
+assert.match(greenTechCss, /font-size: max\(1rem, 1em\)/,
   "GreenTech form controls must stay at least 16px to avoid mobile input zoom");
 assert.match(greenTechCss, /min-height: 48px/,
   "GreenTech form controls must meet the minimum touch target size");
-assert.match(greenTechCss, /@media \\(pointer: coarse\\)[\\s\\S]*min-height: 52px/,
+assert.match(greenTechCss, /@media \(pointer: coarse\)[\s\S]*min-height: 52px/,
   "GreenTech touch controls must expand on coarse pointer devices");
 
 console.log("CultureOps: three independent Web shells and shared visual foundation verified.");
