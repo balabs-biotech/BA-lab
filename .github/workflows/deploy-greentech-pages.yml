@@ -1,4 +1,4 @@
-name: Deploy CultureOps GreenTech to GitHub Pages
+name: Request GreenTech publication on GitHub Pages
 
 on:
   push:
@@ -12,62 +12,20 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  actions: write
 
 concurrency:
-  group: github-pages
+  group: greentech-pages-request
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    name: Publish BA Labs website with GreenTech
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  request-publication:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the existing public website
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          path: site
-
-      - name: Check out CultureOps GreenTech source
-        uses: actions/checkout@v4
-        with:
-          ref: cultureops-next/rust-first
-          path: cultureops-source
-
-      - name: Assemble the combined Pages site
-        shell: bash
+      - name: Request the canonical Pages deployment from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          set -euo pipefail
-          mkdir -p site/greentech site/shared
-          cp -R cultureops-source/cultureops-next/apps/web/greentech/. site/greentech/
-          cp cultureops-source/cultureops-next/apps/web/shared/product-shell.css site/shared/product-shell.css
-          test -s site/index.html
-          test -s site/greentech/index.html
-          test -s site/greentech/app.mjs
-          test -s site/greentech/auth.mjs
-          test -s site/shared/product-shell.css
-          grep -q 'href="../shared/product-shell.css"' site/greentech/index.html
-          grep -q 'src="app.mjs"' site/greentech/index.html
-          echo "GreenTech bundle assembled at /greentech/ without replacing the existing BA Labs homepage."
-
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
-      - name: Upload complete Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
-          path: site
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
-        with:
-          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+          gh workflow run deploy-pages.yml --ref main --repo "$GH_REPO"
+          echo "Requested the main-branch Pages workflow. It assembles the existing BA Labs website with the latest GreenTech source."
