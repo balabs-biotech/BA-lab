@@ -334,7 +334,7 @@ assert.match(clearWorkspaceSource, /currentSatelliteSiteId = ""[\s\S]*?currentSa
 assert.match(clearWorkspaceSource, /timelineRequest\+\+/, "Web invalidates pending timeline responses when the authenticated workspace closes");
 assert.match(authApp, /if \(request !== timelineRequest \|\| locationId !== nodes\.timelineSite\.value \|\| !activeOrganizationId\) return/, "Web ignores timeline responses for a superseded site selection");
 assert.match(authApp, /function syncSiteSelectors\(locationId\)/, "Web keeps the active GreenTech site aligned across workspace selectors");\nassert.match(authApp, /if \(satelliteSiteChanged\) satelliteRequest\+\+[\s\S]*?nodes\.satelliteScenes\.replaceChildren\(\)[\s\S]*?nodes\.satelliteStatus\.textContent = i18n\.t\("satellite\.select"\)/, "Web invalidates pending satellite searches and clears stale scenes when the active site changes");
-assert.match(authApp, /const preferredSiteId = \[nodes\.timelineSite\.value, nodes\.fieldNoteSite\.value, selectedSiteId\]/, "Web preserves the active site when the site registry refreshes");
+assert.match(authApp, /const previousSiteId = \[nodes\.timelineSite\.value, nodes\.fieldNoteSite\.value, selectedSiteId\]/, "Web preserves the active site when the site registry refreshes");
 assert.match(authApp, /nodes\.satelliteSite\.addEventListener\("change",[\s\S]*?syncSiteSelectors\(nodes\.satelliteSite\.value\)[\s\S]*?loadEnvironmentalTimeline/, "Web satellite site changes update the shared environmental context");
 assert.match(authApp, /nodes\.fieldNoteSite\.addEventListener\("change",[\s\S]*?syncSiteSelectors\(nodes\.fieldNoteSite\.value\)[\s\S]*?loadEnvironmentalTimeline/, "Web journal site changes update the shared environmental context");
 
