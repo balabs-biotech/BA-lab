@@ -142,8 +142,7 @@ h1 em { color: var(--product-accent-strong); font-style: normal; }
 }
 
 
-/* greentech-mobile-nav: GreenTech hybrid navigation: keep the four everyday tasks discoverable. */
-html[data-product="greentech"] .side-nav > .nav-link:nth-child(n + 5) { display: none; }
+/* GreenTech navigation keeps all five workspaces reachable on every viewport. */
 html[data-product="greentech"] .nav-link {
   min-height: 46px;
   font-size: 13px;
@@ -182,7 +181,7 @@ html[data-product="greentech"] .weather-toolbar label { font-size: 12px; }
   html[data-product="greentech"] .sidebar > .brand { display: none; }
   html[data-product="greentech"] .side-nav {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 4px;
     width: 100%;
     margin: 0;
@@ -204,7 +203,6 @@ html[data-product="greentech"] .weather-toolbar label { font-size: 12px; }
     line-height: 1.2;
     white-space: normal;
   }
-  html[data-product="greentech"] .side-nav > .nav-link:nth-child(n + 5) { display: none; }
   html[data-product="greentech"] .nav-mark { font-size: 10px; }
   html[data-product="greentech"] { scroll-padding-block-end: calc(88px + env(safe-area-inset-bottom)); }
   html[data-product="greentech"] .app-main { padding-block-end: calc(88px + env(safe-area-inset-bottom)); }
