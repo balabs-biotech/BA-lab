@@ -1,4 +1,4 @@
-name: Request publication of the GreenTech app
+name: Request publication of CultureOps Web applications
 
 on:
   push:
@@ -6,7 +6,9 @@ on:
       - cultureops-next/rust-first
     paths:
       - "cultureops-next/apps/web/greentech/**"
-      - "cultureops-next/apps/web/shared/product-shell.css"
+      - "cultureops-next/apps/web/mycology/**"
+      - "cultureops-next/apps/web/laboratory/**"
+      - "cultureops-next/apps/web/shared/**"
       - ".github/workflows/deploy-greentech-pages.yml"
   workflow_dispatch:
 
@@ -22,10 +24,10 @@ jobs:
   request-publication:
     runs-on: ubuntu-latest
     steps:
-      - name: Request the combined Ecosystem and GreenTech Pages deployment
+      - name: Request the combined Ecosystem and CultureOps Pages deployment
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           gh workflow run deploy-pages.yml --ref main --repo "$GH_REPO"
-          echo "Requested the main-branch Pages workflow. It preserves /ecosystem (public BA Labs website), / (CultureOps portal), and /greentech (GreenTech application)."
+          echo "Requested the main-branch Pages workflow. It preserves /ecosystem (public BA Labs website), / (CultureOps portal), and the independent /mycology, /laboratory and /greentech applications."
