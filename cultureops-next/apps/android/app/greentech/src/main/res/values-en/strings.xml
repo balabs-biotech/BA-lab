@@ -3,8 +3,8 @@
     <string name="app_name">CultureOps GreenTech</string>
     <string name="section_sites">Sites</string>
     <string name="section_sensors">Sensors</string>
-    <string name="section_environment">Environment</string>
-    <string name="section_satellite">Satellite</string>
+    <string name="section_environment">Climate</string>
+    <string name="section_satellite">Vegetation</string>
     <string name="section_watch">Monitoring</string>
     <string name="home_tagline">FARMS · CLIMATE · REMOTE SENSING</string>
     <string name="home_description">An independent workspace connected to the shared Rust engine and environmental services.</string>
@@ -52,8 +52,8 @@
     <string name="signin_in_progress">Signing in to Supabase…</string>
     <string name="signin_rejected">Sign-in rejected. Check your credentials.</string>
     <string name="section_capteurs">Sensor inventory and telemetry.</string>
-    <string name="section_environment_desc">Environmental time series and observation provenance.</string>
-    <string name="section_satellite_desc">Explore satellite data.</string>
+    <string name="section_environment_desc">Weather and environmental observations, with their source.</string>
+    <string name="section_satellite_desc">Observe vegetation changes using satellite data.</string>
     <string name="section_watch_desc">Sources and environmental monitoring.</string>
     <string name="engine_connected">RUST ENGINE  /  CONNECTED</string>
     <string name="engine_unavailable">RUST ENGINE  /  UNAVAILABLE</string>
