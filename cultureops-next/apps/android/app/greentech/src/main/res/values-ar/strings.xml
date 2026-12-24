@@ -151,4 +151,17 @@
     <string name="field_notes_filter_manual">إدخال مباشر</string>
     <string name="field_notes_filter_external">مساعد خارجي</string>
     <string name="field_notes_filtered_empty">لا توجد ملاحظات تطابق عوامل التصفية هذه.</string>
+    <string name="timeline_intro">خط زمني للموقع يجمع إفادات الميدان وتقديرات الطقس مع الحفاظ على تمييز مصادرها.</string>
+    <string name="timeline_load">تحميل الخط الزمني لآخر 30 يوماً</string>
+    <string name="timeline_loading">جارٍ تحميل الإفادات والتقديرات المتاحة…</string>
+    <string name="timeline_title">الخط الزمني البيئي</string>
+    <string name="timeline_empty">لا توجد عناصر مؤرخة متاحة لهذا الموقع.</string>
+    <string name="timeline_count">عدد عناصر الخط الزمني: %1$d.</string>
+    <string name="timeline_partial">بعض المصادر غير متاحة؛ ستظل العناصر التي تم تحميلها معروضة.</string>
+    <string name="timeline_failed">الخط الزمني غير متاح. تحقق من الاتصال والصلاحيات.</string>
+    <string name="timeline_weather_no_coordinates">لا يوجد تقدير للطقس: لم يتم تأكيد إحداثيات هذا الموقع.</string>
+    <string name="timeline_manual">إفادة أدخلها المستخدم مباشرة</string>
+    <string name="timeline_external">إفادة أعدها مساعد خارجي وأكدها المستخدم</string>
+    <string name="timeline_weather_source">تقدير طقس شبكي من NASA POWER</string>
+    <string name="timeline_recorded_date">تاريخ التسجيل معروض لعدم توفر تاريخ الملاحظة.</string>
 </resources>
