@@ -234,3 +234,35 @@ html[data-product="greentech"] :is(.auth-field, .site-form label, .coordinate-fo
     min-height: 52px;
   }
 }
+
+/* Keep supporting copy legible without sacrificing the compact scientific layout. */
+html[data-product="greentech"] :is(
+  .assistant-import p,
+  .assistant-import small,
+  .assistant-preview,
+  .plain-guide-heading p,
+  .plain-guide-steps p,
+  .plain-guide-note,
+  .technical-details p,
+  .scene-record small,
+  .ndvi-stats,
+  .field-note-heading small,
+  .field-note-provenance,
+  .timeline-category,
+  .timeline-date-note
+) {
+  font-size: .875rem;
+  line-height: 1.6;
+}
+
+html[data-product="greentech"] .assistant-import h3 { font-size: 1rem; }
+html[data-product="greentech"] .weather-table { font-size: .875rem; }
+html[data-product="greentech"] .weather-table th { font-size: .75rem; }
+html[data-product="greentech"] .field-note-origin { font-size: .75rem; }
+
+html[data-product="greentech"] .scene-actions :is(a, button) {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  font-size: 1rem;
+}
