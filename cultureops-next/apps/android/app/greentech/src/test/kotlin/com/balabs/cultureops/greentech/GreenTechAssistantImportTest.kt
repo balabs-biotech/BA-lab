@@ -143,7 +143,7 @@ class GreenTechAssistantImportTest {
     }
 
     @Test fun rejectsWhitespacePaddedEnumValuesLikeWebImport() {
-        val paddedLocationType = validJson.replace("\\"farm\\"", "\\" farm \\"")
+        val paddedLocationType = validJson.replace("\"farm\"", "\" farm \"")
         assertThrows(IllegalArgumentException::class.java) {
             GreenTechAssistantImport.parse(paddedLocationType)
         }
