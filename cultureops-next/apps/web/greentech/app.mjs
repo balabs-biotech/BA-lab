@@ -4,6 +4,7 @@ import { createGreenTechI18n } from "./i18n.mjs";
 import { buildSatelliteWindow, buildWeatherWindow, createGreenTechData } from "./data.mjs";
 import { buildGreenTechAssistantPrompt, parseGreenTechAssistantImport } from "./assistant-import.mjs";
 import { buildGreenTechEnvironmentalTimeline } from "./environmental-timeline.mjs";
+import { hasGreenTechSiteContextChanged } from "./site-context.mjs";
 
 const SUPABASE_URL = "https://axcouwiodqsauwnsiotn.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_8H4XRh8V07Hlo0WwdfOXwg_2RXRX992";
@@ -42,7 +43,7 @@ const el = (tag, className, text) => {
 let activeOrganizationId = "";
 let sites = [];
 let selectedSiteId = "";
-let activeSiteContextId = "";
+let activeSiteContext = null;
 let siteRequest = 0;
 let weatherRequest = 0;
 let fieldNoteRequest = 0;
@@ -62,18 +63,21 @@ function syncSiteSelectors(locationId) {
   if (!site) return null;
   const mapped = site.latitude !== null && site.longitude !== null &&
     Number.isFinite(Number(site.latitude)) && Number.isFinite(Number(site.longitude));
-  const siteChanged = activeSiteContextId !== locationId;
-  activeSiteContextId = locationId;
+  const siteChanged = hasGreenTechSiteContextChanged(activeSiteContext, site);
+  activeSiteContext = { id: site.id, latitude: site.latitude, longitude: site.longitude };
   if (siteChanged) {
     weatherRequest++;
+    timelineRequest++;
     nodes.weatherResults.replaceChildren();
     nodes.observationMetric.textContent = "—";
     nodes.weatherStatus.textContent = mapped ? i18n.t("weather.loading") : i18n.t("sites.noCoordinates");
+    nodes.timelineList.replaceChildren();
+    nodes.timelineStatus.textContent = i18n.t("timeline.loading");
   }
   const satelliteSiteChanged = nodes.satelliteSite.value !== locationId;
-  if (satelliteSiteChanged) {
+  if (siteChanged || satelliteSiteChanged) {
     satelliteRequest++;
-    if (currentSatelliteSiteId !== locationId) {
+    if (siteChanged || currentSatelliteSiteId !== locationId) {
       currentSatelliteSiteId = "";
       currentSatelliteScenes = [];
       nodes.satelliteScenes.replaceChildren();
@@ -95,7 +99,7 @@ function syncSiteSelectors(locationId) {
 }
 
 function clearWorkspace() {
-  activeSiteContextId = "";
+  activeSiteContext = null;
   nodes.siteStatus.textContent = i18n.t("sites.login");
   nodes.siteList.replaceChildren();
   nodes.siteForm.hidden = true;
@@ -301,7 +305,7 @@ function renderSites(records) {
     nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.empty");
     nodes.timelineList.replaceChildren();
     nodes.timelineStatus.textContent = i18n.t("timeline.empty");
-    activeSiteContextId = "";
+    activeSiteContext = null;
     selectedSiteId = "";
     nodes.weatherResults.replaceChildren();
     nodes.observationMetric.textContent = "—";
