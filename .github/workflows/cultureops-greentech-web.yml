@@ -6,11 +6,13 @@ on:
       - cultureops-next/rust-first
     paths:
       - "cultureops-next/apps/web/greentech/**"
+      - "cultureops-next/apps/web/shared/product-shell.css"
       - "cultureops-next/scripts/check-greentech-*.mjs"
       - ".github/workflows/cultureops-greentech-web.yml"
   pull_request:
     paths:
       - "cultureops-next/apps/web/greentech/**"
+      - "cultureops-next/apps/web/shared/product-shell.css"
       - "cultureops-next/scripts/check-greentech-*.mjs"
       - ".github/workflows/cultureops-greentech-web.yml"
 
