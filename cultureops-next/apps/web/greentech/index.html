@@ -288,6 +288,18 @@
           <div class="weather-toolbar"><label>Site suivi<select id="weather-site" disabled><option value="">Aucun site disponible</option></select></label><label>Du<input id="weather-start" type="date"></label><label>Au<input id="weather-end" type="date"></label><button id="weather-load" type="button" class="auth-submit" disabled>Charger la météo</button></div>
           <p id="weather-status" role="status">Les observations NASA POWER apparaîtront après sélection d’un site géoréférencé.</p>
           <div id="weather-results" class="weather-results" aria-live="polite"></div>
+          <section class="environmental-timeline" aria-labelledby="timeline-title">
+            <div class="subpanel-heading">
+              <div><h3 id="timeline-title" data-i18n="timeline.title">Chronologie environnementale</h3>
+                <p class="panel-description" data-i18n="timeline.intro">Une vue datée qui rassemble les déclarations du terrain et les estimations météo externes, sans confondre leurs origines.</p></div>
+            </div>
+            <div class="weather-toolbar">
+              <label><span data-i18n="timeline.site">Site de la chronologie</span><select id="timeline-site" disabled><option value="">Aucun site disponible</option></select></label>
+              <button id="timeline-load" type="button" class="auth-submit" disabled data-i18n="timeline.load">Actualiser la chronologie</button>
+            </div>
+            <p id="timeline-status" role="status" aria-live="polite"></p>
+            <div id="timeline-list" class="environmental-timeline-list" aria-live="polite"></div>
+          </section>
 
         </section>
         <section id="satellite" class="workspace-panel panel" aria-labelledby="satellite-title">
