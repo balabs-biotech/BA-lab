@@ -295,6 +295,8 @@ function renderSites(records) {
   } else {
     fieldNoteRequest++;
     timelineRequest++;
+    satelliteRequest++;
+    ndviRequest++;
     nodes.fieldNoteList.replaceChildren();
     nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.empty");
     nodes.timelineList.replaceChildren();
@@ -304,6 +306,15 @@ function renderSites(records) {
     nodes.weatherResults.replaceChildren();
     nodes.observationMetric.textContent = "—";
     nodes.weatherStatus.textContent = i18n.t("sites.noCoordinates");
+    nodes.satelliteSite.value = "";
+    nodes.satelliteScenes.replaceChildren();
+    currentSatelliteSiteId = "";
+    currentSatelliteScenes = [];
+    nodes.satelliteStatus.textContent = i18n.t("satellite.select");
+    nodes.ndviOutput.replaceChildren();
+    nodes.ndviStatus.textContent = i18n.t("satellite.select");
+    if (ndviObjectUrl) URL.revokeObjectURL(ndviObjectUrl);
+    ndviObjectUrl = "";
   }
   if (!firstMappable) nodes.weatherStatus.textContent = records.length
     ? i18n.t("sites.noCoordinates")
