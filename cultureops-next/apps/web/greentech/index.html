@@ -51,7 +51,7 @@
     @media(max-width:850px){.plain-guide{grid-template-columns:1fr}.plain-guide-steps{grid-template-columns:1fr}}
 
     .language-picker { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:9px; }
-    .language-picker select { min-height:30px; border:1px solid var(--line); border-radius:0; padding:0 8px; background:#0e1719; color:var(--ivory); font:inherit; font-size:10px; }
+    .language-picker select { width:108px; max-width:100%; min-width:0; min-height:30px; border:1px solid var(--line); border-radius:0; padding:0 8px; background:#0e1719; color:var(--ivory); font:inherit; font-size:10px; }
     [dir="rtl"] .plain-guide, [dir="rtl"] .auth-panel, [dir="rtl"] .workspace { text-align:right; }
     [dir="rtl"] .workspace-panel [role="status"], [dir="rtl"] .status-banner { border-left:0; border-right:2px solid var(--product-accent); }
     [dir="rtl"] .side-nav, [dir="rtl"] .sidebar { text-align:right; }
@@ -189,7 +189,7 @@
     <div class="app-main">
       <header class="topbar">
         <div class="breadcrumb"><span>BA LABS</span><span class="crumb-sep">/</span><span>CULTUREOPS</span><span class="crumb-sep">/</span><strong>GREENTECH</strong></div>
-        <div class="topbar-right"><label class="language-picker"><span data-i18n="language.label">Langue</span><select id="language-select" data-i18n-aria="language.selectAriaLabel" aria-label="Choisir la langue"><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option><option value="tzm" disabled>Tamazight (Latin) — bientôt disponible</option></select></label><span class="environment-label">ENVIRONNEMENT</span><span id="connection-state" class="connection-state"><i></i> Connexion requise</span></div>
+        <div class="topbar-right"><label class="language-picker"><span data-i18n="language.label">Langue</span><select id="language-select" data-i18n-aria="language.selectAriaLabel" aria-label="Choisir la langue"><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option><option value="tzm" disabled>Tamazight (latin)</option></select></label><span class="environment-label">ENVIRONNEMENT</span><span id="connection-state" class="connection-state"><i></i> Connexion requise</span></div>
       </header>
 
       <main id="main-content" class="workspace" tabindex="-1">
