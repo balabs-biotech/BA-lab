@@ -454,3 +454,9 @@ const androidRetryStrings = [
 assert.ok(androidRetryStrings.every((strings) => strings.includes('<string name="common_retry">')), "Android retry label is available in French, English and Arabic");
 const webSiteRegistry = authApp.slice(authApp.indexOf("function renderSites"), authApp.indexOf("async function refreshSites"));
 assert.match(webSiteRegistry, /satelliteRequest\+\+[\s\S]*?ndviRequest\+\+[\s\S]*?currentSatelliteScenes = \[\][\s\S]*?nodes\.ndviOutput\.replaceChildren\(\)/, "Web clears satellite and NDVI results and invalidates pending requests when the registry becomes empty");
+
+// The overview only summarizes values that the application actually loads.
+assert.match(html, /id="metric-sites"/, "overview keeps the live site count");
+assert.match(html, /id="metric-observations"/, "overview keeps the live observation count");
+assert.doesNotMatch(html, /CAPTEURS DÉCLARÉS|SCÈNES SATELLITE|Sentinel-2 \/ MODIS/, "overview does not advertise unimplemented sensor or satellite counters");
+assert.doesNotMatch(html, /class="content-grid"|class="panel site-panel"|class="panel signal-panel"/, "overview avoids static site and signal panels duplicated by the workspaces");
