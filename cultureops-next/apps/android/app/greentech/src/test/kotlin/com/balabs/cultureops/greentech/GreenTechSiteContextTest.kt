@@ -1,5 +1,7 @@
 package com.balabs.cultureops.greentech
 
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,5 +26,25 @@ class GreenTechSiteContextTest {
     @Test
     fun theFirstValidSiteCanBecomeActive() {
         assertTrue(shouldSwitchGreenTechSiteContext(null, "site-a"))
+    }
+
+    @Test
+    fun registryRefreshKeepsTheActiveSiteWhenItStillExists() {
+        assertEquals("site-b", resolveGreenTechActiveSiteId("site-b", listOf("site-a", "site-b")))
+    }
+
+    @Test
+    fun registryRefreshMovesToTheFirstRemainingSiteWhenTheActiveSiteDisappears() {
+        assertEquals("site-a", resolveGreenTechActiveSiteId("site-b", listOf("site-a", "site-c")))
+    }
+
+    @Test
+    fun anEmptyRegistryClearsTheActiveSite() {
+        assertNull(resolveGreenTechActiveSiteId("site-b", emptyList()))
+    }
+
+    @Test
+    fun aNewRegistrySelectsItsFirstSiteWhenThereWasNoActiveSite() {
+        assertEquals("site-a", resolveGreenTechActiveSiteId(null, listOf("site-a", "site-b")))
     }
 }
