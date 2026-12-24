@@ -212,8 +212,8 @@ for (const language of ['fr','en','ar','pt']) {
     language+' relations must retain their documentary evidence');
 }
 
-// Logo asset regression: transparent header/footer surfaces sit on dark backgrounds and therefore use the white master lockup.
-assert.ok(html.includes('class="brand-logo" src="../brand-assets/bal-logo-dark.png?v=5"'));
-assert.ok(html.includes('class="foot-brand-logo" src="../brand-assets/bal-logo-dark.png?v=4"'));
+// Logo asset regression: the ivory homepage header uses the navy lockup; the footer has no repeated logo.
+assert.ok(html.includes('class="brand-logo" src="../brand-assets/bal-logo.png?v=1"'));
+assert.ok(!html.includes('class="foot-brand-logo"'));
 assert.doesNotMatch(html, /bal-biotechnologie-appliquee\.svg/);
 assert.ok(!html.includes('foot-home-copy'),'Retired duplicate footer copy must stay out of the public markup');
