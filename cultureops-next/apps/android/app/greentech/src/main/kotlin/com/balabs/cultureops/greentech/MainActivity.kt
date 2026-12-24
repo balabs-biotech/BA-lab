@@ -48,10 +48,8 @@ class MainActivity : ProductShellActivity() {
     override val productDescription = "Relier les sites, observations terrain, données satellites et veille."
     override val sections = listOf(
         ProductSection("Sites", "Sites géoréférencés et observations terrain."),
-        ProductSection("Capteurs", "Inventaire des capteurs et télémétrie."),
-        ProductSection("Environnement", "Séries environnementales et provenance des observations."),
-        ProductSection("Satellite", "Exploration des données satellitaires."),
-        ProductSection("Veille", "Sources et suivi de la veille environnementale."),
+        ProductSection("Climat", "Séries environnementales et provenance des observations."),
+        ProductSection("Végétation", "Observation de la végétation par données satellitaires."),
     )
 
     private val worker: ExecutorService by lazy { Executors.newSingleThreadExecutor() }
@@ -182,8 +180,8 @@ class MainActivity : ProductShellActivity() {
         })
         when (section.title) {
             "Sites" -> renderSitesSection(container)
-            "Environnement" -> renderWeatherSection(container)
-            "Satellite" -> renderSatelliteSection(container)
+            "Climat" -> renderWeatherSection(container)
+            "Végétation" -> renderSatelliteSection(container)
             else -> container.addView(nativeText(
                 getString(R.string.section_placeholder),
                 13,
@@ -1312,18 +1310,14 @@ private data class AssistantImportBatch(
 
     private fun sectionTitle(title: String): String = when (title) {
         "Sites" -> getString(R.string.section_sites)
-        "Capteurs" -> getString(R.string.section_sensors)
-        "Environnement" -> getString(R.string.section_environment)
-        "Satellite" -> getString(R.string.section_satellite)
-        "Veille" -> getString(R.string.section_watch)
+        "Climat" -> getString(R.string.section_environment)
+        "Végétation" -> getString(R.string.section_satellite)
         else -> title
     }
 
     private fun sectionDescription(title: String): String = when (title) {
-        "Capteurs" -> getString(R.string.section_capteurs)
-        "Environnement" -> getString(R.string.section_environment_desc)
-        "Satellite" -> getString(R.string.section_satellite_desc)
-        "Veille" -> getString(R.string.section_watch_desc)
+        "Climat" -> getString(R.string.section_environment_desc)
+        "Végétation" -> getString(R.string.section_satellite_desc)
         else -> when (title) {
             "Sites" -> getString(R.string.section_sites_desc)
             else -> title
