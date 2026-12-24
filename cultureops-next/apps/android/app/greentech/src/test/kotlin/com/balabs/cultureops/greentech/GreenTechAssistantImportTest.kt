@@ -131,6 +131,11 @@ class GreenTechAssistantImportTest {
         }
     }
 
+    @Test fun acceptsIntegralJsonVersionRepresentedAsDecimalLikeWebImport() {
+        val json = """{"schema":"cultureops.greentech.assistant-import","version":2.0,"sites":[{"code":"S1","name":"Serre"}],"field_notes":[]}"""
+        assertEquals(1, GreenTechAssistantImport.parse(json).sites.size)
+    }
+
     @Test fun promptIsAvailableInThreeLanguagesAndForbidsInventedData() {
         assert(GreenTechAssistantImport.prompt("fr").contains("N’invente jamais"))
         assert(GreenTechAssistantImport.prompt("en").contains("Never invent data"))
