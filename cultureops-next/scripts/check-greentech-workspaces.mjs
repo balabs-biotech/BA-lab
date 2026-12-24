@@ -157,6 +157,11 @@ for (const id of ids) {
   }
 }
 assert.match(dataAdapter, /\.eq\("data_family", "weather"\)/, "NASA POWER history explicitly excludes satellite-family records");
+// Visible section indices stay aligned with the five primary navigation destinations.
+for (const [id, index] of [["sites", "02"], ["observations", "03"], ["satellite", "04"], ["history", "05"]]) {
+  const section = html.slice(html.indexOf(`<section id="${id}" `), html.indexOf("</section>", html.indexOf(`<section id="${id}" `)));
+  assert.match(section, new RegExp(`section-kicker\\">\\s*${index}\\s*/`), `visible section index matches primary navigation: ${id}`);
+}
 console.log("GreenTech workspace anchors and explicit data states verified.");
 
 assert.match(html, /class="app-frame"/, "GreenTech uses the new instrument-console application frame");
