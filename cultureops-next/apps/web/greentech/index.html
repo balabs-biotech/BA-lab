@@ -267,7 +267,7 @@
         <section id="sites" class="workspace-panel panel" aria-labelledby="sites-title">
           <div class="panel-heading"><div><span class="section-kicker">04 / TERRAIN</span><h2 id="sites-title">Mes exploitations</h2></div><span class="panel-index">GT—LOC</span></div>
           <p class="panel-description">Ajoutez les fermes, serres et parcelles que vous souhaitez suivre. Commencez par un nom et un code : la position peut être renseignée plus tard.</p>
-          <div id="sites-status" role="status">Connexion requise pour consulter les sites.</div>
+          <div id="sites-status" role="status" tabindex="-1" aria-live="polite">Connexion requise pour consulter les sites.</div>
           <div id="sites-list" class="site-list" aria-live="polite"></div>
           <form id="site-form" class="site-form" hidden>
             <div class="site-form-heading"><strong>Ajouter une exploitation ou une parcelle</strong><span>La position est facultative : vous pourrez la compléter plus tard.</span></div>
@@ -365,7 +365,7 @@
               <label><span data-i18n="fieldNotes.description">Que voyez-vous ?</span><textarea id="field-note-description" name="description" maxlength="4000" rows="3" required></textarea></label>
               <button id="field-note-save" type="submit" class="auth-submit" data-i18n="fieldNotes.save">Enregistrer la note</button>
             </form>
-            <p id="field-note-status" role="status" aria-live="polite"></p>
+            <p id="field-note-status" role="status" aria-live="polite" tabindex="-1"></p>
             <div class="field-note-filters">
               <label><span data-i18n="fieldNotes.filterCategory">Filtrer par catégorie</span><select id="field-note-filter-category">
                 <option value="all" data-i18n="fieldNotes.filterAll">Toutes les catégories</option>
