@@ -72,7 +72,7 @@ assert.ok(!html.includes('navCatalogue'),'Retired catalogue navigation translati
 assert.ok(!motion.includes('product-catalogue'),'Motion system must not target the retired catalogue');
 assert.ok(!chapters.includes('product-catalogue'),'Chapter navigation must not target the retired catalogue');
 assert.ok(!html.includes('product-catalogue-filters.js'),'Retired catalogue filter script must not load');
-assert.ok(html.includes('space-transition.js?v=1'),'Ecosystem must load BAL transition');
+assert.ok(html.includes('space-transition.js?v=2'),'Ecosystem must load the refreshed BAL transition');
 assert.ok(storeHtml.includes('space-transition.js?v=2'),'Store must load the refreshed BAL transition');
 assert.ok(storeHtml.includes('bal-logo-dark.png?v=6'),'Store header and footer must use the white official lockup on navy');
 assert.ok(storeHtml.includes('store.css?v=20261224-3'),'Store brand refinements must use the refreshed stylesheet');
