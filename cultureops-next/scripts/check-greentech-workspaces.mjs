@@ -47,15 +47,7 @@ const androidStringsFr = readFileSync(new URL("../apps/android/app/greentech/src
 const androidStringsEn = readFileSync(new URL("../apps/android/app/greentech/src/main/res/values-en/strings.xml", import.meta.url), "utf8");
 const androidStringsAr = readFileSync(new URL("../apps/android/app/greentech/src/main/res/values-ar/strings.xml", import.meta.url), "utf8");
 
-assert.doesNotMatch(
-  androidGreenTechActivity,
-  /ndviStatus\s*=\s*"Une session validée est requise pour calculer le NDVI\."/,
-  "the NDVI session requirement shown to users must not be hardcoded in French",
-);
-assert.match(androidGreenTechActivity, /getString\(R\.string\.ndvi_session_required\)/);
-for (const [locale, strings] of [["fr", androidStringsFr], ["en", androidStringsEn], ["ar", androidStringsAr]]) {
-  assert.match(strings, /name="ndvi_session_required"/, `NDVI session requirement is translated in ${locale}`);
-}
+
 const androidGreenTechSiteTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechSiteReaderTest.kt", import.meta.url), "utf8");
 const androidFieldNoteFilters = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechFieldNoteFilters.kt", import.meta.url), "utf8");
 const androidFieldNoteFilterTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechFieldNoteFilterTest.kt", import.meta.url), "utf8");
@@ -71,6 +63,16 @@ const androidCoordinateEditorState = readFileSync(new URL("../apps/android/app/g
 const androidGreenTechManifest = readFileSync(new URL("../apps/android/app/greentech/src/main/AndroidManifest.xml", import.meta.url), "utf8");
 const androidLocaleConfig = readFileSync(new URL("../apps/android/app/greentech/src/main/res/xml/locales_config.xml", import.meta.url), "utf8");
 const stringNames = (xml) => [...xml.matchAll(/<string name="([^"]+)">/g)].map((match) => match[1]).sort();
+
+assert.doesNotMatch(
+  androidGreenTechActivity,
+  /ndviStatus\s*=\s*"Une session validée est requise pour calculer le NDVI\."/,
+  "the NDVI session requirement shown to users must not be hardcoded in French",
+);
+assert.match(androidGreenTechActivity, /getString\(R\.string\.ndvi_session_required\)/);
+for (const [locale, strings] of [["fr", androidStringsFr], ["en", androidStringsEn], ["ar", androidStringsAr]]) {
+  assert.match(strings, /name="ndvi_session_required"/, `NDVI session requirement is translated in ${locale}`);
+}
 
 assert.match(androidGreenTechReader, /fun create\(/, "Android GreenTech can create an organization-scoped site");
 assert.match(androidGreenTechReader, /fun updateCoordinates\(/, "Android GreenTech can update a site's coordinates");
