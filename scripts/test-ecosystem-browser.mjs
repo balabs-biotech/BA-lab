@@ -114,7 +114,7 @@ try {
     await page.locator('a.brand-lockup[data-bal-transition="explorer"]').click();
     await page.locator('#balSpaceTransition').waitFor({ state: 'visible', timeout: 3000 });
     await page.locator('#balSpaceTransition button').click();
-    await page.waitForURL('**/ecosystem/', { timeout: 10000 });
+    await page.waitForURL('**/ecosystem/index.html', { timeout: 10000 });
     await page.locator('#app .editorial-method').waitFor({ state: 'visible', timeout: 15000 });
     // Opening the embedded explorer can scroll the horizontal chapter track to
     // its network chapter. Reset to the first chapter before auditing the full
