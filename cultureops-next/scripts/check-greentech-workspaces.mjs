@@ -286,7 +286,7 @@ assert.match(environmentalTimeline, /observed \|\| recorded/, "undated field not
 assert.match(environmentalTimeline, /if \(!observed\) continue/, "provider observations without an observation timestamp are not assigned invented dates");
 assert.match(environmentalTimelineTests, /external_llm/, "timeline tests cover external-assistant provenance");
 assert.match(environmentalTimelineTests, /gridded_estimate/, "timeline tests cover external weather provenance");
-assert.match(androidGreenTechActivity, /buildGreenTechEnvironmentalTimeline\(notes, weather\)/, "Android environment screen renders a combined field and weather timeline");
+assert.match(androidGreenTechActivity, /buildGreenTechEnvironmentalTimeline\([\s\S]*?satelliteScenes\.takeIf/, "Android environment screen renders a combined timeline with current-site satellite search results");
 assert.match(androidGreenTechActivity, /runCatching \{ siteReader\.listFieldNotes/, "Android loads field notes independently from weather estimates");
 assert.match(androidGreenTechActivity, /timeline_partial/, "Android reports partial source failures without discarding the available source");
 assert.match(androidTimeline, /USER_REPORT_MANUAL/, "Android timeline retains manual user-report provenance");
@@ -300,3 +300,14 @@ for (const [locale, source] of [["French", androidStringsFr], ["English", androi
   assert.match(source, /name="timeline_title"/, `${locale} Android timeline title is localized`);
   assert.match(source, /name="timeline_weather_source"/, `${locale} Android weather provenance is localized`);
 }
+assert.match(androidTimeline, /SATELLITE_CATALOGUE_RESULT/, "Android timeline keeps Sentinel-2 catalogue results distinct from measurements and reports");
+assert.match(androidTimeline, /catalogue_result_not_persisted/, "Android marks satellite catalogue entries as temporary, not persisted records");
+assert.match(androidTimelineTests, /satelliteCatalogueResultsKeepAcquisitionMetadataAndRemainExplicitlyEphemeral/, "Android tests Sentinel-2 catalogue metadata and ephemeral status");
+assert.match(androidTimelineTests, /satelliteDateOnlyAcquisitionIsPlacedAtUtcStartOfDayWithoutInventingTime/, "Android tests date-only acquisitions without inventing a time");
+assert.match(androidGreenTechActivity, /timeline_satellite_not_persisted/, "Android tells users catalogue scenes are temporary search results");
+assert.match(androidGreenTechActivity, /browser\.dataspace\.copernicus\.eu/, "Android opens only the allowlisted Copernicus scene URL");
+assert.match(environmentalTimeline, /satellite_catalogue_result/, "Web timeline keeps Sentinel-2 catalogue results distinct");
+assert.match(environmentalTimeline, /catalogue_result_not_persisted/, "Web timeline labels satellite results as non-persisted");
+assert.match(environmentalTimelineTests, /satelliteTimeline/, "Web tests Sentinel-2 timeline metadata");
+assert.match(authApp, /currentSatelliteScenes/, "Web retains current satellite search results only in view state");
+assert.match(authApp, /timeline\.satelliteNotPersisted/, "Web marks satellite catalogue entries as temporary");
