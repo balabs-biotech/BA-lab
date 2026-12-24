@@ -18,6 +18,9 @@ try {
   await transitionLink.click();
   await page.locator("#balSpaceTransition").waitFor({ state: "visible" });
   assert.ok(await page.locator(".bal-space-transition__video").count(), "Store navigation must use the official BAL transition video");
+  assert.equal(await page.locator(".bal-space-transition__video").getAttribute("src"), "../brand-assets/Animation%20BAL%20v2/BAL-intro-motion-v2-1080p.mp4", "The transition must play the uploaded BAL animation, not the obsolete intro");
+  const transitionVideoWidth = await page.locator(".bal-space-transition__video").evaluate(el => el.getBoundingClientRect().width);
+  assert.ok(transitionVideoWidth <= 920 && transitionVideoWidth < 1440 * .8, "The transition video must be visually restrained, not full-screen zoomed");
   await page.locator(".bal-space-transition__skip").click();
   await page.waitForURL("**/ecosystem/index.html");
   const firstProductCard = page.locator("#productGrid .product-card").first();
