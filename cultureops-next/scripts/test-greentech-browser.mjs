@@ -39,6 +39,22 @@ try {
     `desktop workspace must use side-by-side columns: ${JSON.stringify(desktopPanels)}`);
   assert.ok(Math.abs(desktopPanels.sitesTop - desktopPanels.observationsTop) < 40,
     `sites and observations should share a horizontal row: ${JSON.stringify(desktopPanels)}`);
+  const lowerPanels = await page.evaluate(() => {
+    const satellite = document.querySelector("#satellite").getBoundingClientRect();
+    const history = document.querySelector("#history").getBoundingClientRect();
+    const roadmap = document.querySelector(".future-workspaces").getBoundingClientRect();
+    return {
+      satelliteTop: Math.round(satellite.top),
+      historyTop: Math.round(history.top),
+      roadmapTop: Math.round(roadmap.top),
+      satelliteBottom: Math.round(satellite.bottom),
+      historyBottom: Math.round(history.bottom),
+    };
+  });
+  assert.ok(Math.abs(lowerPanels.satelliteTop - lowerPanels.historyTop) < 40,
+    `satellite and field journal should share a horizontal row: ${JSON.stringify(lowerPanels)}`);
+  assert.ok(lowerPanels.roadmapTop >= Math.min(lowerPanels.satelliteBottom, lowerPanels.historyBottom),
+    `future workspaces should follow the active panels: ${JSON.stringify(lowerPanels)}`);
   assert.equal(await page.locator("#auth-form").isVisible(), true,
     "the signed-out entry state remains available without a preconfigured account");
   await page.screenshot({ path: `${artifacts}/greentech-desktop-fr.png`, fullPage: true });
