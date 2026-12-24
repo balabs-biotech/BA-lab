@@ -1,4 +1,4 @@
-name: Publish BA Labs Ecosystem + CultureOps Next
+name: Publish BA Labs Ecosystem + all CultureOps Next applications
 
 on:
   push:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Publish /ecosystem, /greentech and /mycology
+    name: Publish /ecosystem, /greentech, /mycology and /laboratory
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -38,9 +38,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p site/greentech site/mycology site/shared
+          mkdir -p site/greentech site/mycology site/laboratory site/shared
           cp -R cultureops-source/cultureops-next/apps/web/greentech/. site/greentech/
           cp -R cultureops-source/cultureops-next/apps/web/mycology/. site/mycology/
+          cp -R cultureops-source/cultureops-next/apps/web/laboratory/. site/laboratory/
           cp cultureops-source/cultureops-next/apps/web/shared/product-shell.css site/shared/product-shell.css
           cp cultureops-source/cultureops-next/apps/web/shared/bal-brand-identity.css site/shared/bal-brand-identity.css
 
@@ -56,13 +57,17 @@ jobs:
           test -s site/shared/bal-brand-identity.css
           test -s site/mycology/index.html
           test -s site/mycology/icon.svg
+          test -s site/laboratory/index.html
+          test -s site/laboratory/icon.svg
           grep -q 'href="../shared/product-shell.css"' site/greentech/index.html
           grep -q 'href="../shared/bal-brand-identity.css?v=1"' site/greentech/index.html
           grep -q 'src="app.mjs"' site/greentech/index.html
           grep -q 'href="../shared/product-shell.css"' site/mycology/index.html
+          grep -q 'href="../shared/product-shell.css"' site/laboratory/index.html
+          grep -q 'href="icon.svg"' site/laboratory/index.html
           grep -q 'href="../shared/bal-brand-identity.css?v=1"' site/mycology/index.html
           ! grep -q 'batch-tracker/' site/mycology/index.html
-          echo "Verified: /ecosystem = BA Labs public website; / = CultureOps portal; /greentech = GreenTech app; /mycology = CultureOps Mycology shell."
+          echo "Verified: /ecosystem = BA Labs public website; / = CultureOps portal; /greentech = GreenTech; /mycology = Mycology; /laboratory = Laboratory."
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
