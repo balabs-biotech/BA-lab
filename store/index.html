@@ -23,6 +23,7 @@
 <title>Boutique — BAL · Biotechnologie Appliquée</title>
 <link rel="stylesheet" href="./store.css?v=20261224-1">
 <link rel="stylesheet" href="./modern-web.css?v=1">
+<link rel="stylesheet" href="../ecosystem/space-transition.css?v=1">
 </head>
 <body class="store-page">
 <div class="biological-intro" id="biologicalIntro" aria-hidden="true" hidden>
@@ -54,7 +55,7 @@
   <nav class="store-nav" aria-label="Navigation boutique" data-i18n-aria="navCatalog">
     <a href="#catalogue" data-i18n="navCatalog">Catalogue</a>
     <a href="#approach" data-i18n="navApproach">Notre approche</a>
-    <a href="../ecosystem/index.html" data-i18n="navEcosystem">Écosystème</a>
+    <a href="../ecosystem/index.html" data-bal-transition="explorer" data-i18n="navEcosystem">Écosystème</a>
   </nav>
   <div class="header-actions">
     <label class="language-control">
@@ -134,7 +135,7 @@
   <div class="footer-main">
     <a class="brand-lockup" href="../ecosystem/index.html" aria-label="BAL — Biotechnologie Appliquée"><span class="brand-mark-tile"><img src="../brand-assets/bal-mark.png?v=1" alt="" width="256" height="256" loading="lazy"></span><span class="brand-name">BAL <small>BIOTECHNOLOGIE APPLIQUÉE · SÉTIF, ALGÉRIE</small></span></a>
     <p data-i18n="footerText">Biotechnologies appliquées · Recherche, cultures et solutions documentées.</p>
-    <a class="back-ecosystem" href="../ecosystem/index.html"><span data-i18n="backEcosystem">Retour à l'écosystème</span> ↗</a>
+    <a class="back-ecosystem" data-bal-transition="explorer" href="../ecosystem/index.html"><span data-i18n="backEcosystem">Retour à l'écosystème</span> ↗</a>
   </div>
   <div class="footer-legal">
     <span>© <span id="year"></span> BA Labs</span>
@@ -222,6 +223,7 @@
   <button id="consentAcknowledge" type="button" data-i18n="understood">Compris</button>
   <a href="./privacy.html" data-i18n="learnMore">En savoir plus</a>
 </div>
+<script src="../ecosystem/space-transition.js?v=1" defer></script>
 <script src="./store.js?v=20261224-1" defer></script>
 </body>
 </html>
