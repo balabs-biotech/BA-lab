@@ -48,6 +48,27 @@ assert.match(css, /\\.app-frame\\s*\\{\\s*min-height:\\s*100vh;\\s*min-height:\\
 assert.match(css, /\\.app-main\\s*\\{\\s*min-height:\\s*100vh;\\s*min-height:\\s*100dvh;/,
   "the main shell must use dynamic viewport height with a legacy fallback");
 
+const greenTechAppPath = new URL("web/greentech/app.mjs", root);
+const greenTechApp = readFileSync(greenTechAppPath, "utf8");
+for (const formId of ["auth-form", "site-form", "field-note-form"]) {
+  const formTag = greenTechHtml.match(new RegExp(`<form\\b(?=[^>]*\\bid="${formId}")[^>]*>`))?.[0];
+  assert.ok(formTag, `missing ${formId}`);
+  assert.match(formTag, /method="post"/, `${formId} must never fall back to GET`);
+  assert.match(formTag, /action="\\.\//, `${formId} must have an explicit safe POST destination`);
+  assert.match(formTag, /aria-labelledby="/, `${formId} must have an accessible name`);
+}
+assert.match(greenTechApp, /coordinateForm\\.method = "post"/,
+  "the dynamically created coordinate form must never fall back to GET");
+assert.match(greenTechApp, /coordinateForm\\.action = "\.\//,
+  "the dynamically created coordinate form must have an explicit POST destination");
+const greenTechCss = readFileSync(greenTechCssPath, "utf8");
+assert.match(greenTechCss, /font-size: max\\(1rem, 1em\\)/,
+  "GreenTech form controls must stay at least 16px to avoid mobile input zoom");
+assert.match(greenTechCss, /min-height: 48px/,
+  "GreenTech form controls must meet the minimum touch target size");
+assert.match(greenTechCss, /@media \\(pointer: coarse\\)[\\s\\S]*min-height: 52px/,
+  "GreenTech touch controls must expand on coarse pointer devices");
+
 console.log("CultureOps: three independent Web shells and shared visual foundation verified.");
 
 // GreenTech workspace navigation contract.
