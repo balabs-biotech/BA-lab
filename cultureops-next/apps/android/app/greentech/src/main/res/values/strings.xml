@@ -119,6 +119,8 @@
     <string name="assistant_importing">Importation des exploitations…</string>
     <string name="assistant_import_result">%1$d site(s) importé(s) · %2$d échec(s).</string>
     <string name="assistant_import_invalid">Le JSON est invalide ou ne respecte pas le format GreenTech.</string>
+    <string name="assistant_reference_unknown">Site introuvable pour cette note de terrain : %1$s</string>
+    <string name="assistant_reference_collision">Code de site déjà utilisé par un autre site : %1$s</string>
     <string name="assistant_import_review">Vérifiez les noms, types et coordonnées avant de confirmer.</string>
     <string name="assistant_valid">%1$d exploitation(s) détectée(s). Vérifiez avant d’importer.</string>
     <string name="assistant_import_notes_result">%1$d note(s) de terrain enregistrée(s).</string>
