@@ -121,6 +121,37 @@ export function buildGreenTechAssistantPrompt(locale = "fr") {
   return PROMPTS[locale] || PROMPTS.fr;
 }
 
+
+export function validateGreenTechAssistantReferences(draft, existingSites = []) {
+  const existingByCode = new Map(
+    existingSites
+      .filter((site) => typeof site?.code === "string")
+      .map((site) => [site.code.toLocaleLowerCase(), site]),
+  );
+  const incomingByCode = new Map();
+  const issues = [];
+  for (const site of draft.sites) {
+    const key = site.code.toLocaleLowerCase();
+    incomingByCode.set(key, site);
+    const existing = existingByCode.get(key);
+    if (existing && existing.name.toLocaleLowerCase() !== site.name.toLocaleLowerCase()) {
+      issues.push({ type: "site_code_collision", code: site.code });
+    }
+  }
+  const collisions = new Set(
+    issues.filter((issue) => issue.type === "site_code_collision")
+      .map((issue) => issue.code.toLocaleLowerCase()),
+  );
+  for (const note of draft.fieldNotes) {
+    const key = note.siteCode.toLocaleLowerCase();
+    if (collisions.has(key)) continue;
+    if (!incomingByCode.has(key) && !existingByCode.has(key)) {
+      issues.push({ type: "unknown_site_reference", code: note.siteCode });
+    }
+  }
+  return issues;
+}
+
 export function parseGreenTechAssistantImport(raw) {
   if (typeof raw !== "string" || !raw.trim()) throw new TypeError("Collez le JSON fourni par votre assistant.");
   if (raw.length > 128_000) throw new TypeError("Le JSON dépasse la taille maximale autorisée (128 Ko).");
