@@ -195,6 +195,7 @@ class MainActivity : ProductShellActivity() {
     }
 
     private fun renderSitesSection(container: LinearLayout) {
+        val organizationId = (sessionState as? SessionState.Authenticated)?.organizationId
         container.addView(nativeText(sitesStatus, 12, MUTED, false).apply {
             setPadding(0, dp(8), 0, dp(12))
         })
@@ -210,7 +211,6 @@ class MainActivity : ProductShellActivity() {
             clipboard.setPrimaryClip(ClipData.newPlainText("CultureOps GreenTech prompt", prompt))
             Toast.makeText(this, getString(R.string.assistant_prompt_copied), Toast.LENGTH_LONG).show()
         })
-        val organizationId = (sessionState as? SessionState.Authenticated)?.organizationId
         if (organizationId == null) {
             container.addView(nativeText(getString(R.string.login_to_manage), 13, MUTED, false))
             return
