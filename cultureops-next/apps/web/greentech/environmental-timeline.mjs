@@ -7,6 +7,7 @@ function validTimestamp(value) {
 export function buildGreenTechEnvironmentalTimeline({
   fieldNotes = [],
   weatherObservations = [],
+  satelliteScenes = [],
 } = {}) {
   const entries = [];
 
@@ -59,6 +60,38 @@ export function buildGreenTechEnvironmentalTimeline({
         inputMethod: null,
         provider: String(observation.provider_code ?? ""),
         dataset: String(observation.dataset_code ?? ""),
+      },
+    });
+  }
+
+  for (const scene of Array.isArray(satelliteScenes) ? satelliteScenes : []) {
+    const acquired = validTimestamp(scene?.acquired_at);
+    if (!acquired) continue;
+    const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(scene.acquired_at);
+    const browserUrl = typeof scene.browser_url === "string" &&
+      scene.browser_url.startsWith("https://browser.dataspace.copernicus.eu/")
+      ? scene.browser_url : null;
+    const cloud = scene.cloud_cover_percent === null || scene.cloud_cover_percent === undefined
+      ? null : Number(scene.cloud_cover_percent);
+    entries.push({
+      id: `satellite-${String(scene.id ?? entries.length)}`,
+      type: "satellite_scene",
+      timestamp: dateOnly ? new Date(acquired.milliseconds).toISOString() : acquired.value,
+      sortTimestamp: acquired.milliseconds,
+      dateBasis: dateOnly ? "acquisition_date" : "acquired_at",
+      title: String(scene.platform || scene.constellation || "Sentinel-2"),
+      description: String(scene.id ?? ""),
+      category: "satellite",
+      value: Number.isFinite(cloud) && cloud >= 0 && cloud <= 100 ? cloud : null,
+      unit: "% cloud",
+      spatialResolutionM: null,
+      quality: "catalogue_result_not_persisted",
+      sourceUrl: browserUrl,
+      provenance: {
+        kind: "satellite_catalogue_result",
+        inputMethod: null,
+        provider: "Copernicus Data Space",
+        dataset: "Sentinel-2",
       },
     });
   }
