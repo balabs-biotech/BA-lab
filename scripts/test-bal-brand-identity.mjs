@@ -20,7 +20,7 @@ const passportHtml=read('../product-passport/index.html');
 const passportCss=read('../product-passport/passport.css');
 const legacyStyles=['site-base.css','brand-system.css','site-overrides.css','chapter-navigation.css','reactbits-adaptations.css','vengeance-adaptation.css','editorial-refinement.css','chapter-atmosphere.css','visual-continuity.css','chapter-repair.css','desktop-home-refinement.css'].map(name=>read('../ecosystem/'+name));
 assert.ok(html.includes('<title>BAL — Biotechnologie Appliquée · Sétif, Algérie</title>'));
-assert.ok(html.includes('src="../brand-assets/bal-logo-dark.png?v=6"'),'Homepage header must use the navy wordmark on its ivory surface');
+assert.ok(html.includes('src="../brand-assets/bal-logo-dark.png?v=6"'),'Homepage header must use the official white wordmark on the navy header');
 assert.ok(html.includes('class="brand-location"') && html.includes('SÉTIF · ALGÉRIE'),'Header must show the site location beside the official lockup');
 assert.ok(html.includes('aria-label="BAL — Biotechnologie Appliquée, Sétif, Algérie, accueil"'),'The combined header lockup needs a descriptive accessible name');
 assert.ok(!html.includes('foot-brand-logo'),'Footer must not repeat the primary logo');
@@ -165,6 +165,8 @@ assert.ok(adapter.includes('maxOverviewCrossEdgeScale: 1.18'));
 assert.ok(adapter.includes('minOverviewEdgeAlpha: 0.10'));
 assert.ok(shared.includes('options.overviewRevealScale'));
 assert.ok(shared.includes('scale<overviewRevealScale'));
+
+assert.ok(css.includes('Final header lockup override') && css.includes('font:700 11px/1.35 Inter,system-ui,sans-serif!important'),'The final header lockup must keep Sétif legible beside the official horizontal mark');
 console.log('BAL identity and progressive explorer contract: OK');
 
 
