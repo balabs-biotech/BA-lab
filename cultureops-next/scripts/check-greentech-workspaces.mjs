@@ -187,7 +187,9 @@ console.log("GreenTech workspace anchors and explicit data states verified.");
 
 assert.match(html, /class="app-frame"/, "GreenTech uses the new instrument-console application frame");
 assert.match(html, /aria-label="Navigation GreenTech"/, "GreenTech navigation is explicitly labelled");
-assert.match(authApp, /function syncNavigationCurrent\([\s\S]*?setAttribute\("aria-current", "location"\)/, "the current navigation destination is exposed semantically");
+assert.match(authApp, /function syncNavigationCurrent\([\s\S]*?setAttribute\("aria-current", "page"\)/, "the current navigation destination is exposed semantically");
+assert.match(authApp, /for \(const id of panels\)[\s\S]*?panel\.hidden = currentHash !== `#\$\{id\}`/, "only the selected primary workspace is visible at a time");
+assert.match(html, /\.workspace-panel\[hidden\]\s*\{\s*display:\s*none !important/, "hidden workspaces do not retain vertical layout space");
 assert.match(authApp, /addEventListener\("hashchange", syncNavigationCurrent\)/, "navigation current state follows in-page hash changes");
 assert.match(html, /class="skip-link"[^>]*href="#main-content"[^>]*data-i18n="a11y.skipToContent"/, "keyboard users can skip directly to the main content");
 assert.match(shellCss, /\.skip-link:focus-visible[\s\S]*?outline:/, "the skip link becomes clearly visible on keyboard focus");
