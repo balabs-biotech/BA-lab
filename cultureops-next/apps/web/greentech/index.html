@@ -74,7 +74,7 @@
             <details class="technical-details" aria-label="Explications techniques"><summary>Comment la connexion protège vos données</summary><p>Votre compte donne accès uniquement aux exploitations autorisées pour votre organisation. Les contrôles de sécurité sont effectués côté serveur.</p></details>
             <p id="auth-message" class="auth-message" role="status" aria-live="polite" tabindex="-1" data-state="initializing">Vérification de la session…</p>
           </div>
-          <form id="auth-form" class="auth-form">
+          <form id="auth-form" class="auth-form" method="post" action="./" aria-labelledby="auth-title">
             <label class="auth-field"><span data-i18n="auth.email">ADRESSE E-MAIL</span>
               <input name="email" type="email" autocomplete="username" required>
             </label>
@@ -108,8 +108,8 @@
           <p class="panel-description">Ajoutez les fermes, serres et parcelles que vous souhaitez suivre. Commencez par un nom et un code : la position peut être renseignée plus tard.</p>
           <div id="sites-status" role="status" tabindex="-1" aria-live="polite">Connexion requise pour consulter les sites.</div>
           <div id="sites-list" class="site-list" aria-live="polite"></div>
-          <form id="site-form" class="site-form" hidden>
-            <div class="site-form-heading"><strong>Ajouter une exploitation ou une parcelle</strong><span>La position est facultative : vous pourrez la compléter plus tard.</span></div>
+          <form id="site-form" class="site-form" method="post" action="./" aria-labelledby="site-form-title" hidden>
+            <div class="site-form-heading"><strong id="site-form-title">Ajouter une exploitation ou une parcelle</strong><span>La position est facultative : vous pourrez la compléter plus tard.</span></div>
             <label>Petit code pour le retrouver<input name="code" maxlength="80" required placeholder="Ex. FERME-01"></label>
             <label>Nom de votre exploitation ou parcelle<input name="name" maxlength="160" required placeholder="Ex. Ferme familiale"></label>
             <label>Que souhaitez-vous suivre ?<select name="locationType"><option value="farm">Exploitation</option><option value="greenhouse">Serre</option><option value="plot">Parcelle</option><option value="monitoring">Point de suivi</option><option value="other">Autre</option></select></label>
@@ -195,9 +195,9 @@
           <div class="panel-heading"><div><span class="section-kicker">05 / TRAÇABILITÉ</span><h2 id="history-title">Historique environnemental</h2></div><span class="panel-index">GT—LOG</span></div>
           <p class="panel-description">Retrouvez les observations déclarées sur chaque exploitation. Les mesures météo et les données satellite restent consultables dans leurs espaces dédiés, avec leur propre provenance.</p>
           <div id="field-journal" class="field-journal">
-            <div class="panel-heading"><div><h3 data-i18n="fieldNotes.title">Journal de terrain</h3></div><span class="panel-index">GT—NOTE</span></div>
+            <div class="panel-heading"><div><h3 id="field-note-form-title" data-i18n="fieldNotes.title">Journal de terrain</h3></div><span class="panel-index">GT—NOTE</span></div>
             <p class="panel-description" data-i18n="fieldNotes.intro">Notez ce que vous observez réellement sur le terrain. Ces notes restent distinctes des mesures des capteurs et des estimations satellite.</p>
-            <form id="field-note-form" class="site-form">
+            <form id="field-note-form" class="site-form" method="post" action="./" aria-labelledby="field-note-form-title">
               <label><span data-i18n="fieldNotes.site">Exploitation ou parcelle</span><select id="field-note-site" name="siteId" required disabled><option value="">Aucun site disponible</option></select></label>
               <label><span data-i18n="fieldNotes.noteTitle">Titre de l’observation</span><input id="field-note-title" name="title" maxlength="120" required></label>
               <label><span data-i18n="fieldNotes.category">Catégorie</span><select id="field-note-category" name="category">
