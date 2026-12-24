@@ -371,5 +371,12 @@ assert.match(androidGreenTechActivity, /coordinatesChanged[\s\S]*?selectEnvironm
 assert.match(androidGreenTechActivity, /private fun loadSitesForOrganization\(organizationId: String\)/, "Android centralizes the organization-scoped site registry load for reuse");
 assert.match(androidGreenTechActivity, /is ProtectedOperationResult\.Failure -> \{\s*siteLoadStartedForOrganization = null[\s\S]*?sitesStatus = getString\(R\.string\.sites_unavailable\)/, "Android makes failed site registry reads retryable instead of locking the organization load gate");
 assert.match(androidGreenTechActivity, /sitesStatus == getString\(R\.string\.sites_unavailable\)[\s\S]*?nativeButton\(getString\(R\.string\.common_retry\)\)[\s\S]*?loadSitesForOrganization\(organizationId\)/, "Android exposes a localized retry action after a failed registry load");
+assert.match(androidGreenTechActivity, /if \(\(sessionState as\? SessionState\.Authenticated\)\?\.organizationId != organizationId \|\|[\s\S]*?siteLoadStartedForOrganization != organizationId\)/, "Android ignores site registry responses after an organization change or sign-out");
+const androidRetryStrings = [
+  readFileSync(new URL("../apps/android/app/greentech/src/main/res/values/strings.xml", import.meta.url), "utf8"),
+  readFileSync(new URL("../apps/android/app/greentech/src/main/res/values-en/strings.xml", import.meta.url), "utf8"),
+  readFileSync(new URL("../apps/android/app/greentech/src/main/res/values-ar/strings.xml", import.meta.url), "utf8"),
+];
+assert.ok(androidRetryStrings.every((strings) => /<string name="common_retry">[^<]+<\\/string>/.test(strings)), "Android retry label is available in French, English and Arabic");
 const webSiteRegistry = authApp.slice(authApp.indexOf("function renderSites"), authApp.indexOf("async function refreshSites"));
 assert.match(webSiteRegistry, /satelliteRequest\+\+[\s\S]*?ndviRequest\+\+[\s\S]*?currentSatelliteScenes = \[\][\s\S]*?nodes\.ndviOutput\.replaceChildren\(\)/, "Web clears satellite and NDVI results and invalidates pending requests when the registry becomes empty");
