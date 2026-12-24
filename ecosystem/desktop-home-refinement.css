@@ -578,7 +578,7 @@ html[lang="pt"] #app.balabs-ui > main #experienceTrack .experience-page[data-cha
  #app.balabs-ui #demarche.editorial-method .method-steps li:nth-child(3),
  #app.balabs-ui #demarche.editorial-method .method-steps li:nth-child(4){
   display:block!important;grid-column:1!important;width:100%!important;min-width:0!important;
-  border-left:0!important;border-top:1px solid #9BA69D!important;padding:14px 0!important;
+  border-left:0!important;border-top:1px solid #A8B8C6!important;padding:14px 0!important;
  }
  #app.balabs-ui #demarche.editorial-method .method-trigger{
   display:grid!important;grid-template-columns:36px minmax(0,1fr) 20px!important;
@@ -594,7 +594,7 @@ html[lang="pt"] #app.balabs-ui > main #experienceTrack .experience-page[data-cha
   max-width:54ch!important;width:100%!important;margin:5px 0 0!important;
   font-size:12px!important;line-height:1.5!important;color:#102B49!important;
  }
- #app.balabs-ui #demarche.editorial-method .method-no{color:#99563F!important}
+ #app.balabs-ui #demarche.editorial-method .method-no{color:#C58A3E!important}
 }
 
 
@@ -610,6 +610,6 @@ html[lang="pt"] #app.balabs-ui > main #experienceTrack .experience-page[data-cha
  #app.balabs-ui #demarche.editorial-method .method-trigger{
   color:#102B49!important;background:transparent!important;
  }
- #app.balabs-ui #demarche.editorial-method .method-no{color:#99563F!important}
- #app.balabs-ui #demarche.editorial-method .method-arrow{color:#99563F!important}
+ #app.balabs-ui #demarche.editorial-method .method-no{color:#C58A3E!important}
+ #app.balabs-ui #demarche.editorial-method .method-arrow{color:#C58A3E!important}
 }
