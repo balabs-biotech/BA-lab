@@ -57,6 +57,8 @@ assert.doesNotMatch(publicPixiJs, /drawnArms|upper-left|upper-right/, 'Public re
 assert.equal(publicPixiJs.includes('const count=depth===1?4:depth===2?3:2'), false, 'Public renderer must not draw synthetic branches without graph data');
 assert.ok(publicExplorerJs.includes('createPublicMycologyNetwork(tree,{...HUB[lang],children:mycologyChildren},{layout})'), 'Public explorer must build the mycology hub, its localized Notion subpages and eight independent universes from the localized manifest');
 assert.ok(!html.includes('id="open2DExplorer"') && !html.includes("location.href='./explorer-2d.html?domain='"), 'Public homepage must not require a separate click-through page to enter the 2D engine');
+assert.ok(html.includes('<link rel="canonical" href="https://balabs-biotech.github.io/BA-lab/ecosystem/">'), 'The public ecosystem homepage must declare its canonical GitHub Pages URL');
+assert.ok(html.includes('property="og:title"') && html.includes('property="og:description"') && html.includes('name="twitter:card"'), 'The public ecosystem homepage must expose social sharing metadata');
 
 
 const expectedExplorerDomains = ['microbiology','plants','ecology','bioprocesses','biomaterials','instrumentation','digital','physical'];
