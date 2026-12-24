@@ -307,7 +307,7 @@ assert.match(androidTimelineTests, /satelliteDateOnlyAcquisitionIsPlacedAtUtcSta
 assert.match(androidTimelineTests, /malformedSatelliteTimestampIsNotDowngradedToDateOnly/, "Android rejects malformed timestamps instead of treating their date prefix as an acquisition date");
 assert.match(androidGreenTechActivity, /timeline_satellite_not_persisted/, "Android tells users catalogue scenes are temporary search results");
 assert.match(androidGreenTechActivity, /timeline_acquisition_date_only/, "Android never displays a fabricated midnight time for date-only satellite acquisitions");
-const androidSessionHandler = androidGreenTechActivity.slice(androidGreenTechActivity.indexOf("private fun handleSessionResult"), androidGreenTechActivity.indexOf("private fun renderSitesSection"));
+const androidSessionHandler = androidGreenTechActivity.slice(androidGreenTechActivity.indexOf("private fun handleSessionResult"), androidGreenTechActivity.indexOf("private fun showFieldNotesDialog"));
 assert.match(androidSessionHandler, /environmentalTimeline = emptyList\(\)/, "Android clears organization-scoped timeline entries when the session scope changes");
 assert.match(androidTimeline, /browser\.dataspace\.copernicus\.eu/, "Android retains only the allowlisted Copernicus scene URL");
 assert.match(environmentalTimeline, /satellite_catalogue_result/, "Web timeline keeps Sentinel-2 catalogue results distinct");
