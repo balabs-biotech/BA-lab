@@ -34,9 +34,9 @@ for (const token of ["--ink:", "--graphite:", "--copper:", "--patinated-gold:", 
 }
 const brandStylePath = new URL("web/shared/bal-brand-identity.css", root);
 const brandCss = readFileSync(brandStylePath, "utf8");
-assert.match(brandCss, /--bal-blue-light:\\s*#9cc5d9/i,
+assert.match(brandCss, /--bal-blue-light:\s*#9cc5d9/i,
   "the shared brand must provide a readable blue accent for small text");
-assert.match(brandCss, /--workspace-accent:\\s*var\\(--bal-blue-light\\)/,
+assert.match(brandCss, /--workspace-accent:\s*var\(--bal-blue-light\)/,
   "Laboratory must use the contrast-safe blue accent");
 
 const greenTechHtmlPath = new URL("web/greentech/index.html", root);
