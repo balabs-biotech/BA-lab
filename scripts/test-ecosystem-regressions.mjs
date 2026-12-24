@@ -17,6 +17,10 @@ for (const [name, page] of [['design directions', designDirectionHtml], ['design
   }
 }
 assert.ok(designLabHtml.includes('loading="lazy"') && livingSystemsHtml.includes('loading="lazy"'), 'Non-critical prototype imagery must be lazy-loaded');
+assert.equal((designDirectionHtml.match(/<h1\b/gi) || []).length, 1, 'The visual directions study must expose one page-level H1');
+assert.equal((designLabHtml.match(/<h1\b/gi) || []).length, 1, 'The design comparison must expose one page-level H1, not one per prototype');
+assert.equal((designLabHtml.match(/<h2 class="hero-title"/gi) || []).length, 3, 'Each design prototype must retain its own second-level hero heading');
+
 
 const previewHtml = readFileSync('ecosystem-preview/legacy-3d-preview.html', 'utf8');
 const previewExplorerHtml = readFileSync('ecosystem-preview/index.html', 'utf8');
