@@ -164,4 +164,7 @@
     <string name="timeline_external">إفادة أعدها مساعد خارجي وأكدها المستخدم</string>
     <string name="timeline_weather_source">تقدير طقس شبكي من NASA POWER</string>
     <string name="timeline_recorded_date">تاريخ التسجيل معروض لعدم توفر تاريخ الملاحظة.</string>
+    <string name="timeline_satellite_source">نتيجة من فهرس كوبرنيكوس · Sentinel-2</string>
+    <string name="timeline_satellite_not_persisted">نتيجة بحث مؤقتة · غير محفوظة في السجل.</string>
+    <string name="timeline_open_scene">فتح المشهد في كوبرنيكوس</string>
 </resources>
