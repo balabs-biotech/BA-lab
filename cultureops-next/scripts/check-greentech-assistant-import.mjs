@@ -123,4 +123,21 @@ for (const invalid of [
   assert.throws(() => parseGreenTechAssistantImport(JSON.stringify(invalid)));
 }
 
+{
+  const blankOptionals = parseGreenTechAssistantImport(JSON.stringify({
+    schema: valid.schema, version: 1,
+    sites: [{ code: "EMPTY-01", name: "Serre", latitude: "", longitude: "", area_ha: "" }],
+  }));
+  assert.equal(blankOptionals.sites[0].latitude, null);
+  assert.equal(blankOptionals.sites[0].longitude, null);
+  assert.equal(Object.hasOwn(blankOptionals.sites[0].metadata, "area_ha"), false);
+}
+
+assert.throws(() => parseGreenTechAssistantImport(JSON.stringify({
+  schema: valid.schema, version: 2, sites: [],
+  field_notes: [{
+    site_code: "S".repeat(81), title: "Note", description: "Observation",
+  }],
+})));
+
 console.log("GreenTech external-LLM JSON import contract verified.");
