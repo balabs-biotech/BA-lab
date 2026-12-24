@@ -7,7 +7,7 @@ const artifacts = "artifacts/greentech-browser";
 await mkdir(artifacts, { recursive: true });
 
 const browser = await chromium.launch({ headless: true });
-const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, locale: "fr-FR" });
 const pageErrors = [];
 page.on("pageerror", (error) => pageErrors.push(error.message));
 
@@ -22,7 +22,7 @@ try {
   assert.equal(await page.locator("#language-select").count(), 1);
   assert.equal(await page.locator("#language-select").inputValue(), "fr",
     "the French screenshot starts with the French locale selected");
-  assert.match(await page.locator(".side-nav").innerText(), /Vue d’ensemble|Vue d' ensemble/,
+  assert.match(await page.locator(".side-nav").innerText(), /Vue d’ensemble|Vue d'ensemble/,
     "the French screenshot navigation is fully localized");
   assert.equal(await page.locator("#auth-form").isVisible(), true,
     "the signed-out entry state remains available without a preconfigured account");
