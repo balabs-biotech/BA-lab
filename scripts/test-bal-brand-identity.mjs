@@ -63,7 +63,8 @@ assert.ok(html.includes('rel="apple-touch-icon" href="../brand-assets/apple-touc
 assert.ok(!css.includes('Temporary official square mark lockup'),'Temporary square override must be removed');
 assert.ok(css.includes('.foot-nav'));
 assert.ok(css.includes('@media(max-width:560px)'));
-assert.ok(!html.includes('id="product-catalogue"'),'Duplicated catalogue must be removed from Ecosystem');
+assert.ok(!html.includes('product-catalogue'),'All duplicate catalogue markup and language logic must be removed from Ecosystem');
+assert.ok(!html.includes('navCatalogue'),'Retired catalogue navigation translations must be removed');
 assert.ok(!motion.includes('product-catalogue'),'Motion system must not target the retired catalogue');
 assert.ok(!chapters.includes('product-catalogue'),'Chapter navigation must not target the retired catalogue');
 assert.ok(!html.includes('product-catalogue-filters.js'),'Retired catalogue filter script must not load');
