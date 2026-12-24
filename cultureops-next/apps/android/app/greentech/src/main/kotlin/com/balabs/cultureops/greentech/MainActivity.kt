@@ -91,6 +91,7 @@ class MainActivity : ProductShellActivity() {
     private val coordinateEditorState = GreenTechCoordinateEditorState()
     private var sitesStatus = ""
     private var siteLoadStartedForOrganization: String? = null
+    private var fieldNotesRequestVersion = 0
     private var weatherStatus = ""
     private var weatherLoading = false
     private var weatherObservations: List<GreenTechWeatherObservation> = emptyList()
@@ -431,6 +432,7 @@ class MainActivity : ProductShellActivity() {
                     timelineRequestVersion++
                     satelliteRequestVersion++
                     ndviRequestVersion++
+                    fieldNotesRequestVersion++
                     activeEnvironmentalSiteId = null
                     siteLoadStartedForOrganization = null
                     sites = emptyList()
@@ -453,6 +455,7 @@ class MainActivity : ProductShellActivity() {
                     timelineRequestVersion++
                     satelliteRequestVersion++
                     ndviRequestVersion++
+                    fieldNotesRequestVersion++
                     activeEnvironmentalSiteId = null
                     sites = emptyList()
                     sitesStatus = getString(R.string.sites_loading)
@@ -483,6 +486,7 @@ class MainActivity : ProductShellActivity() {
 
 
     private fun replaceSites(nextSites: List<GreenTechSite>) {
+        fieldNotesRequestVersion++
         val previousActiveSite = sites.firstOrNull { it.id == activeEnvironmentalSiteId }
         val nextActiveId = resolveGreenTechActiveSiteId(activeEnvironmentalSiteId, nextSites.map { it.id })
         sites = nextSites
@@ -548,11 +552,21 @@ class MainActivity : ProductShellActivity() {
     }
 
     private fun showFieldNotesDialog(site: GreenTechSite, organizationId: String) {
+        val requestVersion = ++fieldNotesRequestVersion
         sitesStatus = getString(R.string.field_notes_loading)
         showPage()
         sessionRunner.executeAuthenticated(
             operation = { token -> siteReader.listFieldNotes(token, organizationId, site.id) },
         ) { result ->
+            val activeOrganizationId = (sessionState as? SessionState.Authenticated)?.organizationId
+            if (!shouldApplyGreenTechFieldNotesResult(
+                requestVersion,
+                fieldNotesRequestVersion,
+                organizationId,
+                activeOrganizationId,
+                site.id,
+                sites.map { it.id },
+            )) return@executeAuthenticated
             when (result) {
                 is ProtectedOperationResult.Success -> {
                     val notes = result.value
@@ -671,7 +685,14 @@ class MainActivity : ProductShellActivity() {
                 }
                 is ProtectedOperationResult.Failure -> {
                     sitesStatus = getString(R.string.field_notes_error)
-                    Toast.makeText(this, sitesStatus, Toast.LENGTH_LONG).show()
+                    AlertDialog.Builder(this)
+                        .setTitle(getString(R.string.field_notes_title, site.name))
+                        .setMessage(sitesStatus)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(getString(R.string.common_retry)) { _, _ ->
+                            showFieldNotesDialog(site, organizationId)
+                        }
+                        .show()
                 }
                 ProtectedOperationResult.SessionUnavailable -> {
                     sitesStatus = getString(R.string.session_restore)
