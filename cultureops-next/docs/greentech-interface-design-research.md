@@ -663,6 +663,7 @@ These are source-level findings backed by the current implementation and automat
 - Android GreenTech home exposes Sites, Climat and Végétation as its three workspaces; the home screen itself remains the first destination. Sensor inventory and OSINT watch are no longer presented as primary workspaces while they remain incomplete.
 - Android labels and descriptions are localized in French, English and Arabic. The vegetation workspace still opens the existing satellite/NDVI flow; it does not imply parcel-level diagnosis.
 - Static regression checks were extended for the navigation hierarchy, localized labels, safe-area spacing and Android section routing.
+- The Web language selector's accessible name now follows the active French, English or Arabic locale through the existing ARIA localization pass; the i18n regression script asserts all three names.
 - No browser/device visual inspection or RTL physical-device test is claimed. No successful CI run has yet been observed for this navigation tranche.
 
 ## Amazigh localization — selected direction (2026-12-24)
