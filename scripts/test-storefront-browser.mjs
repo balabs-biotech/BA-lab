@@ -122,7 +122,7 @@ try {
   await unconfiguredPage.locator("#requestQuote").click();
   await unconfiguredPage.locator("#requestModal.is-open").waitFor();
   assert.match(await unconfiguredPage.locator(".request-description").textContent(), /pas encore activé/i, "Missing Turnstile configuration must not display active-intake privacy copy");
-  assert.match(await unconfiguredPage.locator("[data-i18n=integrationNote]").textContent(), /aucune coordonnée/i, "Missing Turnstile configuration must preserve the no-transmission disclosure");
+  assert.match(await unconfiguredPage.locator("[data-i18n=integrationNote]").textContent(), /coordonnées personnelles.*ni envoyées ni enregistrées/i, "Missing Turnstile configuration must preserve the no-transmission disclosure");
   assert.match(await unconfiguredPage.locator("#orderStatus").textContent(), /non activé/i, "Missing Turnstile configuration must display the inactive status");
   assert.equal(await unconfiguredPage.locator("#turnstileWidget").isVisible(), false, "Turnstile must not render without its public site key");
   await unconfiguredPage.close();
