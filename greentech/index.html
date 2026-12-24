@@ -3,26 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1114">
+  <meta name="theme-color" content="#071B36">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://esm.sh; connect-src 'self' https://axcouwiodqsauwnsiotn.supabase.co; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="description" content="CultureOps GreenTech — console de pilotage environnemental, sites agricoles et télédétection.">
   <title>CultureOps GreenTech</title>
-  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="icon" href="../brand-assets/favicon.ico?v=3"><link rel="icon" type="image/png" sizes="32x32" href="../brand-assets/app-32x32.png?v=3"><link rel="apple-touch-icon" href="../brand-assets/apple-touch-icon.png?v=3">
   <link rel="stylesheet" href="../shared/product-shell.css">
   <style>
-    :root { --product-accent: #91ad79; --product-accent-strong: #b0c891; --product-copper: #bd8a62; }
+    :root { --product-accent: #16a6c6; --product-accent-strong: #b0c891; --product-copper: #c58a3e; }
 
 
-    .assistant-import { display:grid; gap:12px; margin:18px 0; padding:16px; border:1px solid rgba(145,173,121,.3); background:rgba(8,15,17,.42); }
+    .assistant-import { display:grid; gap:12px; margin:18px 0; padding:16px; border:1px solid rgba(22,166,198,.3); background:rgba(8,15,17,.42); }
     .assistant-import h3 { margin:0; color:var(--ivory); font-size:13px; font-weight:600; }
     .assistant-import p,.assistant-import small { margin:0; color:var(--muted); font-size:10px; line-height:1.6; }
     .assistant-import textarea { width:100%; min-height:116px; resize:vertical; border:1px solid var(--line); border-radius:0; padding:10px; background:#0e1719; color:var(--ivory); font:inherit; font-size:11px; line-height:1.5; }
     .assistant-import .assistant-json { min-height:170px; direction:ltr; text-align:left; unicode-bidi:plaintext; }
     .assistant-import .assistant-prompt { min-height:140px; }
     .assistant-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-    .assistant-actions button { min-height:34px; border:1px solid rgba(145,173,121,.42); padding:0 12px; background:rgba(145,173,121,.09); color:var(--product-accent-strong); font:inherit; font-size:10px; cursor:pointer; }
+    .assistant-actions button { min-height:34px; border:1px solid rgba(22,166,198,.42); padding:0 12px; background:rgba(22,166,198,.09); color:var(--product-accent-strong); font:inherit; font-size:10px; cursor:pointer; }
     .assistant-actions button:disabled { opacity:.45; cursor:not-allowed; }
-    .assistant-preview { display:grid; gap:6px; padding:10px; border-inline-start:2px solid var(--product-accent); background:rgba(145,173,121,.05); color:var(--muted); font-size:10px; line-height:1.6; }
+    .assistant-preview { display:grid; gap:6px; padding:10px; border-inline-start:2px solid var(--product-accent); background:rgba(22,166,198,.05); color:var(--muted); font-size:10px; line-height:1.6; }
     .assistant-preview strong { color:var(--ivory); }
 
     .future-workspaces { margin:18px 0; border:1px solid var(--line); background:rgba(8,15,17,.34); }
@@ -36,7 +36,7 @@
     .future-workspaces-content .workspace-panel { margin:0; }
     @media(max-width:560px){.future-workspaces > summary{padding:14px;}.future-workspaces > summary > span:last-of-type{grid-column:1/-1}.future-workspaces-content{padding:0 8px 8px}}
 
-    .plain-guide { display:grid; grid-template-columns:minmax(220px,.75fr) minmax(0,1.6fr); gap:18px 28px; margin:24px 0 20px; padding:20px; border:1px solid rgba(145,173,121,.28); background:linear-gradient(110deg,rgba(145,173,121,.08),rgba(20,29,32,.75)); }
+    .plain-guide { display:grid; grid-template-columns:minmax(220px,.75fr) minmax(0,1.6fr); gap:18px 28px; margin:24px 0 20px; padding:20px; border:1px solid rgba(22,166,198,.28); background:linear-gradient(110deg,rgba(22,166,198,.08),rgba(20,29,32,.75)); }
     .plain-guide-heading h2 { margin:7px 0; font-size:17px; font-weight:560; }
     .plain-guide-heading p,.plain-guide-steps p,.plain-guide-note,.technical-details p { color:var(--muted); font-size:11px; line-height:1.65; }
     .plain-guide-heading p,.plain-guide-steps p,.plain-guide-note { margin:6px 0 0; }
@@ -65,7 +65,7 @@
     .auth-field { display: grid; gap: 5px; color: #9da89f; font-size: 8px; letter-spacing: .08em; }
     .auth-field input { width: 100%; min-width: 0; min-height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 0; outline: none; background: #0e1719; color: var(--ivory); font: inherit; font-size: 11px; }
     .auth-field input:focus-visible { border-color: var(--product-accent); }
-    .auth-submit, .auth-logout { min-height: 36px; padding: 0 12px; border: 1px solid rgba(145,173,121,.42); border-radius: 0; background: rgba(145,173,121,.09); color: var(--product-accent-strong); font: inherit; font-size: 9px; cursor: pointer; }
+    .auth-submit, .auth-logout { min-height: 36px; padding: 0 12px; border: 1px solid rgba(22,166,198,.42); border-radius: 0; background: rgba(22,166,198,.09); color: var(--product-accent-strong); font: inherit; font-size: 9px; cursor: pointer; }
     .auth-identity { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
     .auth-identity[hidden], .auth-form[hidden] { display: none; }
     .auth-message[data-state="error"] { color: #d3a183; }
@@ -141,7 +141,7 @@
     .field-note-heading small,.field-note-provenance{color:var(--muted,#a5b0ad);font-size:.78rem}
     .field-note-origin{display:inline-flex;width:max-content;max-width:100%;margin-top:.65rem;padding:.22rem .5rem;border:1px solid var(--line,#344044);border-radius:999px;font-size:.72rem;line-height:1.4}
     .field-note-origin--manual{color:var(--ivory,#eee8d8);border-color:rgba(194,177,132,.35)}
-    .field-note-origin--external{color:var(--product-accent-strong,#b7cc9d);border-color:rgba(145,173,121,.5)}
+    .field-note-origin--external{color:var(--product-accent-strong,#b7cc9d);border-color:rgba(22,166,198,.5)}
     .field-note-record p{margin:.6rem 0;white-space:pre-wrap}
     .environmental-timeline{margin-top:1.4rem;padding-top:1.2rem;border-top:1px solid var(--line,#344044)}
     .environmental-timeline .subpanel-heading{margin-bottom:.8rem}
@@ -223,14 +223,15 @@
       }
     }
   </style>
+  <link rel="stylesheet" href="../shared/bal-brand-identity.css?v=1">
 </head>
 <body>
   <a class="skip-link" href="#main-content" data-i18n="a11y.skipToContent">Aller au contenu principal</a>
   <div class="app-frame">
     <aside class="sidebar" aria-label="Navigation GreenTech">
-      <a class="brand" href="#overview" aria-label="CultureOps GreenTech, accueil">
-        <img src="icon.svg" alt="">
-        <span><span class="brand-name">CultureOps</span><span class="brand-kind">GreenTech / 03</span></span>
+      <a class="brand" href="#overview" aria-label="BA Labs — CultureOps Next GreenTech, accueil">
+        <img class="brand-lockup" src="../brand-assets/bal-logo-dark.png?v=1" alt="BA Labs — Biotechnologie Appliquée">
+        <span class="brand-kind">CULTUREOPS NEXT · GREENTECH</span>
       </a>
       <div class="sidebar-rule"></div>
       <div class="nav-caption" data-i18n="nav.caption">ESPACE DE TRAVAIL</div>
@@ -265,12 +266,12 @@
           <div class="overview-visual" aria-hidden="true">
             <div class="visual-orbit orbit-one"></div><div class="visual-orbit orbit-two"></div>
             <svg viewBox="0 0 360 260" role="presentation">
-              <defs><linearGradient id="leafFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a8c88c" stop-opacity=".3"/><stop offset="1" stop-color="#6c8d5b" stop-opacity=".02"/></linearGradient></defs>
-              <path d="M180 224 C112 180 75 124 102 62 C159 54 224 83 241 140 C252 181 220 211 180 224Z" fill="url(#leafFill)" stroke="#91ad79" stroke-width="1.4"/>
-              <path d="M180 224 C177 168 160 111 102 62 M178 192 C142 163 125 133 119 104 M183 178 C207 148 222 119 228 96 M166 157 C145 143 130 124 121 107 M193 153 C211 133 224 115 231 98" fill="none" stroke="#91ad79" stroke-opacity=".7" stroke-width="1.2"/>
-              <path d="M180 224 L180 247" stroke="#bd8a62" stroke-width="1.5"/>
-              <circle cx="180" cy="224" r="3" fill="#bd8a62"/>
-              <circle cx="102" cy="62" r="3" fill="#91ad79"/><circle cx="241" cy="140" r="3" fill="#91ad79"/>
+              <defs><linearGradient id="leafFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16a6c6" stop-opacity=".3"/><stop offset="1" stop-color="#087eaa" stop-opacity=".02"/></linearGradient></defs>
+              <path d="M180 224 C112 180 75 124 102 62 C159 54 224 83 241 140 C252 181 220 211 180 224Z" fill="url(#leafFill)" stroke="#16a6c6" stroke-width="1.4"/>
+              <path d="M180 224 C177 168 160 111 102 62 M178 192 C142 163 125 133 119 104 M183 178 C207 148 222 119 228 96 M166 157 C145 143 130 124 121 107 M193 153 C211 133 224 115 231 98" fill="none" stroke="#16a6c6" stroke-opacity=".7" stroke-width="1.2"/>
+              <path d="M180 224 L180 247" stroke="#c58a3e" stroke-width="1.5"/>
+              <circle cx="180" cy="224" r="3" fill="#c58a3e"/>
+              <circle cx="102" cy="62" r="3" fill="#16a6c6"/><circle cx="241" cy="140" r="3" fill="#16a6c6"/>
             </svg>
             <span class="visual-caption">FIELD SIGNAL / BOTANICAL SYSTEMS</span>
           </div>
