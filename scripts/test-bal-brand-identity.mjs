@@ -93,6 +93,8 @@ assert.ok(images.every(tag=>!(/\balt=["']\s*["']/.test(tag))||/\baria-hidden=["'
 for(const token of ['--bal-navy:#071b36','--bal-blue-deep:#102b49','--bal-blue:#087eaa','--bal-cyan:#16a6c6','--bal-gold:#c58a3e','--bal-gold-light:#e1b86d','--bal-ivory:#f3eee3','--bal-charcoal:#17212b'])assert.ok(css.includes(token),'Missing BAL palette token: '+token);
 assert.ok(css.includes(':focus-visible'),'Keyboard focus styling must be present');
 assert.ok(css.includes('prefers-reduced-motion'),'Reduced-motion preferences must be respected');
+assert.ok(css.includes('touch targets for the embedded 2D explorer') && css.includes('min-height:44px!important') && css.includes('min-height:48px!important'), 'Embedded explorer controls must meet 44px targets and 48px coarse-pointer targets');
+assert.ok(explorer.includes('minimum 44px targets for explorer controls') && explorer.includes('min-height:44px') && explorer.includes('min-height:48px'), 'Standalone explorer controls must meet 44px targets and 48px coarse-pointer targets');
 
 
 
