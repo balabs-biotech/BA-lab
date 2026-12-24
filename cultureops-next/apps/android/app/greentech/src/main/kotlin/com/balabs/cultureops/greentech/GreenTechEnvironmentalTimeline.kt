@@ -116,8 +116,9 @@ internal fun buildGreenTechEnvironmentalTimeline(
 
 private fun parseSatelliteAcquisition(value: String): Triple<String, Instant, String>? {
     parseTimelineInstant(value)?.let { return Triple(it.first, it.second, "acquired_at") }
+    if (!value.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) return null
     return runCatching {
-        val date = LocalDate.parse(value.take(10))
+        val date = LocalDate.parse(value)
         val instant = date.atStartOfDay(ZoneOffset.UTC).toInstant()
         Triple(instant.toString(), instant, "acquisition_date")
     }.getOrNull()
