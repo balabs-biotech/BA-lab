@@ -8,12 +8,14 @@ on:
       - "cultureops-next/apps/web/greentech/**"
       - "cultureops-next/apps/web/shared/product-shell.css"
       - "cultureops-next/scripts/check-greentech-*.mjs"
+      - "cultureops-next/scripts/test-greentech-browser.mjs"
       - ".github/workflows/cultureops-greentech-web.yml"
   pull_request:
     paths:
       - "cultureops-next/apps/web/greentech/**"
       - "cultureops-next/apps/web/shared/product-shell.css"
       - "cultureops-next/scripts/check-greentech-*.mjs"
+      - "cultureops-next/scripts/test-greentech-browser.mjs"
       - ".github/workflows/cultureops-greentech-web.yml"
 
 permissions:
@@ -44,3 +46,30 @@ jobs:
         run: node cultureops-next/scripts/check-greentech-site-context.mjs
       - name: Verify retry actions and recovery paths
         run: node cultureops-next/scripts/check-greentech-retry-contract.mjs
+      - name: Install Playwright
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Serve GreenTech
+        run: |
+          python3 -m http.server 8788 --directory . > /tmp/greentech-http.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8788/cultureops-next/apps/web/greentech/ > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/greentech-http.log
+          exit 1
+      - name: Verify GreenTech in Chromium and capture interface screenshots
+        run: node cultureops-next/scripts/test-greentech-browser.mjs
+        env:
+          CULTUREOPS_GREENTECH_URL: http://127.0.0.1:8788/cultureops-next/apps/web/greentech/
+      - name: Upload GreenTech interface screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: greentech-browser-screenshots
+          path: artifacts/greentech-browser/
+          if-no-files-found: warn
+          retention-days: 14
