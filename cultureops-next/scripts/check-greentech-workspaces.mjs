@@ -311,4 +311,5 @@ assert.match(environmentalTimeline, /satellite_catalogue_result/, "Web timeline 
 assert.match(environmentalTimeline, /catalogue_result_not_persisted/, "Web timeline labels satellite results as non-persisted");
 assert.match(environmentalTimelineTests, /satelliteTimeline/, "Web tests Sentinel-2 timeline metadata");
 assert.match(authApp, /currentSatelliteScenes/, "Web retains current satellite search results only in view state");
+assert.match(authApp, /let satelliteRequest = 0[\s\S]*?let ndviRequest = 0/, "Web initializes satellite and NDVI request guards");
 assert.match(authApp, /timeline\.satelliteNotPersisted/, "Web marks satellite catalogue entries as temporary");
