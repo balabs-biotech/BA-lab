@@ -67,7 +67,16 @@ export function buildGreenTechEnvironmentalTimeline({
   for (const scene of Array.isArray(satelliteScenes) ? satelliteScenes : []) {
     const acquired = validTimestamp(scene?.acquired_at);
     if (!acquired) continue;
-    const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(scene.acquired_at);
+    const dateOnly = typeof scene.acquired_at === "string" && /^\d{4}-\d{2}-\d{2}$/.test(scene.acquired_at);
+    if (dateOnly) {
+      const [year, month, day] = scene.acquired_at.split("-").map(Number);
+      const calendarDate = new Date(Date.UTC(year, month - 1, day));
+      if (
+        calendarDate.getUTCFullYear() !== year ||
+        calendarDate.getUTCMonth() !== month - 1 ||
+        calendarDate.getUTCDate() !== day
+      ) continue;
+    }
     let browserUrl = null;
     if (typeof scene.browser_url === "string") {
       try {
