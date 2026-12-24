@@ -327,9 +327,9 @@
             <label>Nuages max.<select id="satellite-cloud"><option value="20">20 %</option><option value="40">40 %</option><option value="60">60 %</option><option value="80" selected>80 %</option></select></label>
             <button id="satellite-search" type="button" class="auth-submit" disabled>Rechercher les scènes</button>
           </div>
-          <p id="satellite-status" role="status">Choisissez un site géoréférencé puis recherchez les acquisitions Sentinel-2 L2A disponibles.</p>
+          <p id="satellite-status" role="status" aria-live="polite" tabindex="-1">Choisissez un site géoréférencé puis recherchez les acquisitions Sentinel-2 L2A disponibles.</p>
           <div id="satellite-scenes" class="scene-list" aria-live="polite"></div>
-          <div id="ndvi-status" role="status" class="ndvi-status">L’aperçu NDVI sera calculé à la demande pour une date d’acquisition.</div>
+          <div id="ndvi-status" role="status" aria-live="polite" tabindex="-1" class="ndvi-status">L’aperçu NDVI sera calculé à la demande pour une date d’acquisition.</div>
           <div id="ndvi-output" class="ndvi-output" aria-live="polite"></div>
           <p class="panel-description">La recherche Copernicus fournit des métadonnées de scènes. L’aperçu NDVI est un calcul séparé sur une fenêtre d’étude approximative autour du point du site (environ 1,1 km), pas une délimitation de parcelle ni une mesure de rendement.</p>
         </section>
