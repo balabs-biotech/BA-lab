@@ -1021,7 +1021,7 @@ private data class AssistantImportBatch(
                         val weatherResult = result.value.second
                         val notes = notesResult.getOrDefault(emptyList())
                         val weather = weatherResult.getOrDefault(emptyList())
-                        environmentalTimeline = buildGreenTechEnvironmentalTimeline(notes, weather)
+                        environmentalTimeline = buildGreenTechEnvironmentalTimeline(\n                            notes,\n                            weather,\n                            satelliteScenes.takeIf { satelliteSelectedSiteId == site.id }.orEmpty(),\n                        )
                         weatherObservations = weather
                         timelineStatus = if (notesResult.isFailure || weatherResult.isFailure)
                             getString(R.string.timeline_partial)
@@ -1066,6 +1066,7 @@ private data class AssistantImportBatch(
                     GreenTechTimelineProvenance.USER_REPORT_MANUAL -> getString(R.string.timeline_manual)
                     GreenTechTimelineProvenance.USER_REPORT_EXTERNAL_ASSISTANT -> getString(R.string.timeline_external)
                     GreenTechTimelineProvenance.GRIDDED_ESTIMATE -> getString(R.string.timeline_weather_source)
+                    GreenTechTimelineProvenance.SATELLITE_CATALOGUE_RESULT -> getString(R.string.timeline_satellite_source)
                 }
                 card.addView(nativeText(provenance, 10, accentColor, true).apply { setPadding(0, dp(4), 0, dp(5)) })
                 card.addView(nativeText(entry.title, 13, IVORY, true))
@@ -1074,11 +1075,22 @@ private data class AssistantImportBatch(
                     if (entry.dateBasis == "recorded_at") {
                         card.addView(nativeText(getString(R.string.timeline_recorded_date), 10, MUTED, false))
                     }
-                } else {
+                } else if (entry.type == "weather") {
                     val value = entry.value?.let { String.format(java.util.Locale.getDefault(), "%.2f", it) } ?: "—"
                     val resolution = entry.spatialResolutionMeters?.let { getString(R.string.spatial_resolution, (it / 1000).toInt()) }.orEmpty()
                     card.addView(nativeText("$value ${entry.unit.orEmpty()}$resolution", 13, IVORY, true))
                     card.addView(nativeText("${entry.provider} · ${entry.dataset} · ${entry.quality.orEmpty()}", 10, MUTED, false))
+                } else {
+                    card.addView(nativeText(entry.description, 10, IVORY, false))
+                    entry.value?.let { cloud ->
+                        card.addView(nativeText(getString(R.string.cloud_percent, cloud), 12, IVORY, true))
+                    }
+                    card.addView(nativeText(getString(R.string.timeline_satellite_not_persisted), 10, MUTED, false))
+                    entry.sourceUrl?.let { sourceUrl ->
+                        card.addView(nativeButton(getString(R.string.timeline_open_scene)) {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(sourceUrl)))
+                        })
+                    }
                 }
                 container.addView(card, LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
