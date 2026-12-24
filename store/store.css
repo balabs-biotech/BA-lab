@@ -275,3 +275,56 @@ body.store-page{
   .brand-name{font-size:13px!important}
   .brand-name small{font-size:7px!important;letter-spacing:.045em!important}
 }
+
+
+/* BAL palette pass — replace the inherited forest/copper storefront language. */
+:root{
+  --store-bg:#071b36;
+  --store-panel:#102b49;
+  --store-panel-2:#142f4d;
+  --store-ink:#f3eee3;
+  --store-muted:#c3cfda;
+  --store-dim:#a8b8c6;
+  --store-line:rgba(197,138,62,.34);
+  --store-copper:#c58a3e;
+  --store-green:#16a6c6;
+}
+body.store-page{
+  background:
+    radial-gradient(ellipse at 14% 4%,rgba(8,126,170,.16),transparent 34%),
+    radial-gradient(ellipse at 92% 18%,rgba(197,138,62,.09),transparent 28%),
+    linear-gradient(145deg,#071b36 0%,#0b203b 58%,#17212b 100%)!important;
+}
+.store-hero{background:linear-gradient(120deg,#071b36 10%,#102b49 58%,#17212b 100%)!important}
+.orbit-core{background:radial-gradient(circle at 35% 28%,#087eaa,#102b49 58%,#071b36 100%)!important}
+.catalogue-section{background:linear-gradient(180deg,#102b49 0%,#071b36 100%)!important}
+.product-card{background:linear-gradient(145deg,#102b49,#0b203b)!important;border-color:rgba(197,138,62,.30)!important}
+.product-visual{background:radial-gradient(ellipse at 50% 50%,#175276,#102b49 62%,#071b36)!important}
+.product-content h3{color:#f3eee3!important}
+.product-content p,.section-heading>p{color:#c3cfda!important}
+.product-code,.catalogue-status,.availability{color:#a8b8c6!important}
+.product-card-bottom{border-color:rgba(197,138,62,.25)!important}
+.filter-button,.search-box{border-color:rgba(197,138,62,.36)!important}
+.filter-button{color:#c3cfda!important}
+.filter-button:hover,.filter-button.is-active{border-color:#c58a3e!important;background:#102b49!important;color:#f3eee3!important}
+.store-process,.consent-notice{background:#f3eee3!important;color:#071b36!important}
+.store-process .eyebrow,.consent-notice p{color:#536477!important}
+.process-heading h2{color:#071b36!important}
+.process-heading h2 em{color:#a56f2d!important}
+.process-steps li{border-color:rgba(7,27,54,.22)!important}
+.process-steps p{color:#536477!important}
+.process-steps li>span{color:#a56f2d!important}
+.store-cta{background:radial-gradient(ellipse at 70% 100%,rgba(8,126,170,.18),transparent 52%),#071b36!important}
+.drawer-panel,.request-panel,.product-detail-panel{background:#102b49!important;border-color:rgba(197,138,62,.42)!important}
+.request-selection,.request-details,.product-detail-facts>div{background:rgba(7,27,54,.42)!important;border-color:rgba(197,138,62,.25)!important}
+.cart-trigger{background:#102b49!important;border-color:rgba(197,138,62,.55)!important}
+.cart-count,.primary-button,.consent-notice button{background:#c58a3e!important;color:#071b36!important}
+.brand-mark-tile{
+  background:linear-gradient(145deg,#f3eee3,#e6dfd1)!important;
+  border-color:rgba(197,138,62,.85)!important;
+  box-shadow:0 0 0 4px rgba(197,138,62,.08),0 8px 22px rgba(0,0,0,.2)!important;
+}
+.store-page :where(a,button,input,select,textarea,[tabindex]):focus-visible{outline-color:#e1b86d!important}
+@media(max-width:700px){
+  .store-hero{background:linear-gradient(120deg,#071b36,#102b49)!important}
+}
