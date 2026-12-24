@@ -182,6 +182,65 @@ html[data-product="mycology"] .action.primary{
   color:var(--bal-navy)!important;background:linear-gradient(135deg,var(--bal-gold-light),var(--bal-copper))!important;
 }
 
+/* Laboratory — cool blue accent, with the same BA Labs navy and copper foundation. */
+html[data-product="laboratory"]{
+  --ink:var(--bal-navy)!important;
+  --graphite:var(--bal-blue-deep)!important;
+  --graphite-soft:#143655!important;
+  --graphite-raised:#1b4263!important;
+  --copper:var(--bal-copper)!important;
+  --patinated-gold:var(--bal-gold-light)!important;
+  --ivory:var(--bal-ivory)!important;
+  --muted:var(--bal-muted)!important;
+  --line:var(--bal-line)!important;
+  --product-accent:var(--bal-blue-light)!important;
+  --product-accent-strong:var(--bal-gold-light)!important;
+}
+html[data-product="laboratory"] body{
+  background:linear-gradient(145deg,#071b36,#102b49)!important;
+}
+html[data-product="laboratory"] .topbar{
+  background:#071b36!important;
+  border-color:var(--bal-line)!important;
+}
+html[data-product="laboratory"] .brand{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:8px;
+  padding:0 8px;
+  text-decoration:none;
+}
+html[data-product="laboratory"] .brand img.brand-lockup{
+  display:block;
+  width:clamp(145px,100%,184px);
+  height:auto;
+  max-height:66px;
+  object-fit:contain;
+  object-position:left center;
+}
+html[data-product="laboratory"] .brand-kind{
+  color:var(--bal-gold-light)!important;
+  font-size:8px;
+  letter-spacing:.18em;
+}
+html[data-product="laboratory"] .hero h1 em{color:var(--bal-blue-light)!important}
+html[data-product="laboratory"] .workspace-item{
+  border-color:rgba(156,197,217,.28)!important;
+  background:linear-gradient(145deg,#102b49,#071b36)!important;
+}
+html[data-product="laboratory"] .workspace-index,
+html[data-product="laboratory"] .eyebrow{color:var(--bal-gold-light)!important}
+html[data-product="laboratory"] .action.primary{
+  color:var(--bal-navy)!important;
+  background:linear-gradient(135deg,var(--bal-gold-light),var(--bal-copper))!important;
+}
+html[data-product="laboratory"] .footer{border-color:var(--bal-line)!important}
+@media(max-width:720px){
+  html[data-product="laboratory"] .brand{flex-direction:row;align-items:center;gap:12px}
+  html[data-product="laboratory"] .brand img.brand-lockup{width:clamp(136px,48vw,176px);max-height:56px}
+}
+
 /* Legacy shared Mycology + Laboratory workspace */
 html body[data-domain]{
   --ba-graphite:var(--bal-navy)!important;
