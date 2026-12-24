@@ -143,6 +143,9 @@ console.log("GreenTech workspace anchors and explicit data states verified.");
 
 assert.match(html, /class="app-frame"/, "GreenTech uses the new instrument-console application frame");
 assert.match(html, /aria-label="Navigation GreenTech"/, "GreenTech navigation is explicitly labelled");
+assert.match(html, /class="skip-link"[^>]*href="#main-content"[^>]*data-i18n="a11y.skipToContent"/, "keyboard users can skip directly to the main content");
+assert.match(shellCss, /\.skip-link:focus-visible[\s\S]*?outline:/, "the skip link becomes clearly visible on keyboard focus");
+assert.match(shellCss, /\.nav-link:focus-visible[\s\S]*?outline:/, "primary navigation has a visible keyboard focus indicator");
 assert.match(html, /class="status-banner"/, "the interface clearly states that live data is not connected");
 assert.match(html, /class="metric-value">—/, "unavailable live metrics are not fabricated as zero values");
 assert.match(html, /class="site-empty-state"/, "the site register has a useful empty state");
