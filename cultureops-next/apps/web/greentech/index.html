@@ -25,6 +25,17 @@
     .assistant-preview { display:grid; gap:6px; padding:10px; border-inline-start:2px solid var(--product-accent); background:rgba(145,173,121,.05); color:var(--muted); font-size:10px; line-height:1.6; }
     .assistant-preview strong { color:var(--ivory); }
 
+    .future-workspaces { margin:18px 0; border:1px solid var(--line); background:rgba(8,15,17,.34); }
+    .future-workspaces > summary { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 16px; align-items:center; padding:16px 18px; cursor:pointer; list-style:none; }
+    .future-workspaces > summary::-webkit-details-marker { display:none; }
+    .future-workspaces > summary::after { content:"＋"; grid-column:2; grid-row:1 / span 3; color:var(--product-accent); font-size:20px; }
+    .future-workspaces[open] > summary::after { content:"−"; }
+    .future-workspaces > summary strong { color:var(--ivory); font-size:13px; font-weight:600; }
+    .future-workspaces > summary > span:last-of-type { color:var(--muted); font-size:11px; line-height:1.5; }
+    .future-workspaces-content { display:grid; gap:12px; padding:0 12px 12px; }
+    .future-workspaces-content .workspace-panel { margin:0; }
+    @media(max-width:560px){.future-workspaces > summary{padding:14px;}.future-workspaces > summary > span:last-of-type{grid-column:1/-1}.future-workspaces-content{padding:0 8px 8px}}
+
     .plain-guide { display:grid; grid-template-columns:minmax(220px,.75fr) minmax(0,1.6fr); gap:18px 28px; margin:24px 0 20px; padding:20px; border:1px solid rgba(145,173,121,.28); background:linear-gradient(110deg,rgba(145,173,121,.08),rgba(20,29,32,.75)); }
     .plain-guide-heading h2 { margin:7px 0; font-size:17px; font-weight:560; }
     .plain-guide-heading p,.plain-guide-steps p,.plain-guide-note,.technical-details p { color:var(--muted); font-size:11px; line-height:1.65; }
@@ -333,6 +344,13 @@
           <div id="ndvi-output" class="ndvi-output" aria-live="polite"></div>
           <p class="panel-description">La recherche Copernicus fournit des métadonnées de scènes. L’aperçu NDVI est un calcul séparé sur une fenêtre d’étude approximative autour du point du site (environ 1,1 km), pas une délimitation de parcelle ni une mesure de rendement.</p>
         </section>
+        <details class="future-workspaces">
+          <summary>
+            <span class="section-kicker" data-i18n="roadmap.kicker">EN DÉVELOPPEMENT</span>
+            <strong data-i18n="roadmap.title">Modules complémentaires en préparation</strong>
+            <span data-i18n="roadmap.summary">Veille et instrumentation — ouvrir pour consulter leur état.</span>
+          </summary>
+          <div class="future-workspaces-content">
         <section id="osint" class="workspace-panel panel" aria-labelledby="osint-title">
           <div class="panel-heading"><div><span class="section-kicker">07 / SOURCES EXTERNES</span><h2 id="osint-title">Veille OSINT</h2></div><span class="panel-index">GT—INT</span></div>
           <p class="panel-description">Qualifier les sources externes, leur date, leur fiabilité et leur relation avec un site ou une observation.</p>
@@ -343,6 +361,8 @@
           <p class="panel-description">Déclarer les capteurs, leurs paramètres, leur site d’installation et leur cycle de vie.</p>
           <p role="status">Aucun appareil n’est chargé. Les relevés ne seront acceptés qu’avec une provenance et une configuration valides.</p>
         </section>
+          </div>
+        </details>
         <section id="history" class="workspace-panel panel" aria-labelledby="history-title">
           <div class="panel-heading"><div><span class="section-kicker">09 / TRAÇABILITÉ</span><h2 id="history-title">Historique environnemental</h2></div><span class="panel-index">GT—LOG</span></div>
           <p class="panel-description">Retrouvez les observations déclarées sur chaque exploitation. Les mesures météo et les données satellite restent consultables dans leurs espaces dédiés, avec leur propre provenance.</p>
