@@ -326,7 +326,8 @@ assert.match(androidGreenTechActivity, /private var activeEnvironmentalSiteId: S
 assert.match(androidGreenTechActivity, /private var ndviRequestVersion = 0/, "Android versions NDVI requests separately from catalogue searches");
 assert.match(androidGreenTechActivity, /private fun selectEnvironmentalSite\(site: GreenTechSite\)/, "Android centralizes environmental site selection");
 assert.match(androidGreenTechActivity, /selector\.onItemSelectedListener = object : AdapterView\.OnItemSelectedListener/, "Android site selectors react immediately to selection changes");
-assert.match(androidGreenTechActivity, /if \(requestVersion != ndviRequestVersion\) return@executeAuthenticated/, "Android ignores NDVI responses from a superseded site context");\nassert.match(androidGreenTechActivity, /val requestVersion = \+\+satelliteRequestVersion[\s\S]*?ndviRequestVersion\+\+[\s\S]*?ndviPreview = null/, "Android satellite refresh invalidates an older NDVI preview for the same site");
+assert.match(androidGreenTechActivity, /if \(requestVersion != ndviRequestVersion\) return@executeAuthenticated/, "Android ignores NDVI responses from a superseded site context");
+assert.match(androidGreenTechActivity, /val requestVersion = \+\+satelliteRequestVersion[\s\S]*?ndviRequestVersion\+\+[\s\S]*?ndviPreview = null/, "Android satellite refresh invalidates an older NDVI preview for the same site");
 
 assert.match(androidTimelineTests, /trustedCopernicusBrowserLinkRequiresExactHttpsOriginWithoutCredentials/, "Android tests the Copernicus URL allowlist and credential rejection");
 assert.match(environmentalTimeline, /satellite_catalogue_result/, "Web timeline keeps Sentinel-2 catalogue results distinct");
