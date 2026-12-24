@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import vm from "node:vm";
 const root=fs.readFileSync("index.html","utf8");
+const portalBrandCss=fs.readFileSync("shared/bal-brand-identity.css","utf8");
 const engine=fs.readFileSync("batch-tracker/tracker.js","utf8");
 const template=fs.readFileSync("batch-tracker/workspace.html","utf8");
 const entry=fs.readFileSync("batch-tracker/workspace-entry.js","utf8");
@@ -28,7 +29,7 @@ const css=fs.readFileSync("batch-tracker/tracker.css","utf8");
 const activeCss=css.replace(/\/\*[\s\S]*?\*\//g,"");
 for(const obsoleteSelector of [".domain-switcher",".domain-switcher-copy",".domain-overline",".domain-options",".domain-option",".domain-option-icon"]){if(activeCss.includes(obsoleteSelector))throw new Error("Obsolete workspace-switcher CSS remains: "+obsoleteSelector);}
 if(!css.includes("--brand:#a94f1d")||!css.includes("--focus:#a94f1d"))throw new Error("Terracotta palette missing");
-if(!root.includes(".module.myco{--accent:var(--copper)}"))throw new Error("CultureOps Next Mycology portal accent must use the BA Labs copper");
+if(!portalBrandCss.includes('html[data-product="cultureops-portal"] .module.myco{--accent:var(--bal-copper)}'))throw new Error("CultureOps Next Mycology portal accent must use the BA Labs copper");
 if(!template.includes('id="batchCompareSelect"')||!template.includes('id="batchCompareResults"'))throw new Error("Batch comparison UI missing");
 if(!engine.includes("async function compareSelectedBatches")||!engine.includes('from("batch_stages")')||!engine.includes('from("measurements")'))throw new Error("Batch comparison data flow missing");
 if(!engine.includes('map(batch => batch.environment_id)')||!engine.includes('environmentMeasurementResult')||!engine.includes('row.environment_id === batch.environment_id'))throw new Error("Environment-linked measurements are not included in batch comparison");
