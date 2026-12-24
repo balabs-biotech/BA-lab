@@ -62,3 +62,15 @@ const noCreationDate = buildGreenTechEnvironmentalTimeline({
 assert.equal(noCreationDate.length, 0, "a note without an observation or recording timestamp is omitted");
 
 console.log("GreenTech environmental timeline contract: OK");
+const reportedWeatherNote = buildGreenTechEnvironmentalTimeline({
+  fieldNotes: [{ ...notes[0], category: "weather" }],
+  weatherObservations: [],
+});
+assert.equal(reportedWeatherNote[0].provenance.kind, "user_report", "a user-reported weather category never becomes a provider measurement");
+assert.equal(reportedWeatherNote[0].category, "weather");
+
+const invalidDate = buildGreenTechEnvironmentalTimeline({
+  fieldNotes: [{ ...notes[0], observed_at: "not-a-date", created_at: "also-not-a-date" }],
+  weatherObservations: [{ ...weather[0], observed_at: "not-a-date" }],
+});
+assert.equal(invalidDate.length, 0, "invalid timestamps are excluded instead of guessed");
