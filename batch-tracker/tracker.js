@@ -2707,7 +2707,7 @@ async function compareSelectedBatches() {
           if (value < min) min = value;
           if (value > max) max = value;
         });
-        const sorted = values.slice().sort((a, b) => a - b);
+        const sorted = values.toSorted((a, b) => a - b);
         const quantile = probability => {
           const position = (sorted.length - 1) * probability;
           const lower = Math.floor(position);
@@ -3438,7 +3438,7 @@ function renderBatchStages(
 
 
   const orderedStages = stages.length
-    ? [...stages].sort((a, b) => (a.sequence_no ?? 0) - (b.sequence_no ?? 0))
+    ? stages.toSorted((a, b) => (a.sequence_no ?? 0) - (b.sequence_no ?? 0))
     : BATCH_STAGES.map((stage_code, sequence_no) => ({
         stage_code,
         sequence_no,
