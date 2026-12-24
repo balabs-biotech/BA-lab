@@ -333,5 +333,10 @@ const clearWorkspaceSource = authApp.slice(authApp.indexOf("function clearWorksp
 assert.match(clearWorkspaceSource, /currentSatelliteSiteId = ""[\s\S]*?currentSatelliteScenes = \[\]/, "Web clears temporary satellite results when the authenticated workspace closes");
 assert.match(clearWorkspaceSource, /timelineRequest\+\+/, "Web invalidates pending timeline responses when the authenticated workspace closes");
 assert.match(authApp, /if \(request !== timelineRequest \|\| locationId !== nodes\.timelineSite\.value \|\| !activeOrganizationId\) return/, "Web ignores timeline responses for a superseded site selection");
+assert.match(authApp, /function syncSiteSelectors\(locationId\)/, "Web keeps the active GreenTech site aligned across workspace selectors");
+assert.match(authApp, /const preferredSiteId = \[nodes\.timelineSite\.value, nodes\.fieldNoteSite\.value, selectedSiteId\]/, "Web preserves the active site when the site registry refreshes");
+assert.match(authApp, /nodes\.satelliteSite\.addEventListener\("change",[\s\S]*?syncSiteSelectors\(nodes\.satelliteSite\.value\)[\s\S]*?loadEnvironmentalTimeline/, "Web satellite site changes update the shared environmental context");
+assert.match(authApp, /nodes\.fieldNoteSite\.addEventListener\("change",[\s\S]*?syncSiteSelectors\(nodes\.fieldNoteSite\.value\)[\s\S]*?loadEnvironmentalTimeline/, "Web journal site changes update the shared environmental context");
+
 
 assert.match(authApp, /timeline\.satelliteNotPersisted/, "Web marks satellite catalogue entries as temporary");
