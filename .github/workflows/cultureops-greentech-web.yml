@@ -37,3 +37,5 @@ jobs:
         run: node cultureops-next/scripts/check-greentech-field-notes.mjs
       - name: Verify shared environmental timeline ordering and provenance
         run: node cultureops-next/scripts/check-greentech-timeline.mjs
+      - name: Verify site context invalidation after coordinate changes
+        run: node cultureops-next/scripts/check-greentech-site-context.mjs
