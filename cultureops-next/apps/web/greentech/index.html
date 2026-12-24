@@ -160,6 +160,54 @@
     @media(max-width:640px){.timeline-entry-heading{align-items:flex-start;flex-direction:column}}
     @media(max-width:640px){.field-journal form{grid-template-columns:1fr}.field-journal form label:nth-last-of-type(1){grid-column:auto}}
 
+
+    /* GreenTech desktop: use the available width instead of stacking every workspace. */
+    @media (min-width: 1100px) {
+      html[data-product="greentech"] #main-content {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+        column-gap: 16px;
+        row-gap: 14px;
+      }
+      html[data-product="greentech"] #main-content > .overview,
+      html[data-product="greentech"] #main-content > .plain-guide,
+      html[data-product="greentech"] #main-content > .auth-panel,
+      html[data-product="greentech"] #main-content > .status-banner,
+      html[data-product="greentech"] #main-content > .metrics-section,
+      html[data-product="greentech"] #main-content > .future-workspaces,
+      html[data-product="greentech"] #main-content > .footer {
+        grid-column: 1 / -1;
+      }
+      html[data-product="greentech"] #main-content > #sites,
+      html[data-product="greentech"] #main-content > #observations,
+      html[data-product="greentech"] #main-content > #satellite,
+      html[data-product="greentech"] #main-content > #history {
+        min-width: 0;
+        margin-top: 0;
+      }
+      html[data-product="greentech"] #main-content > #observations {
+        grid-column: 2;
+        grid-row: span 1;
+      }
+      html[data-product="greentech"] #main-content > #satellite {
+        grid-column: 1;
+      }
+      html[data-product="greentech"] #main-content > #history {
+        grid-column: 2;
+      }
+    }
+    @media (min-width: 721px) and (max-width: 1099px) {
+      html[data-product="greentech"] #main-content > #sites,
+      html[data-product="greentech"] #main-content > #observations {
+        width: 100%;
+      }
+    }
+    @media (max-width: 1099px) {
+      html[data-product="greentech"] #main-content {
+        display: block;
+      }
+    }
   </style>
 </head>
 <body>
