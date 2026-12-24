@@ -29,14 +29,15 @@ Référence active de l'identité du site public BAL — Biotechnologie Appliqu�
 
 ## Source de vérité CSS
 
-- `bal-brand-identity.css` est l'unique source de vérité des tokens de marque `--bal-*` et des alias de compatibilité.
-- Les feuilles historiques chargées avant elle conservent les règles de structure, d'animation et de composants nécessaires.
+- `bal-brand-identity.css` est la source de vérité des tokens `--bal-*` pour le site public et son explorateur.
+- `shared/bal-brand-identity.css` applique les mêmes références officielles au portail CultureOps Next et aux espaces GreenTech, Mycology et Laboratory. Il ne redessine aucun élément du logo ; il ne fait que gérer son affichage et les tokens d'interface.
+- Les feuilles historiques chargées avant chaque couche d'identité conservent les règles de structure, d'animation et de composants nécessaires.
 - Les 12 feuilles historiques ne sont pas supprimées à ce stade : elles portent encore des responsabilités structurelles et interactives. Leur fusion devra être faite par composants, avec tests visuels, et non par suppression globale.
 - Ne pas ajouter une nouvelle feuille de surcharges pour corriger un élément : corriger le composant propriétaire ou cette couche d'identité.
 
 ## Périmètre
 
-Cette identité concerne le site public `ecosystem/` et son explorateur 2D. Elle ne modifie ni les applications opérationnelles, ni le Batch Tracker, ni BA Labs Academy.
+Cette identité couvre le site public `ecosystem/`, son explorateur 2D et les applications CultureOps Next : portail, GreenTech, Mycology et Laboratory. BA Labs Academy conserve son propre système d'interface tout en pouvant réutiliser les ressources officielles de `brand-assets/`.
 
 ## Direction artistique du site
 
@@ -46,6 +47,15 @@ Cette identité concerne le site public `ecosystem/` et son explorateur 2D. Elle
 - Bleu pétrole `#087EAA` et cyan `#16A6C6` : accents scientifiques et interactions, avec parcimonie.
 - Ivoire `#F3EEE3` : contraste éditorial ponctuel, notamment pour les zones de lecture ou le support du logo.
 - Anthracite `#17212B` : texte sombre et surfaces complémentaires.
+
+## Déclinaison des espaces CultureOps
+
+- Socle commun : bleu nuit `#071B36`, bleu profond `#102B49`, ivoire `#F3EEE3`, filets or/cuivre `#C58A3E`.
+- GreenTech : accent cyan `#16A6C6` pour les interactions et les repères environnementaux.
+- Mycology : accent cuivre-or `#C58A3E` pour les cultures, lignées et opérations biologiques.
+- Laboratory : accent bleu pétrole `#087EAA` pour les mesures, protocoles et instruments.
+- Les fonds restent sombres et lisibles ; les accents de domaine distinguent les espaces sans créer trois identités indépendantes.
+- Les applications utilisent `bal-logo-dark.png` sur leurs surfaces sombres et les icônes BAL fournies pour les favicons. Le symbole Y et le lettrage ne doivent pas être reconstruits.
 
 ## Typographie et composition
 
