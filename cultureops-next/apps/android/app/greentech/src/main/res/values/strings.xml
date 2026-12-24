@@ -151,4 +151,17 @@
     <string name="field_notes_filter_manual">Saisie directe</string>
     <string name="field_notes_filter_external">Assistant externe</string>
     <string name="field_notes_filtered_empty">Aucune observation ne correspond à ces filtres.</string>
+    <string name="timeline_intro">Chronologie par exploitation : déclarations de terrain et estimations météo, avec leurs sources clairement séparées.</string>
+    <string name="timeline_load">Charger la chronologie des 30 derniers jours</string>
+    <string name="timeline_loading">Chargement des notes et des estimations disponibles…</string>
+    <string name="timeline_title">Chronologie environnementale</string>
+    <string name="timeline_empty">Aucun élément daté disponible pour cette exploitation.</string>
+    <string name="timeline_count">%1$d élément(s) dans la chronologie.</string>
+    <string name="timeline_partial">Certaines sources sont indisponibles ; les éléments chargés restent visibles.</string>
+    <string name="timeline_failed">La chronologie est indisponible. Vérifiez la connexion et les autorisations.</string>
+    <string name="timeline_weather_no_coordinates">Aucune estimation météo : ce site n’a pas de coordonnées confirmées.</string>
+    <string name="timeline_manual">Déclaration saisie directement par l’utilisateur</string>
+    <string name="timeline_external">Déclaration préparée par un assistant externe puis confirmée</string>
+    <string name="timeline_weather_source">Estimation météo NASA POWER sur grille</string>
+    <string name="timeline_recorded_date">Date d’enregistrement affichée : date d’observation inconnue.</string>
 </resources>
