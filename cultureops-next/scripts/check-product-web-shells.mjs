@@ -36,7 +36,12 @@ const greenTechHtmlPath = new URL("web/greentech/index.html", root);
 const greenTechCssPath = new URL("web/greentech/greentech.css", root);
 assert.ok(existsSync(greenTechCssPath), "GreenTech page styles must be served from a cacheable external stylesheet");
 const greenTechHtml = readFileSync(greenTechHtmlPath, "utf8");
+const mycologyHtml = readFileSync(new URL("web/mycology/index.html", root), "utf8");
 assert.match(greenTechHtml, /href="greentech\.css(?:\?[^"]*)?"/, "GreenTech must load its external page stylesheet");
+assert.match(greenTechHtml, /brand-lockup[^>]+width="1024" height="369"/,
+  "GreenTech brand imagery must reserve its intrinsic aspect ratio");
+assert.match(mycologyHtml, /brand-lockup[^>]+width="1024" height="369"/,
+  "Mycology brand imagery must reserve its intrinsic aspect ratio");
 assert.doesNotMatch(greenTechHtml, /<style(?:\s|>)/i, "GreenTech must not keep a large inline style block");
 assert.doesNotMatch(greenTechHtml, /\sstyle\s*=/i, "GreenTech must not require inline style attributes");
 assert.match(greenTechHtml, /style-src 'self'; style-src-attr 'none'/, "GreenTech CSP must reject inline styles");
