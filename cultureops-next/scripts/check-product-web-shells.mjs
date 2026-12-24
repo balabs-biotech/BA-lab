@@ -38,7 +38,7 @@ assert.match(brandCss, /--bal-blue-light:\s*#9cc5d9/i,
   "the shared brand must provide a readable blue accent for small text");
 assert.match(brandCss, /--workspace-accent:\s*var\(--bal-blue-light\)/,
   "Laboratory must use the contrast-safe blue accent");
-const brandColor = (token) => brandCss.match(new RegExp(`${token}:\\\\s*(#[0-9a-f]{6})`, "i"))?.[1];
+const brandColor = (token) => brandCss.match(new RegExp(`${token}:\\s*(#[0-9a-f]{6})`, "i"))?.[1];
 const luminance = (hex) => {
   const channels = [1, 3, 5].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255);
   const linear = channels.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
