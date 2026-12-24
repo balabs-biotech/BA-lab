@@ -15,9 +15,9 @@
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { min-width: 320px; min-height: 100vh; margin: 0; color: var(--ivory); background: var(--ink); }
+body { min-width: 320px; min-height: 100vh; min-height: 100dvh; margin: 0; color: var(--ivory); background: var(--ink); }
 a { color: inherit; }
-.app-frame { min-height: 100vh; }
+.app-frame { min-height: 100vh; min-height: 100dvh; }
 .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 5; display: flex; width: 244px; flex-direction: column; padding: 26px 18px 18px; border-right: 1px solid var(--line); background: #0e1618; }
 .brand { display: flex; align-items: center; gap: 12px; padding: 0 8px; text-decoration: none; }
 .brand img { width: 37px; height: 37px; }
@@ -39,7 +39,7 @@ a { color: inherit; }
 .sidebar-bottom { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 14px 9px 2px; border-top: 1px solid var(--line); color: var(--muted); font-size: 9px; }
 .connection-dot, .connection-state i { width: 6px; height: 6px; border-radius: 50%; background: var(--copper); }
 .sidebar-version { margin-left: auto; color: #64716a; font-size: 8px; letter-spacing: .1em; }
-.app-main { min-height: 100vh; margin-left: 244px; }
+.app-main { min-height: 100vh; min-height: 100dvh; margin-left: 244px; }
 .topbar { position: sticky; top: 0; z-index: 4; display: flex; min-height: 58px; align-items: center; justify-content: space-between; gap: 16px; padding: 0 clamp(22px, 4vw, 58px); border-bottom: 1px solid var(--line); background: rgba(11,17,20,.94); backdrop-filter: blur(14px); }
 .breadcrumb { display: flex; flex-wrap: wrap; gap: 10px; color: #748079; font-size: 9px; font-weight: 650; letter-spacing: .13em; }
 .breadcrumb strong { color: var(--product-accent-strong); }
