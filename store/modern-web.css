@@ -53,3 +53,8 @@ body.store-page{min-width:320px}
 
 /* Decorative intro is retained in source but must never block the page or its controls. */
 .store-page #biologicalIntro[hidden]{display:none!important}
+
+
+/* Store navigation must remain readable after the mobile layout rules. */
+.store-page .store-nav a{font-size:13px!important;letter-spacing:.035em}
+@media(max-width:700px){.store-page .store-nav a{font-size:12px!important}}
