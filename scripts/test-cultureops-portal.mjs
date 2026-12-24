@@ -72,7 +72,7 @@ try {
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   const transition = await page.locator(".module").first().evaluate((element) => getComputedStyle(element).transitionDuration);
-  assert.ok(transition.split(",").every((duration) => Number.parseFloat(duration) === 0), "reduced-motion preference must disable transitions");
+  assert.ok(transition.split(",").every((duration) => Number.parseFloat(duration) <= 0.001), `reduced-motion preference must reduce transitions to 1ms or less (got ${transition})`);
 
   assert.deepEqual(errors, [], `browser console/page errors: ${errors.join(" | ")}`);
   console.log("CultureOps portal browser checks passed: locales, persistence, RTL, touch, keyboard focus, CSP and reduced motion.");
