@@ -151,4 +151,17 @@
     <string name="field_notes_filter_manual">Direct entry</string>
     <string name="field_notes_filter_external">External assistant</string>
     <string name="field_notes_filtered_empty">No observations match these filters.</string>
+    <string name="timeline_intro">A site-based timeline combining field reports and weather estimates while keeping their sources distinct.</string>
+    <string name="timeline_load">Load the last 30 days of timeline</string>
+    <string name="timeline_loading">Loading available field reports and estimates…</string>
+    <string name="timeline_title">Environmental timeline</string>
+    <string name="timeline_empty">No dated items are available for this site.</string>
+    <string name="timeline_count">%1$d item(s) in the timeline.</string>
+    <string name="timeline_partial">Some sources are unavailable; successfully loaded items remain visible.</string>
+    <string name="timeline_failed">The timeline is unavailable. Check connection and permissions.</string>
+    <string name="timeline_weather_no_coordinates">No weather estimate: this site has no confirmed coordinates.</string>
+    <string name="timeline_manual">Entered directly by the user</string>
+    <string name="timeline_external">Prepared with an external assistant and confirmed by the user</string>
+    <string name="timeline_weather_source">NASA POWER gridded weather estimate</string>
+    <string name="timeline_recorded_date">Recording date shown because observation date is unknown.</string>
 </resources>
