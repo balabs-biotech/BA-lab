@@ -1033,7 +1033,7 @@ body>.chapter-rail.neural-rail .neural-node.is-active .neural-node-core{
   display:block!important;width:100%!important;height:auto!important;max-height:none!important;
   object-fit:contain!important;
 }
-#app.balabs-ui .foot-home-copy{display:none!important}
+
 @media(max-width:760px){
   #app.balabs-ui>.top .brand-lockup{width:clamp(185px,42vw,260px)!important;max-width:54vw!important}
   #app.balabs-ui>.top .brand-location{font-size:7px!important}
@@ -1071,7 +1071,7 @@ body>.chapter-rail.neural-rail .neural-node.is-active .neural-node-core{
  display:block!important;width:100%!important;height:auto!important;max-height:none!important;
  aspect-ratio:960/346!important;flex:0 0 auto!important;object-fit:contain!important;
 }
-#app.balabs-ui .foot-home-copy{display:none!important}
+
 @media(max-width:760px){
  #app.balabs-ui>.top .brand-lockup{width:clamp(190px,48vw,260px)!important;max-width:55vw!important;flex-basis:auto!important}
  #app.balabs-ui>.top .brand-location{font-size:7px!important}
