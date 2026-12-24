@@ -147,4 +147,41 @@ assert.throws(() => parseGreenTechAssistantImport(JSON.stringify({
   assert.equal(parseGreenTechAssistantImport(integralDecimalVersion).version, 2);
 }
 
+
+
+{
+  const draft = parseGreenTechAssistantImport(JSON.stringify({
+    schema: valid.schema, version: 2,
+    sites: [{ code: "NEW-01", name: "Nouvelle ferme" }],
+    field_notes: [
+      { site_code: "NEW-01", title: "Note nouvelle", description: "Observation" },
+      { site_code: "EXISTING-01", title: "Note existante", description: "Observation" },
+    ],
+  }));
+  const { validateGreenTechAssistantReferences } = await import("../apps/web/greentech/assistant-import.mjs");
+  assert.deepEqual(validateGreenTechAssistantReferences(draft, [
+    { code: "EXISTING-01", name: "Ferme existante" },
+  ]), []);
+}
+
+{
+  const { validateGreenTechAssistantReferences } = await import("../apps/web/greentech/assistant-import.mjs");
+  const unknown = parseGreenTechAssistantImport(JSON.stringify({
+    schema: valid.schema, version: 2, sites: [],
+    field_notes: [{ site_code: "MISSING-01", title: "Note", description: "Observation" }],
+  }));
+  assert.deepEqual(validateGreenTechAssistantReferences(unknown, []), [
+    { type: "unknown_site_reference", code: "MISSING-01" },
+  ]);
+
+  const collision = parseGreenTechAssistantImport(JSON.stringify({
+    schema: valid.schema, version: 2,
+    sites: [{ code: "EXISTING-01", name: "Autre ferme" }],
+    field_notes: [{ site_code: "EXISTING-01", title: "Note", description: "Observation" }],
+  }));
+  assert.deepEqual(validateGreenTechAssistantReferences(collision, [
+    { code: "EXISTING-01", name: "Ferme existante" },
+  ]), [{ type: "site_code_collision", code: "EXISTING-01" }]);
+}
+
 console.log("GreenTech external-LLM JSON import contract verified.");
