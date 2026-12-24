@@ -2,6 +2,7 @@ package com.balabs.cultureops.greentech
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GreenTechEnvironmentalTimelineTest {
@@ -116,6 +117,15 @@ class GreenTechEnvironmentalTimelineTest {
         )
 
         assertEquals(0, entries.size)
+    }
+
+
+    @Test
+    fun trustedCopernicusBrowserLinkRequiresExactHttpsOriginWithoutCredentials() {
+        assertTrue(isTrustedCopernicusBrowserUrl("https://browser.dataspace.copernicus.eu/?id=scene"))
+        assertFalse(isTrustedCopernicusBrowserUrl("http://browser.dataspace.copernicus.eu/"))
+        assertFalse(isTrustedCopernicusBrowserUrl("https://browser.dataspace.copernicus.eu.attacker.example/scene"))
+        assertFalse(isTrustedCopernicusBrowserUrl("https://attacker@browser.dataspace.copernicus.eu/scene"))
     }
 
 }
