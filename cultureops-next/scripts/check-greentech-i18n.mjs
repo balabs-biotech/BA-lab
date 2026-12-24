@@ -8,6 +8,9 @@ function harness(savedLocale = null, navigatorLanguage = "fr-FR") {
     listener: null,
     addEventListener(type, listener) { if (type === "change") this.listener = listener; },
   };
+  const ariaNodes = [
+    { dataset: { i18nAria: "language.selectAriaLabel" }, attributes: {} , setAttribute(name, value) { this.attributes[name] = value; } },
+  ];
   const nodes = [
     { dataset: { i18n: "nav.sites" }, textContent: "" },
     { dataset: { i18n: "guide.title" }, textContent: "" },
@@ -17,7 +20,7 @@ function harness(savedLocale = null, navigatorLanguage = "fr-FR") {
     documentElement: { lang: "", dir: "" },
     querySelectorAll(query) {
       if (query === "[data-i18n]") return nodes;
-      if (query === "[data-i18n-aria]") return [];
+      if (query === "[data-i18n-aria]") return ariaNodes;
       return [];
     },
     querySelector(query) { return query === "#language-select" ? selector : null; },
@@ -26,7 +29,7 @@ function harness(savedLocale = null, navigatorLanguage = "fr-FR") {
     getItem(key) { return savedLocale ?? values.get(key) ?? null; },
     setItem(key, value) { values.set(key, value); },
   };
-  return { documentRef, storage, selector, nodes, values, locale: navigatorLanguage };
+  return { documentRef, storage, selector, nodes, ariaNodes, values, locale: navigatorLanguage };
 }
 
 const first = harness();
@@ -36,6 +39,7 @@ const i18n = createGreenTechI18n({
 assert.equal(i18n.locale, "fr", "French is the default for unsupported browser languages");
 assert.equal(first.nodes[0].textContent, "Exploitations", "French navigation text is applied on startup");
 assert.equal(first.selector.value, "fr", "the selector reflects the active locale");
+assert.equal(first.ariaNodes[0].attributes["aria-label"], "Choisir la langue", "the language selector has a French accessible name");
 assert.equal(i18n.t("nav.overview"), "Accueil", "French primary navigation names the home destination");
 assert.equal(i18n.t("nav.sites"), "Exploitations", "French primary navigation names farms");
 assert.equal(i18n.t("nav.weather"), "Climat", "French primary navigation names climate");
@@ -45,6 +49,7 @@ assert.equal(i18n.t("nav.satellite"), "Végétation", "French primary navigation
 assert.equal(i18n.setLocale("en"), true, "English can be selected");
 assert.equal(first.documentRef.documentElement.lang, "en", "the document language follows the selection");
 assert.equal(first.documentRef.documentElement.dir, "ltr", "English uses left-to-right layout");
+assert.equal(first.ariaNodes[0].attributes["aria-label"], "Choose language", "the language selector has an English accessible name");
 assert.equal(first.nodes[0].textContent, "Farms", "navigation text changes to English");
 assert.equal(i18n.t("nav.overview"), "Home", "English primary navigation names the home destination");
 assert.equal(i18n.t("nav.sites"), "Farms", "English primary navigation names farms");
@@ -56,6 +61,7 @@ assert.equal(first.values.get("cultureops.greentech.locale"), "en", "the selecte
 assert.equal(i18n.setLocale("ar"), true, "Arabic can be selected");
 assert.equal(first.documentRef.documentElement.lang, "ar", "Arabic language metadata is applied");
 assert.equal(first.documentRef.documentElement.dir, "rtl", "Arabic enables right-to-left layout");
+assert.equal(first.ariaNodes[0].attributes["aria-label"], "اختيار اللغة", "the language selector has an Arabic accessible name");
 assert.equal(i18n.t("nav.overview"), "الرئيسية", "Arabic primary navigation names the home destination");
 assert.equal(i18n.t("nav.sites"), "الاستغلاليات", "Arabic primary navigation names farms");
 assert.equal(i18n.t("nav.weather"), "المناخ", "Arabic primary navigation names climate");
