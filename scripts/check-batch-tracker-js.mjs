@@ -208,7 +208,7 @@ console.log("✓ AgriTech plant records are separate from mycology/laboratory cu
 
 
 if(!root.includes("<title>CultureOps Next — BA Labs</title>"))throw new Error("CultureOps Next portal title missing");
-for(const route of ['href="greentech/"','href="batch-tracker/mycology/"'])if(!root.includes(route))throw new Error("CultureOps Next portal route missing: "+route);
+for(const route of ['href="greentech/"','href="mycology/"'])if(!root.includes(route))throw new Error("CultureOps Next portal route missing: "+route);
 if(root.includes('href="batch-tracker/green-tech/"')||root.includes('href="batch-tracker/mycology/"')||root.includes('href="batch-tracker/laboratory/"'))throw new Error("Legacy workspace route is linked from the new portal");
 for(const lang of ['value="fr"','value="en"','value="pt"','value="ar"'])if(!root.includes(lang))throw new Error("CultureOps Next portal language option missing: "+lang);
 console.log("✓ CultureOps Next portal routes, legacy-route isolation and four language options verified");
