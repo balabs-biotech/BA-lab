@@ -1349,3 +1349,33 @@ body>.chapter-rail.neural-rail .neural-node.is-active .neural-node-core{
 #app.balabs-ui .value-item :is(a,button){
   color:#e1b86d!important;
 }
+
+
+/* Final header lockup override — keep the horizontal supplied mark and location legible. */
+#app.balabs-ui>header.top .brand-lockup{
+  display:flex!important;flex-direction:row!important;align-items:center!important;
+  justify-content:flex-start!important;gap:12px!important;
+  width:auto!important;min-width:0!important;max-width:min(430px,70vw)!important;
+  padding:7px 12px!important;background:linear-gradient(135deg,#102b49,#071b36)!important;
+  border:1px solid rgba(225,184,109,.52)!important;border-radius:5px!important;
+}
+#app.balabs-ui>header.top .brand-logo{
+  display:block!important;width:clamp(190px,22vw,270px)!important;height:auto!important;
+  max-height:none!important;min-width:0!important;flex:0 1 auto!important;
+  background:transparent!important;object-fit:contain!important;
+}
+#app.balabs-ui>header.top .brand-location{
+  display:block!important;flex:0 0 auto!important;white-space:nowrap!important;
+  color:#e1b86d!important;font:700 11px/1.35 Inter,system-ui,sans-serif!important;
+  letter-spacing:.12em!important;
+}
+@media(max-width:760px){
+ #app.balabs-ui>header.top .brand-lockup{gap:8px!important;max-width:88vw!important;padding:6px 8px!important}
+ #app.balabs-ui>header.top .brand-logo{width:clamp(160px,48vw,220px)!important}
+ #app.balabs-ui>header.top .brand-location{font-size:9px!important;letter-spacing:.08em!important}
+}
+@media(max-width:390px){
+ #app.balabs-ui>header.top .brand-lockup{gap:6px!important;padding:5px 6px!important}
+ #app.balabs-ui>header.top .brand-logo{width:clamp(145px,45vw,180px)!important}
+ #app.balabs-ui>header.top .brand-location{font-size:8px!important;letter-spacing:.04em!important}
+}
