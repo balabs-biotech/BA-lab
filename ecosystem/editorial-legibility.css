@@ -46,3 +46,39 @@ html,body,#app.balabs-ui{font-family:ui-sans-serif,system-ui,-apple-system,Blink
  #app.balabs-ui .store-bridge-index{font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){#app.balabs-ui .editorial-store *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+/* High-specificity overrides for legacy rules that previously forced tiny type. */
+#app.balabs-ui>.site-nav>a:not([hidden]){font-size:13px!important;line-height:1.35!important;letter-spacing:.035em!important}
+#app.balabs-ui>main .experience-page .hero p,
+#app.balabs-ui>main .experience-page .editorial-work .work-card>p,
+#app.balabs-ui>main .experience-page .editorial-feature p,
+#app.balabs-ui>main .experience-page .editorial-about p,
+#app.balabs-ui>main .experience-page .editorial-method p,
+#app.balabs-ui>main .experience-page .field-atlas p,
+#app.balabs-ui>main .experience-page .universe-bridge p,
+#app.balabs-ui>main .experience-page .editorial-store p{font-size:16px!important;line-height:1.72!important;max-width:64ch!important}
+#app.balabs-ui>main .experience-page .editorial-work .work-card h3{font-size:clamp(20px,1.65vw,25px)!important;line-height:1.2!important}
+#app.balabs-ui>main .experience-page .editorial-method .method-trigger p{font-size:15px!important;line-height:1.65!important}
+#app.balabs-ui>main .experience-page .editorial-method .method-detail>p,
+#app.balabs-ui>main .experience-page .editorial-method .method-output p{font-size:15px!important;line-height:1.75!important}
+#app.balabs-ui>main .experience-page .editorial-about h2,
+#app.balabs-ui>main .experience-page .editorial-feature h2,
+#app.balabs-ui>main .experience-page .editorial-method h2,
+#app.balabs-ui>main .experience-page .editorial-store h2{font-size:clamp(34px,4.2vw,58px)!important;line-height:1.08!important;letter-spacing:-.04em!important}
+#app.balabs-ui .editorial-store [data-value-lang]{display:none!important}
+html[lang="fr"] #app.balabs-ui .editorial-store [data-value-lang="fr"],
+html[lang="en"] #app.balabs-ui .editorial-store [data-value-lang="en"],
+html[lang="ar"] #app.balabs-ui .editorial-store [data-value-lang="ar"],
+html[lang="pt"] #app.balabs-ui .editorial-store [data-value-lang="pt"]{display:inline!important}
+#app.balabs-ui .editorial-store .hero-action-primary{font-size:14px!important;min-height:48px!important}
+@media(max-width:700px){
+ #app.balabs-ui>.site-nav>a:not([hidden]){font-size:12px!important}
+ #app.balabs-ui>main .experience-page .hero p,
+ #app.balabs-ui>main .experience-page .editorial-work .work-card>p,
+ #app.balabs-ui>main .experience-page .editorial-feature p,
+ #app.balabs-ui>main .experience-page .editorial-about p,
+ #app.balabs-ui>main .experience-page .editorial-method p,
+ #app.balabs-ui>main .experience-page .field-atlas p,
+ #app.balabs-ui>main .experience-page .universe-bridge p,
+ #app.balabs-ui>main .experience-page .editorial-store p{font-size:15px!important;line-height:1.68!important}
+}
