@@ -79,7 +79,7 @@ assert.ok(legalPages.every(page => !page.includes('../ecosystem/assets/bal-mark.
 assert.ok(css.includes('.legal-content') && css.includes('.store-hero') && css.includes('.product-card'), 'Storefront and legal page styling must be present');
 assert.ok(css.includes(':focus-visible') && css.includes('outline:2px solid #e1b86d'), 'Storefront keyboard focus must use the BAL gold accent');
 assert.ok(ecosystem.includes('href="../store/index.html"') && ecosystem.includes('navStore:"Boutique"') && ecosystem.includes('navStore:"Store"') && ecosystem.includes('navStore:"المتجر"') && ecosystem.includes('navStore:"Loja"'), 'The ecosystem navigation must link to the storefront in all four languages');
-assert.ok(html.includes('href="../ecosystem/index.html#a-propos"') && !html.includes('ecosystem/index.html#contact'), 'The storefront CTA must use an existing ecosystem destination, never a dead contact anchor');
+assert.ok(html.includes('href="../ecosystem/index.html#universe" class="cta-arrow"') && html.includes('data-i18n="ctaLink"') && !html.includes('ecosystem/index.html#contact'), 'The storefront CTA must lead to the existing ecosystem explorer, never a dead contact anchor');
 console.log('Storefront regression checks passed: 32 references, four languages, availability gating, cart, custom enquiry workspace, Supabase-first intake gate, legal pages and reduced-motion support.');
 assert.equal((html.match(/id="copyRequest"/g)||[]).length,1,'Request copy action must have one unique DOM id');
 assert.ok(js.includes('STORE_ORDER_URL') && js.includes('STORE_ORDER_ENABLED=false'), 'Order endpoint must remain gated until deployment');
