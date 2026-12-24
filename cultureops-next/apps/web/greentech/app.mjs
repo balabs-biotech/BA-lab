@@ -50,6 +50,11 @@ let auth;
 let validatedAssistantImport = null;
 let currentFieldNotes = [];
 let timelineRequest = 0;
+let satelliteRequest = 0;
+let ndviRequest = 0;
+let ndviObjectUrl = "";
+let currentSatelliteSiteId = "";
+let currentSatelliteScenes = [];
 
 function clearWorkspace() {
   nodes.siteStatus.textContent = i18n.t("sites.login");
@@ -328,8 +333,8 @@ async function refreshFieldNotes(locationId) {
   }
 }
 
-function renderEnvironmentalTimeline({ fieldNotes = [], weatherObservations = [] } = {}) {
-  const entries = buildGreenTechEnvironmentalTimeline({ fieldNotes, weatherObservations });
+function renderEnvironmentalTimeline({ fieldNotes = [], weatherObservations = [], satelliteScenes = [] } = {}) {
+  const entries = buildGreenTechEnvironmentalTimeline({ fieldNotes, weatherObservations, satelliteScenes });
   nodes.timelineList.replaceChildren();
   if (!entries.length) {
     nodes.timelineList.append(el("p", "", i18n.t("timeline.empty")));
@@ -393,7 +398,8 @@ async function loadEnvironmentalTimeline(locationId) {
   if (request !== timelineRequest || locationId !== nodes.timelineSite.value || !activeOrganizationId) return;
   const fieldNotes = notesResult.status === "fulfilled" ? notesResult.value : [];
   const weatherObservations = weatherResult.status === "fulfilled" ? weatherResult.value.observations : [];
-  renderEnvironmentalTimeline({ fieldNotes, weatherObservations });
+  const satelliteScenes = currentSatelliteSiteId === locationId ? currentSatelliteScenes : [];
+  renderEnvironmentalTimeline({ fieldNotes, weatherObservations, satelliteScenes });
   if (locationId === selectedSiteId && weatherResult.status === "fulfilled") {
     renderWeather(weatherObservations);
     const weather = weatherResult.value;
@@ -496,6 +502,8 @@ async function loadSatelliteScenes() {
   nodes.satelliteSearch.disabled = true;
   nodes.satelliteStatus.textContent = i18n.t("satellite.searching")
   nodes.satelliteScenes.replaceChildren();
+  currentSatelliteSiteId = "";
+  currentSatelliteScenes = [];
   try {
     const catalogue = await data.searchSatellite(siteId, {
       startDate: nodes.satelliteStart.value,
@@ -505,7 +513,10 @@ async function loadSatelliteScenes() {
       limit: 10,
     });
     if (request !== satelliteRequest || siteId !== nodes.satelliteSite.value) return;
+    currentSatelliteSiteId = siteId;
+    currentSatelliteScenes = catalogue.scenes;
     nodes.satelliteStatus.textContent = i18n.t("satellite.count", { count: catalogue.scenes_found, cloud: catalogue.max_cloud_cover_percent });
+    if (nodes.timelineSite.value === siteId) void loadEnvironmentalTimeline(siteId);
     if (!catalogue.scenes.length) {
       nodes.satelliteScenes.append(el("p", "", i18n.t("satellite.empty")));
       return;
