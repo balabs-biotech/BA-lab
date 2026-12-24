@@ -498,6 +498,8 @@ async function loadEnvironmentalTimeline(locationId) {
   const request = ++timelineRequest;
   const site = sites.find((item) => item.id === locationId);
   if (!site || !activeOrganizationId) return;
+  nodes.timelineStatus.setAttribute("role", "status");
+  nodes.timelineStatus.setAttribute("aria-live", "polite");
   nodes.timelineStatus.textContent = i18n.t("timeline.loading");
   nodes.timelineLoad.disabled = true;
   const noteTask = data.loadFieldNotes(activeOrganizationId, locationId);
@@ -522,8 +524,13 @@ async function loadEnvironmentalTimeline(locationId) {
         refresh: weather.refresh?.cached ? i18n.t("weather.refresh.cached") : i18n.t("weather.refresh.done"),
       });
   }
-  nodes.timelineStatus.textContent = notesResult.status === "rejected" || weatherResult.status === "rejected"
-    ? i18n.t("timeline.partial") : "";
+  const hasSourceError = notesResult.status === "rejected" || weatherResult.status === "rejected";
+  nodes.timelineStatus.textContent = hasSourceError ? i18n.t("timeline.partial") : "";
+  if (hasSourceError) {
+    nodes.timelineStatus.setAttribute("role", "alert");
+    nodes.timelineStatus.setAttribute("aria-live", "assertive");
+    nodes.timelineStatus.focus();
+  }
   nodes.timelineLoad.disabled = false;
 }
 
@@ -566,6 +573,8 @@ async function loadWeather(siteId) {
   const site = sites.find(item => item.id === siteId);
   if (!site || site.latitude === null || site.longitude === null) return;
   const request = ++weatherRequest;
+  nodes.weatherStatus.setAttribute("role", "status");
+  nodes.weatherStatus.setAttribute("aria-live", "polite");
   nodes.weatherStatus.textContent = i18n.t("weather.loading");
   nodes.weatherLoad.disabled = true;
   try {
@@ -584,7 +593,10 @@ async function loadWeather(siteId) {
     }
   } catch {
     if (request !== weatherRequest) return;
+    nodes.weatherStatus.setAttribute("role", "alert");
+    nodes.weatherStatus.setAttribute("aria-live", "assertive");
     nodes.weatherStatus.textContent = i18n.t("weather.error");
+    nodes.weatherStatus.focus();
     nodes.weatherResults.replaceChildren();
     nodes.observationMetric.textContent = "—";
   } finally {
