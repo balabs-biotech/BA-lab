@@ -56,6 +56,21 @@ let ndviObjectUrl = "";
 let currentSatelliteSiteId = "";
 let currentSatelliteScenes = [];
 
+function syncSiteSelectors(locationId) {
+  const site = sites.find((item) => item.id === locationId);
+  if (!site) return null;
+  const mapped = site.latitude !== null && site.longitude !== null &&
+    Number.isFinite(Number(site.latitude)) && Number.isFinite(Number(site.longitude));
+  nodes.fieldNoteSite.value = locationId;
+  nodes.timelineSite.value = locationId;
+  nodes.weatherSite.value = mapped ? locationId : "";
+  nodes.satelliteSite.value = mapped ? locationId : "";
+  selectedSiteId = mapped ? locationId : "";
+  nodes.weatherLoad.disabled = !mapped;
+  nodes.satelliteSearch.disabled = !mapped;
+  return site;
+}
+
 function clearWorkspace() {
   nodes.siteStatus.textContent = i18n.t("sites.login");
   nodes.siteList.replaceChildren();
@@ -139,6 +154,8 @@ function renderAuth(state) {
 }
 
 function renderSites(records) {
+  const previousSiteId = [nodes.timelineSite.value, nodes.fieldNoteSite.value, selectedSiteId]
+    .find((id) => id && records.some((site) => site.id === id)) || "";
   sites = records;
   nodes.siteMetric.textContent = String(records.length);
   nodes.siteStatus.textContent = records.length
@@ -164,10 +181,9 @@ function renderSites(records) {
     choose.type = "button";
     choose.disabled = !mapped;
     choose.addEventListener("click", () => {
-      nodes.weatherSite.value = site.id;
-      nodes.satelliteSite.value = site.id;
-      selectedSiteId = site.id;
-      void loadWeather(site.id);
+      syncSiteSelectors(site.id);
+      void refreshFieldNotes(site.id);
+      void loadEnvironmentalTimeline(site.id);
       $("#observations").scrollIntoView({ behavior: "smooth", block: "start" });
     });
     const coordinateToggle = el("button", "", mapped ? i18n.t("site.editCoordinates") : i18n.t("site.addCoordinates"));
@@ -242,24 +258,26 @@ function renderSites(records) {
       ? i18n.t("workspace.loaded")
       : i18n.t("sites.addFirst")),
   );
-  selectedSiteId = firstMappable;
+  const activeSiteId = previousSiteId || firstMappable || records[0]?.id || "";
   nodes.fieldNoteSite.disabled = records.length === 0;
-  nodes.fieldNoteSite.value = records[0]?.id || "";
-  if (records[0]?.id) void refreshFieldNotes(records[0].id);
-  else { fieldNoteRequest++; nodes.fieldNoteList.replaceChildren(); nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.empty"); }
-  nodes.weatherSite.value = firstMappable;
+  nodes.timelineSite.disabled = !activeSiteId;
+  nodes.timelineLoad.disabled = !activeSiteId;
   nodes.weatherSite.disabled = !firstMappable;
-  nodes.weatherLoad.disabled = !firstMappable;
-  nodes.satelliteSite.value = firstMappable;
   nodes.satelliteSite.disabled = !firstMappable;
-  nodes.satelliteSearch.disabled = !firstMappable;
-  const timelineSiteId = firstMappable || records[0]?.id || "";
-  nodes.timelineSite.value = timelineSiteId;
-  nodes.timelineSite.disabled = !timelineSiteId;
-  nodes.timelineLoad.disabled = !timelineSiteId;
-  if (timelineSiteId) void loadEnvironmentalTimeline(timelineSiteId);
-  else if (firstMappable) void loadWeather(firstMappable);
-  else nodes.weatherStatus.textContent = records.length
+  if (activeSiteId) {
+    syncSiteSelectors(activeSiteId);
+    void refreshFieldNotes(activeSiteId);
+    void loadEnvironmentalTimeline(activeSiteId);
+  } else {
+    fieldNoteRequest++;
+    timelineRequest++;
+    nodes.fieldNoteList.replaceChildren();
+    nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.empty");
+    nodes.timelineList.replaceChildren();
+    nodes.timelineStatus.textContent = i18n.t("timeline.empty");
+    selectedSiteId = "";
+  }
+  if (!firstMappable) nodes.weatherStatus.textContent = records.length
     ? i18n.t("sites.noCoordinates")
     : i18n.t("sites.addFirst");
 }
@@ -754,8 +772,17 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
 
 
   nodes.fieldNoteSite.addEventListener("change", () => {
-    if (nodes.fieldNoteSite.value) void refreshFieldNotes(nodes.fieldNoteSite.value);
-    else { fieldNoteRequest++; currentFieldNotes = []; nodes.fieldNoteList.replaceChildren(); nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.empty"); }
+    const siteId = nodes.fieldNoteSite.value;
+    if (siteId) {
+      syncSiteSelectors(siteId);
+      void refreshFieldNotes(siteId);
+      void loadEnvironmentalTimeline(siteId);
+    } else {
+      fieldNoteRequest++;
+      currentFieldNotes = [];
+      nodes.fieldNoteList.replaceChildren();
+      nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.empty");
+    }
   });
   nodes.fieldNoteFilterCategory.addEventListener("change", () => renderFieldNotes());
   nodes.fieldNoteFilterOrigin.addEventListener("change", () => renderFieldNotes());
@@ -788,35 +815,40 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
   });
 
   nodes.weatherSite.addEventListener("change", () => {
-    selectedSiteId = nodes.weatherSite.value;
-    nodes.weatherLoad.disabled = !selectedSiteId;
-    if (selectedSiteId && selectedSiteId === nodes.timelineSite.value) {
-      void loadEnvironmentalTimeline(selectedSiteId);
-    } else if (selectedSiteId) {
-      void loadWeather(selectedSiteId);
-    }
+    const siteId = nodes.weatherSite.value;
+    if (!siteId) return;
+    syncSiteSelectors(siteId);
+    void loadEnvironmentalTimeline(siteId);
   });
   nodes.weatherLoad.addEventListener("click", () => {
-    if (selectedSiteId && selectedSiteId === nodes.timelineSite.value) {
-      void loadEnvironmentalTimeline(selectedSiteId);
-    } else if (selectedSiteId) {
-      void loadWeather(selectedSiteId);
-    }
+    if (selectedSiteId) void loadEnvironmentalTimeline(selectedSiteId);
   });
   nodes.timelineSite.addEventListener("change", () => {
-    if (nodes.timelineSite.value) void loadEnvironmentalTimeline(nodes.timelineSite.value);
+    const siteId = nodes.timelineSite.value;
+    if (!siteId) return;
+    syncSiteSelectors(siteId);
+    void refreshFieldNotes(siteId);
+    void loadEnvironmentalTimeline(siteId);
   });
   nodes.timelineLoad.addEventListener("click", () => {
     if (nodes.timelineSite.value) void loadEnvironmentalTimeline(nodes.timelineSite.value);
   });
   nodes.satelliteSearch.addEventListener("click", () => void loadSatelliteScenes());
   nodes.satelliteSite.addEventListener("change", () => {
+    const siteId = nodes.satelliteSite.value;
+    if (!siteId) return;
+    syncSiteSelectors(siteId);
+    satelliteRequest++;
+    currentSatelliteSiteId = "";
+    currentSatelliteScenes = [];
     nodes.satelliteScenes.replaceChildren();
     nodes.satelliteStatus.textContent = i18n.t("satellite.select");
-    nodes.satelliteSearch.disabled = !nodes.satelliteSite.value;
     nodes.ndviOutput.replaceChildren();
     if (ndviObjectUrl) URL.revokeObjectURL(ndviObjectUrl);
     ndviObjectUrl = "";
+    ndviRequest++;
+    void refreshFieldNotes(siteId);
+    void loadEnvironmentalTimeline(siteId);
   });
 
   void auth.initialize().catch(() => renderAuth({
