@@ -167,4 +167,5 @@
     <string name="timeline_satellite_source">Résultat du catalogue Copernicus · Sentinel-2</string>
     <string name="timeline_satellite_not_persisted">Résultat temporaire de recherche · non enregistré dans le journal.</string>
     <string name="timeline_open_scene">Ouvrir la scène dans Copernicus</string>
+    <string name="timeline_acquisition_date_only">Date d’acquisition uniquement · heure non fournie.</string>
 </resources>
