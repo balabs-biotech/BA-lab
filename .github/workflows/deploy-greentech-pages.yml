@@ -1,4 +1,4 @@
-name: Request GreenTech publication on GitHub Pages
+name: Request publication of the GreenTech app
 
 on:
   push:
@@ -22,10 +22,10 @@ jobs:
   request-publication:
     runs-on: ubuntu-latest
     steps:
-      - name: Request the canonical Pages deployment from main
+      - name: Request the combined Ecosystem and GreenTech Pages deployment
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           gh workflow run deploy-pages.yml --ref main --repo "$GH_REPO"
-          echo "Requested the main-branch Pages workflow. It assembles the existing BA Labs website with the latest GreenTech source."
+          echo "Requested the main-branch Pages workflow. It preserves /ecosystem (public BA Labs website), / (CultureOps portal), and /greentech (GreenTech application)."
