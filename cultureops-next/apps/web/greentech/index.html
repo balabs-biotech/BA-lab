@@ -161,6 +161,18 @@
     @media(max-width:640px){.field-journal form{grid-template-columns:1fr}.field-journal form label:nth-last-of-type(1){grid-column:auto}}
 
 
+    /* Workspace navigation: one focused panel at a time, without a long stacked page. */
+    html[data-product="greentech"] .workspace-panel[hidden] { display: none !important; }
+    html[data-product="greentech"] .workspace-panel:not([hidden]) { margin-top: 0; }
+    html[data-product="greentech"] #main-content > .workspace-panel {
+      max-width: 100%;
+      min-width: 0;
+    }
+    @media (min-width: 1100px) {
+      html[data-product="greentech"] #main-content > .workspace-panel:not([hidden]) {
+        grid-column: 1 / -1;
+      }
+    }
     /* GreenTech desktop: use the available width instead of stacking every workspace. */
     @media (min-width: 1100px) {
       html[data-product="greentech"] #main-content {
