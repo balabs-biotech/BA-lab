@@ -29,6 +29,11 @@ assert.ok(!css.includes('--lime:#e1b86d;--bio:#16a6c6'));
 assert.ok(!css.includes('BAL complete identity pass'));
 assert.ok(legacyStyles.every(sheet=>!/#111b1d|#263b38|#b96b4d|#d1d0c5|#f2f1e9|#9baea4|#40534d/i.test(sheet)));
 const inheritedGreenTokens=['#8fa79a','#a6b9a4','#9aafa2','#9aab9c','#b8c4b8','#6d8978','#a9b9a6','#9eb5a4','#142321','#a4b5a8','#52645d','#52665d','#465650','#18302c','#263e39','#263d2fe8','#9ec57d22','#3e4b44','#647b62','#879d8c','#1b2926','#1a2926','#20332f','#1d302c','#e3e5dc','#e2e4db'];
+const retiredWarmTokens=['#53665d','#314e54','#14272e','#263b3b','#1a343b','#36535a','#203a40','#3a5659','#d58d61','#c18b67','#d6a087','#e0a16b'];
+assert.ok(legacyStyles.every(sheet=>retiredWarmTokens.every(token=>!sheet.toLowerCase().includes(token))),
+  'Loaded site stylesheets must not retain retired green-gray and terracotta accents');
+assert.ok(html.includes('./site-base.css?v=8') && html.includes('./site-overrides.css?v=13'),
+  'Palette-cleaned stylesheets must use refreshed cache versions');
 assert.ok(legacyStyles.every(sheet=>inheritedGreenTokens.every(token=>!sheet.toLowerCase().includes(token))),
   'Loaded site stylesheets must not retain the retired green-gray palette');
 assert.ok(!/#111b1d|#263b38|#b96b4d|#d1d0c5|#f2f1e9|#9baea4|#40534d/i.test(html));
