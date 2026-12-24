@@ -322,6 +322,12 @@ assert.match(androidSessionHandler, /environmentalTimeline = emptyList\(\)/, "An
 assert.match(androidTimeline, /browser\.dataspace\.copernicus\.eu/, "Android retains only the allowlisted Copernicus scene URL");
 assert.match(androidTimeline, /isTrustedCopernicusBrowserUrl/, "Android centralizes exact-origin Copernicus URL validation");
 assert.match(androidGreenTechActivity, /isTrustedCopernicusBrowserUrl\(scene\.browserUrl\)/, "Android scene-opening action uses the trusted URL validator");
+assert.match(androidGreenTechActivity, /private var activeEnvironmentalSiteId: String\? = null/, "Android keeps one active environmental site across weather and satellite views");
+assert.match(androidGreenTechActivity, /private var ndviRequestVersion = 0/, "Android versions NDVI requests separately from catalogue searches");
+assert.match(androidGreenTechActivity, /private fun selectEnvironmentalSite\(site: GreenTechSite\)/, "Android centralizes environmental site selection");
+assert.match(androidGreenTechActivity, /selector\.onItemSelectedListener = object : AdapterView\.OnItemSelectedListener/, "Android site selectors react immediately to selection changes");
+assert.match(androidGreenTechActivity, /if \(requestVersion != ndviRequestVersion\) return@executeAuthenticated/, "Android ignores NDVI responses from a superseded site context");
+
 assert.match(androidTimelineTests, /trustedCopernicusBrowserLinkRequiresExactHttpsOriginWithoutCredentials/, "Android tests the Copernicus URL allowlist and credential rejection");
 assert.match(environmentalTimeline, /satellite_catalogue_result/, "Web timeline keeps Sentinel-2 catalogue results distinct");
 assert.match(environmentalTimeline, /catalogue_result_not_persisted/, "Web timeline labels satellite results as non-persisted");
