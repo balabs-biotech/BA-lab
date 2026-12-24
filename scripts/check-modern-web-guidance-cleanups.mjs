@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(path, "utf8");
+const siteBase = read("ecosystem/site-base.css");
+const preview3d = read("ecosystem-preview/legacy-3d-preview.html");
+const editorial = read("ecosystem/editorial-refinement.css");
+const tracker = read("batch-tracker/tracker.js");
+const environmental = read("batch-tracker/environmental-data.js");
+const activityTimeline = read("batch-tracker/mycology-activity-timeline.js");
+const explorerTest = read("scripts/test-explorer-2d.mjs");
+const jsonImportTest = read("scripts/test-bal-json-import-ui.mjs");
+const previewIndex = read("ecosystem-preview/index.html");
+const previewExplorer = read("ecosystem-preview/explorer-2d.html");
+
+for (const [file, source] of [["ecosystem/site-base.css", siteBase], ["ecosystem-preview/legacy-3d-preview.html", preview3d]]) {
+  assert.match(source, /\.work-media figcaption a\{[^}]*text-decoration:underline;[^}]*text-decoration-thickness:1px;[^}]*text-underline-offset:3px/,
+    `${file} must use native text decoration for caption links`);
+  assert.doesNotMatch(source, /\.work-media figcaption a\{[^}]*border-bottom/,
+    `${file} must not simulate inline underlines with borders`);
+}
+
+assert.match(editorial, /@supports \(animation-delay: calc\(sibling-index\(\) \* 1s\)\)/,
+  "field-image stagger must use sibling-index when supported");
+assert.match(editorial, /@supports not \(animation-delay: calc\(sibling-index\(\) \* 1s\)\)/,
+  "field-image stagger must retain a fallback for browsers without sibling-index");
+
+assert.doesNotMatch(tracker, /\.innerHTML\s*=\s*""\s*;/s,
+  "empty DOM resets must use replaceChildren instead of the HTML parser");
+assert.match(tracker, /event\.isComposing\s*\|\|\s*event\.keyCode\s*===\s*229/,
+  "password Enter handling must not interrupt IME composition");
+assert.match(environmental, /\]\)\.toSorted\(\)/,
+  "date coverage must use a non-mutating sorted copy");
+assert.match(environmental, /data\.scenes\.toSorted\(/,
+  "satellite ranking must use a non-mutating sorted copy");
+assert.match(activityTimeline, /entries\.toReversed\(\)/,
+  "timeline ordering must use a non-mutating reverse copy");
+assert.match(tracker, /values\.toSorted\(/,
+  "measurement quantiles must sort without mutating the source values");
+assert.match(tracker, /stages\.toSorted\(/,
+  "batch stages must sort without mutating the source array");
+assert.match(explorerTest, /\{ cause: error \}/,
+  "explorer browser tests must preserve original error causes");
+assert.match(jsonImportTest, /structuredClone\(value\)/,
+  "JSON schema tests must use native structured cloning");
+
+for (const [file, source] of [["ecosystem-preview/index.html", previewIndex], ["ecosystem-preview/explorer-2d.html", previewExplorer]]) {
+  assert.match(source, /daisyui@5\.8\.1\/daisyui\.css[^>]+integrity="sha384-[^"]+"/,
+    `${file} must pin DaisyUI with Subresource Integrity`);
+  assert.match(source, /crossorigin="anonymous"/,
+    `${file} must use anonymous CORS for SRI verification`);
+  assert.match(source, /referrerpolicy="no-referrer"/,
+    `${file} must not leak referrer information to the CDN`);
+}
+
+console.log("Modern Web Guidance follow-ups: safe DOM resets, IME, immutable array APIs, CSS, SRI and error causes verified.");
