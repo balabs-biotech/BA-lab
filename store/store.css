@@ -200,12 +200,10 @@ body.store-page{
 }
 .brand-lockup{display:flex;align-items:center;gap:10px!important;min-width:0}
 .store-brand-logo{display:block;width:clamp(142px,13vw,184px);height:auto;max-height:66px;object-fit:contain;object-position:left center;background:transparent}
-.store-brand-logo--footer{width:clamp(150px,15vw,200px)}
 .store-brand-location{color:#a8b8c6;font:700 8px/1.4 var(--store-mono);letter-spacing:.1em;white-space:nowrap}
-.store-hero-logo{display:block;width:min(100%,300px);height:auto;object-fit:contain;background:transparent;filter:drop-shadow(0 10px 20px rgba(0,0,0,.14))}
-.hero-aside{width:min(36vw,390px);min-height:210px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px}
-.hero-aside>p{position:static;text-align:center;color:#a8b8c6;font:9px/1.9 var(--store-mono);letter-spacing:.12em}
-@media(max-width:700px){.store-brand-logo{width:clamp(116px,35vw,154px);max-height:54px}.store-brand-location{display:none}.store-brand-logo--footer{width:160px}.store-hero-logo{width:min(76%,300px)}.hero-aside{width:100%;min-height:170px}}
+.hero-aside{width:min(36vw,390px);min-height:180px;display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-end;gap:0}
+.hero-aside>p{position:static;text-align:right;color:#a8b8c6;font:11px/1.9 var(--store-mono);letter-spacing:.14em}
+@media(max-width:700px){.store-brand-logo{width:clamp(116px,35vw,154px);max-height:54px}.store-brand-location{display:none}.hero-aside{width:100%;min-height:0;align-items:flex-start}.hero-aside>p{text-align:left}}
 .store-nav a{color:#f3eee3!important}
 .store-nav a:hover,.footer-legal a:hover,.footer-legal button:hover{color:#e1b86d!important}
 .store-hero{
@@ -280,7 +278,7 @@ body.store-page{
 }
 
 /* Editorial coherence: the header is the single brand lockup on the Store page. */
-.store-hero .hero-aside{display:flex;align-items:flex-end;justify-content:flex-end;min-height:180px;padding:0;background:transparent}
+.store-hero .hero-aside{padding:0;background:transparent}
 .store-hero .hero-aside>p{margin:0;padding:0 0 10px;border-bottom:1px solid #c58a3e66;color:#c3cfda;font:600 11px/1.9 var(--store-mono);letter-spacing:.16em;text-align:right}
 .store-footer-location{display:inline-flex;align-items:center;min-height:34px;color:#a8b8c6;font:600 10px/1.5 var(--store-mono);letter-spacing:.16em}
 .store-footer .footer-main{align-items:center}
