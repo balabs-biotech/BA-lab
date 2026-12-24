@@ -854,8 +854,8 @@ private data class AssistantImportBatch(
                 if (referenceIssues.isNotEmpty()) {
                     jsonInput.error = referenceIssues.joinToString(" · ") { issue ->
                         when (issue.type) {
-                            "site_code_collision" -> "Code de site déjà utilisé par un autre site : ${issue.code}"
-                            else -> "Site introuvable pour cette note de terrain : ${issue.code}"
+                            "site_code_collision" -> getString(R.string.assistant_reference_collision, issue.code)
+                            else -> getString(R.string.assistant_reference_unknown, issue.code)
                         }
                     }
                     return@setOnClickListener
