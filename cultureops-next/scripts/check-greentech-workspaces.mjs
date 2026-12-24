@@ -313,4 +313,6 @@ assert.match(environmentalTimeline, /catalogue_result_not_persisted/, "Web timel
 assert.match(environmentalTimelineTests, /satelliteTimeline/, "Web tests Sentinel-2 timeline metadata");
 assert.match(authApp, /currentSatelliteScenes/, "Web retains current satellite search results only in view state");
 assert.match(authApp, /let satelliteRequest = 0[\s\S]*?let ndviRequest = 0/, "Web initializes satellite and NDVI request guards");
+const clearWorkspaceSource = authApp.slice(authApp.indexOf("function clearWorkspace"), authApp.indexOf("function renderAuth"));
+assert.match(clearWorkspaceSource, /currentSatelliteSiteId = ""[\s\S]*?currentSatelliteScenes = \[\]/, "Web clears temporary satellite results when the authenticated workspace closes");
 assert.match(authApp, /timeline\.satelliteNotPersisted/, "Web marks satellite catalogue entries as temporary");
