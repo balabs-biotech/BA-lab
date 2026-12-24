@@ -325,7 +325,7 @@ assert.match(androidGreenTechActivity, /isTrustedCopernicusBrowserUrl\(scene\.br
 assert.match(androidGreenTechActivity, /private var activeEnvironmentalSiteId: String\? = null/, "Android keeps one active environmental site across weather and satellite views");
 assert.match(androidGreenTechActivity, /private var ndviRequestVersion = 0/, "Android versions NDVI requests separately from catalogue searches");
 assert.match(androidGreenTechActivity, /private fun selectEnvironmentalSite\(site: GreenTechSite\)/, "Android centralizes environmental site selection");
-assert.match(androidGreenTechActivity, /selector\.onItemSelectedListener = object : AdapterView\.OnItemSelectedListener/, "Android site selectors react immediately to selection changes");
+assert.equal(androidGreenTechActivity.split("selector.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener").length - 1, 2, "Android weather and satellite selectors react immediately to selection changes");
 assert.match(androidGreenTechActivity, /if \(requestVersion != ndviRequestVersion\) return@executeAuthenticated/, "Android ignores NDVI responses from a superseded site context");
 assert.match(androidGreenTechActivity, /val requestVersion = \+\+satelliteRequestVersion[\s\S]*?ndviRequestVersion\+\+[\s\S]*?ndviPreview = null/, "Android satellite refresh invalidates an older NDVI preview for the same site");
 
