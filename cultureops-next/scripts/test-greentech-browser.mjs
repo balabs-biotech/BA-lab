@@ -24,6 +24,21 @@ try {
     "the French screenshot starts with the French locale selected");
   assert.match(await page.locator(".side-nav").innerText(), /Accueil/,
     "the French screenshot navigation is fully localized");
+  const desktopPanels = await page.evaluate(() => {
+    const workspace = document.querySelector("#main-content");
+    const sites = document.querySelector("#sites").getBoundingClientRect();
+    const observations = document.querySelector("#observations").getBoundingClientRect();
+    return {
+      columns: getComputedStyle(workspace).gridTemplateColumns.split(" ").length,
+      sitesTop: Math.round(sites.top),
+      observationsTop: Math.round(observations.top),
+      workspaceOverflowY: getComputedStyle(workspace).overflowY,
+    };
+  });
+  assert.ok(desktopPanels.columns >= 2,
+    `desktop workspace must use side-by-side columns: ${JSON.stringify(desktopPanels)}`);
+  assert.ok(Math.abs(desktopPanels.sitesTop - desktopPanels.observationsTop) < 40,
+    `sites and observations should share a horizontal row: ${JSON.stringify(desktopPanels)}`);
   assert.equal(await page.locator("#auth-form").isVisible(), true,
     "the signed-out entry state remains available without a preconfigured account");
   await page.screenshot({ path: `${artifacts}/greentech-desktop-fr.png`, fullPage: true });
