@@ -2,17 +2,17 @@
 
 Référence active de l'identité du site public BAL — Biotechnologie Appliquée, implanté à Sétif, Algérie.
 
-## Logo principal — source fournie
+## Logos officiels fournis — variantes d'usage
 
-- Source de référence : `../brand-assets/bal-logo-dark.png` (fichier fourni dans la bibliothèque de marque le 24 décembre 2026).
-- Le fichier est le lockup horizontal complet utilisé comme master par les sources de l'animation BAL v2.
-- L'en-tête et le pied de page du site public doivent utiliser cette source sans redessiner le symbole ni reconstruire le lettrage.
-- Respecter le rapport largeur/hauteur et utiliser `object-fit:contain`.
+- `../brand-assets/bal-logo.png` : lockup horizontal à lettrage bleu nuit. C'est la variante à utiliser sur les fonds clairs ivoire de l'en-tête et du pied de page du site public ; elle évite le lettrage blanc peu lisible sur beige.
+- `../brand-assets/bal-logo-dark.png` : lockup horizontal à lettrage blanc, fourni dans la même bibliothèque et utilisé comme master de composition par l'animation BAL v2. À réserver aux fonds suffisamment sombres ; ne pas l'utiliser sur un panneau ivoire.
+- `../brand-assets/bal-mark.png` et `../brand-assets/app-32x32.png` : symbole seul pour les petites tailles et l'icône du navigateur. Le site utilise les fichiers fournis `favicon.ico`, `app-32x32.png` et `apple-touch-icon.png`.
+- Conserver les proportions natives des lockups et utiliser `object-fit:contain`. Ne jamais redessiner le symbole ni reconstruire le lettrage.
 
 ## Fichiers historiques à ne pas traiter comme sources maîtresses
 
 - `assets/bal-biotechnologie-appliquee.svg` : reconstruction vectorielle expérimentale du 23 décembre 2026. Elle n'est plus utilisée par l'en-tête ni le pied de page. La conserver temporairement pour traçabilité ; ne pas la réutiliser comme logo officiel.
-- `assets/bal-mark.svg` : variante de symbole utilisée comme favicon. Conservée en attendant une comparaison visuelle explicite avec le symbole officiel fourni dans la bibliothèque de marque.
+- `assets/bal-mark.svg` : ancienne variante de symbole encapsulant une image WebP. Elle n'est plus référencée comme favicon par la page d'accueil ; la conserver temporairement pour traçabilité jusqu'à validation de la suppression.
 
 ## Palette de référence
 
