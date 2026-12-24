@@ -332,6 +332,8 @@ assert.match(html, /3\. Observer la végétation/, "the beginner flow explains s
 assert.match(html, /aria-label="Explications techniques"/, "technical details are explicitly separated from the beginner workflow");
 
 assert.match(html, /id="language-select"/, "GreenTech exposes a user-facing language selector");
+assert.match(html, /<option value="tzm" disabled>[^<]*Tamazight[^<]*Latin[^<]*<\/option>/i, "GreenTech acknowledges Tamazight in Latin script without exposing an incomplete translation");
+assert.doesNotMatch(i18nModule, /"tzm"/, "Tamazight is not selectable as a supported locale before its catalogue is complete");
 assert.match(html, /data-i18n="nav.sites"/, "navigation labels are translation-keyed");
 assert.match(html, /data-i18n="guide.title"/, "beginner onboarding is translation-keyed");
 assert.match(authApp, /createGreenTechI18n\(\)/, "the application initializes the multilingual interface");
