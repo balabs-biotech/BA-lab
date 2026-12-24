@@ -168,4 +168,32 @@ class GreenTechAssistantImportTest {
         }
     }
 
+
+    @Test fun validatesFieldNoteReferencesAgainstBatchAndExistingSites() {
+        val json = """{"schema":"cultureops.greentech.assistant-import","version":2,"sites":[{"code":"NEW-01","name":"Nouvelle ferme"}],"field_notes":[{"site_code":"NEW-01","title":"Nouvelle","description":"Observation"},{"site_code":"EXISTING-01","title":"Existante","description":"Observation"}]}"""
+        val draft = GreenTechAssistantImport.parse(json)
+        assertEquals(
+            emptyList<GreenTechAssistantReferenceIssue>(),
+            GreenTechAssistantImport.validateReferences(draft, listOf("EXISTING-01" to "Ferme existante")),
+        )
+    }
+
+    @Test fun rejectsUnknownFieldNoteSiteReferenceBeforeConfirmation() {
+        val json = """{"schema":"cultureops.greentech.assistant-import","version":2,"sites":[],"field_notes":[{"site_code":"MISSING-01","title":"Note","description":"Observation"}]}"""
+        val draft = GreenTechAssistantImport.parse(json)
+        assertEquals(
+            listOf(GreenTechAssistantReferenceIssue("unknown_site_reference", "MISSING-01")),
+            GreenTechAssistantImport.validateReferences(draft, emptyList()),
+        )
+    }
+
+    @Test fun detectsIncomingSiteCodeCollisionWithDifferentExistingSiteName() {
+        val json = """{"schema":"cultureops.greentech.assistant-import","version":2,"sites":[{"code":"EXISTING-01","name":"Autre ferme"}],"field_notes":[{"site_code":"EXISTING-01","title":"Note","description":"Observation"}]}"""
+        val draft = GreenTechAssistantImport.parse(json)
+        assertEquals(
+            listOf(GreenTechAssistantReferenceIssue("site_code_collision", "EXISTING-01")),
+            GreenTechAssistantImport.validateReferences(draft, listOf("EXISTING-01" to "Ferme existante")),
+        )
+    }
+
 }
