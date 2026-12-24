@@ -164,4 +164,7 @@
     <string name="timeline_external">Prepared with an external assistant and confirmed by the user</string>
     <string name="timeline_weather_source">NASA POWER gridded weather estimate</string>
     <string name="timeline_recorded_date">Recording date shown because observation date is unknown.</string>
+    <string name="timeline_satellite_source">Copernicus catalogue result · Sentinel-2</string>
+    <string name="timeline_satellite_not_persisted">Temporary search result · not saved to the journal.</string>
+    <string name="timeline_open_scene">Open scene in Copernicus</string>
 </resources>
