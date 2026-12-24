@@ -9,6 +9,26 @@ const authApp = readFileSync(new URL("../apps/web/greentech/app.mjs", import.met
 const authModule = readFileSync(new URL("../apps/web/greentech/auth.mjs", import.meta.url), "utf8");
 const dataAdapter = readFileSync(new URL("../apps/web/greentech/data.mjs", import.meta.url), "utf8");
 const assistantImport = readFileSync(new URL("../apps/web/greentech/assistant-import.mjs", import.meta.url), "utf8");
+const androidGreenTechActivity = readFileSync(
+  new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/MainActivity.kt", import.meta.url),
+  "utf8",
+);
+const androidGreenTechStrings = ["values", "values-en", "values-ar"].map((directory) =>
+  readFileSync(
+    new URL(`../apps/android/app/greentech/src/main/res/${directory}/strings.xml`, import.meta.url),
+    "utf8",
+  ),
+);
+assert.doesNotMatch(
+  androidGreenTechActivity,
+  /ndviStatus\s*=\s*"Une session validée est requise pour calculer le NDVI\."/,
+  "the NDVI session requirement shown to users must not be hardcoded in French",
+);
+assert.match(androidGreenTechActivity, /getString\(R\.string\.ndvi_session_required\)/);
+for (const [index, strings] of androidGreenTechStrings.entries()) {
+  assert.match(strings, /name="ndvi_session_required"/, `NDVI session requirement is translated in locale ${index}`);
+}
+
 const siteContextModule = readFileSync(new URL("../apps/web/greentech/site-context.mjs", import.meta.url), "utf8");
 assert.match(siteContextModule, /previousSite\.id !== nextSite\.id/, "site context comparison includes stable site identity");
 assert.match(siteContextModule, /previousSite\.latitude/, "site context comparison includes latitude");
