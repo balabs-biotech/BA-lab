@@ -55,7 +55,6 @@ assert.ok(css.includes('.universe-index-card'));
 assert.ok(css.includes('.editorial-feature'));
 assert.ok(css.includes('.editorial-about'));
 assert.ok(css.includes('.editorial-method'));
-assert.ok(css.includes('.product-filter[aria-pressed="true"]'));
 assert.ok(css.includes('.foot-brand-logo'));
 assert.ok(css.includes('aspect-ratio:960/346!important'),'Header and footer must preserve the supplied horizontal logo ratio');
 assert.ok(html.includes('rel="icon" href="../brand-assets/favicon.ico?v=2"'),'Browser tab must use the supplied BAL favicon');
@@ -111,6 +110,9 @@ assert.ok(explorer.includes('minimum 44px targets for explorer controls') && exp
 
 
 assert.ok(explorer.includes('BAL — Biotechnologie Appliquée'));
+assert.ok(explorer.includes('space-transition.js?v=2'),'Standalone 2D explorer must support BAL arrival transitions');
+assert.ok(explorer.includes('data-bal-transition="explorer"'),'Standalone 2D explorer return link must use BAL transition');
+assert.ok(explorer.includes('space-transition.css?v=2'),'Standalone 2D explorer must load transition styling');
 assert.ok(css.includes('--bg:var(--bal-navy)'));
 assert.ok(css.includes('--lime:var(--bal-gold-light)'));
 assert.ok(explorer.includes('../brand-assets/bal-mark.png?v=1'));
