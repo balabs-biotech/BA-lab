@@ -88,3 +88,8 @@ html[lang="pt"] #app.balabs-ui .editorial-store [data-value-lang="pt"]{display:i
 #app.balabs-ui>main .experience-page .editorial-work .work-card{min-width:0!important}
 #app.balabs-ui>main .experience-page .editorial-work .work-card>p{max-width:58ch!important}
 @media(max-width:700px){#app.balabs-ui>main .experience-page .editorial-work .work-grid{grid-template-columns:1fr!important}}
+
+
+/* Final navigation scale: one primary navigation, readable on desktop and mobile. */
+#app.balabs-ui>.site-nav a{font-size:13px!important;letter-spacing:.035em!important;opacity:1!important}
+@media(max-width:700px){#app.balabs-ui>.site-nav a{font-size:12px!important;letter-spacing:.02em!important}}
