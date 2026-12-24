@@ -30,6 +30,8 @@ const androidGreenTechActivity = readFileSync(new URL("../apps/android/app/green
 const androidGreenTechSiteTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechSiteReaderTest.kt", import.meta.url), "utf8");
 const androidFieldNoteFilters = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechFieldNoteFilters.kt", import.meta.url), "utf8");
 const androidFieldNoteFilterTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechFieldNoteFilterTest.kt", import.meta.url), "utf8");
+const androidFieldNoteRequest = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechFieldNoteRequest.kt", import.meta.url), "utf8");
+const androidFieldNoteRequestTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechFieldNoteRequestTest.kt", import.meta.url), "utf8");
 const androidTimeline = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechEnvironmentalTimeline.kt", import.meta.url), "utf8");
 const androidTimelineTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechEnvironmentalTimelineTest.kt", import.meta.url), "utf8");
 const androidAssistantImport = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechAssistantImport.kt", import.meta.url), "utf8");
@@ -245,6 +247,13 @@ assert.match(androidFieldNoteFilters, /category == "all" \|\| note\.category == 
 assert.match(androidFieldNoteFilters, /origin == "all" \|\| note\.inputMethod == origin/, "Android field-note origin filter preserves provenance distinctions");
 assert.match(androidFieldNoteFilterTests, /categoryAndOriginFiltersCanBeCombined/, "Android verifies combined journal filters");
 assert.match(androidFieldNoteFilterTests, /externalAssistantFilterDoesNotMislabelManualNotes/, "Android verifies assistant-origin filtering");
+assert.match(androidFieldNoteRequest, /fun shouldApplyGreenTechFieldNotesResult\(/, "Android centralizes stale field journal response checks");
+assert.match(androidFieldNoteRequestTests, /olderRequestCannotReplaceNewerJournalSelection/, "Android tests superseded journal requests");
+assert.match(androidFieldNoteRequestTests, /responseFromPreviousOrganizationIsIgnored/, "Android tests journal responses from previous organizations");
+assert.match(androidFieldNoteRequestTests, /responseForRemovedSiteIsIgnored/, "Android tests journal responses for removed sites");
+assert.match(androidGreenTechActivity, /private var fieldNotesRequestVersion = 0/, "Android versions field journal requests");
+assert.match(androidGreenTechActivity, /shouldApplyGreenTechFieldNotesResult\([\s\S]*?sites\.map \{ it\.id \}[\s\S]*?\)\) return@executeAuthenticated/, "Android ignores stale field journal results after site or organization context changes");
+assert.match(androidGreenTechActivity, /setPositiveButton\(getString\(R\.string\.common_retry\)\)[\s\S]*?showFieldNotesDialog\(site, organizationId\)/, "Android exposes a localized retry action when field journal loading fails");
 assert.match(androidStringsFr, /name="field_notes_filtered_empty"/, "Android localizes the empty filtered-journal state");
 assert.match(androidGreenTechActivity, /observedDate,\s*inputMethod = "manual"/, "Android manual observations persist the selected date");
 assert.match(androidGreenTechSiteTests, /rejectsImpossibleFieldNoteDateBeforeNetwork/, "Android rejects impossible observation dates before network writes");
