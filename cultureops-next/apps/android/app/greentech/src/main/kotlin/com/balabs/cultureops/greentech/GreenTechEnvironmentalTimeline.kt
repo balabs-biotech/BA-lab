@@ -3,6 +3,7 @@ package com.balabs.cultureops.greentech
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.net.URI
 
 internal enum class GreenTechTimelineProvenance {
     USER_REPORT_MANUAL,
@@ -100,7 +101,7 @@ internal fun buildGreenTechEnvironmentalTimeline(
             provider = "Copernicus Data Space",
             dataset = "Sentinel-2",
             provenance = GreenTechTimelineProvenance.SATELLITE_CATALOGUE_RESULT,
-            sourceUrl = scene.browserUrl.takeIf { it.startsWith("https://browser.dataspace.copernicus.eu/") },
+            sourceUrl = scene.browserUrl.takeIf { value ->\n                runCatching { URI(value).let { it.scheme == "https" && it.host == "browser.dataspace.copernicus.eu" } }.getOrDefault(false)\n            },
         )
     }
 
