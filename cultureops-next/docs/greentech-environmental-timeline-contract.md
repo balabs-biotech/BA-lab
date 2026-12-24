@@ -29,6 +29,13 @@ Règles :
 - L'ordre est chronologique décroissant. Les égalités sont départagées de manière déterministe par type puis identifiant.
 - Les champs d'origine restent disponibles dans chaque entrée normalisée ; les valeurs sources ne sont pas réécrites.
 
+## Contexte de site partagé et requêtes asynchrones
+
+- Dans le Web, les sélecteurs du journal, de la météo, de la chronologie et du catalogue satellite convergent vers le même site actif. Un changement invalide les réponses météo, chronologie, catalogue et NDVI devenues obsolètes, puis efface les résultats temporaires de l'ancien site.
+- Dans Android, les sélecteurs Environnement et Satellite partagent également le même site actif. Le changement de site invalide les requêtes en attente et vide les observations, scènes et aperçus NDVI précédents.
+- Les callbacks initiaux des sélecteurs Android ne changent pas silencieusement le site actif lors de l'ouverture d'un écran.
+- Les réponses asynchrones ne peuvent mettre à jour l'interface que si leur version de requête correspond encore au contexte actif. Les changements de session invalident aussi les requêtes dépendantes de l'organisation.
+
 ## Périmètre et limites de la première tranche
 
 - L'interface Web GreenTech propose un sélecteur de site et assemble les notes, les observations NASA POWER de la période météo sélectionnée et les scènes du dernier résultat de recherche satellite du même site.
