@@ -14,7 +14,7 @@ try {
   assert.equal(await page.locator("#biologicalIntro").count(), 0, "The obsolete biological intro must be removed");
   assert.equal(await page.locator(".orbit-core").count(), 0, "The obsolete BA-in-a-sphere motif must be removed");
   assert.equal(await page.locator(".brand-mark-tile").count(), 0, "The ivory-backed logo tile must not appear in the Store");
-  assert.equal(await page.locator(".store-header .store-brand-logo").getAttribute("src"), "../brand-assets/bal-logo-dark.png?v=5", "Store header must use the official wordmark on navy");
+  assert.equal(await page.locator(".store-header .store-brand-logo").getAttribute("src"), "../brand-assets/bal-logo-dark.png?v=6", "Store header must use the official wordmark on navy");
   const transitionLink = page.locator('.store-nav a[data-bal-transition="explorer"]').first();
   await transitionLink.evaluate(el => { el.href = "#catalogue"; });
   await transitionLink.click();
