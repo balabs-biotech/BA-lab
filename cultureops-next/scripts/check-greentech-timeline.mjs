@@ -74,3 +74,30 @@ const invalidDate = buildGreenTechEnvironmentalTimeline({
   weatherObservations: [{ ...weather[0], observed_at: "not-a-date" }],
 });
 assert.equal(invalidDate.length, 0, "invalid timestamps are excluded instead of guessed");
+
+const satelliteTimeline = buildGreenTechEnvironmentalTimeline({
+  satelliteScenes: [{
+    id: "S2A_MSIL2A_20261212T103021",
+    acquired_at: "2026-12-12T10:30:21Z",
+    cloud_cover_percent: 12.5,
+    platform: "Sentinel-2A",
+    browser_url: "https://browser.dataspace.copernicus.eu/?id=scene",
+  }],
+});
+assert.equal(satelliteTimeline.length, 1);
+assert.equal(satelliteTimeline[0].type, "satellite_scene");
+assert.equal(satelliteTimeline[0].timestamp, "2026-12-12T10:30:21Z");
+assert.equal(satelliteTimeline[0].provenance.kind, "satellite_catalogue_result");
+assert.equal(satelliteTimeline[0].quality, "catalogue_result_not_persisted");
+assert.equal(satelliteTimeline[0].sourceUrl, "https://browser.dataspace.copernicus.eu/?id=scene");
+
+const dateOnlySatellite = buildGreenTechEnvironmentalTimeline({
+  satelliteScenes: [{ id: "scene-date", acquired_at: "2026-12-12", platform: "Sentinel-2", cloud_cover_percent: null }],
+});
+assert.equal(dateOnlySatellite[0].timestamp, "2026-12-12T00:00:00.000Z");
+assert.equal(dateOnlySatellite[0].dateBasis, "acquisition_date");
+
+const untrustedSatelliteUrl = buildGreenTechEnvironmentalTimeline({
+  satelliteScenes: [{ id: "scene-url", acquired_at: "2026-12-12", platform: "Sentinel-2", browser_url: "javascript:alert(1)" }],
+});
+assert.equal(untrustedSatelliteUrl[0].sourceUrl, null, "only the official Copernicus browser URL is retained as an openable link");
