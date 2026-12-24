@@ -909,6 +909,7 @@ private data class AssistantImportBatch(
             val site = mappedSites.getOrNull(selector.selectedItemPosition) ?: return@nativeButton
             selectEnvironmentalSite(site)
             val requestVersion = ++satelliteRequestVersion
+            ndviRequestVersion++
             satelliteSelectedSiteId = site.id
             val end = LocalDate.now(ZoneOffset.UTC).minusDays(1)
             val start = end.minusDays(89)
