@@ -22,6 +22,12 @@ const futureWorkspaceMarkup = html.slice(futureWorkspaceStart, futureWorkspaceEn
 assert.ok(futureWorkspaceMarkup.includes("<summary>"), "the future-work disclosure must have a visible summary");
 assert.ok(futureWorkspaceMarkup.includes('id="osint"') && futureWorkspaceMarkup.includes('id="devices"'),
   "OSINT and sensor placeholders must stay inside the collapsed future-work area");
+const primaryNavigation = html.slice(html.indexOf('<nav class="side-nav"'), html.indexOf("</nav>", html.indexOf('<nav class="side-nav"')));
+assert.ok(primaryNavigation.includes('href="#overview"') && primaryNavigation.includes('href="#sites"') &&
+  primaryNavigation.includes('href="#observations"') && primaryNavigation.includes('href="#satellite"') &&
+  primaryNavigation.includes('href="#history"'), "primary navigation must retain overview, sites, climate, vegetation and journal");
+assert.ok(!primaryNavigation.includes('href="#osint"') && !primaryNavigation.includes('href="#devices"'),
+  "unfinished workspaces must not appear in primary navigation");
 
 const i18nModule = readFileSync(new URL("../apps/web/greentech/i18n.mjs", import.meta.url), "utf8");
 
