@@ -51,6 +51,12 @@ assert.match(androidGreenTechReader, /fun updateCoordinates\(/, "Android GreenTe
 assert.match(androidGreenTechReader, /latitude != null && longitude != null/, "Android coordinate confirmation requires a complete pair");
 assert.match(androidGreenTechReader, /coordinate_source", "user_confirmed"/, "Android coordinate writes record explicit user confirmation");
 assert.match(androidGreenTechActivity, /renderSitesSection\(container\)/, "Android home and Sites workspace share the site management flow");
+assert.match(androidGreenTechActivity, /ProductSection\("Climat"/, "Android exposes climate as a primary workspace");
+assert.match(androidGreenTechActivity, /ProductSection\("Végétation"/, "Android exposes vegetation as a primary workspace");
+assert.doesNotMatch(androidGreenTechActivity, /ProductSection\("(?:Capteurs|Veille)"/, "unfinished sensor and watch areas are not primary Android workspaces");
+assert.match(androidGreenTechActivity, /"Climat"\s*->\s*renderWeatherSection/, "Android climate workspace opens environmental observations");
+assert.match(androidGreenTechActivity, /"Végétation"\s*->\s*renderSatelliteSection/, "Android vegetation workspace opens satellite observations");
+
 
 assert.equal((androidGreenTechActivity.match(/private fun showAssistantJsonImportDialog\(/g) || []).length, 1, "Android exposes exactly one JSON import dialog");
 assert.match(androidGreenTechActivity, /assistant_copy_prompt/, "Android lets users copy the general-purpose LLM prompt");
