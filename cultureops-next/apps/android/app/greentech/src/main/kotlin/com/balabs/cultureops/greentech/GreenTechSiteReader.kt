@@ -27,6 +27,7 @@ internal data class GreenTechFieldNote(
     val category: String,
     val observedAt: String?,
     val inputMethod: String,
+    val createdAt: String? = null,
 )
 
 internal data class GreenTechRestResponse(val statusCode: Int, val body: String)
@@ -126,7 +127,7 @@ internal class GreenTechSiteReader(
         require(locationId.isNotBlank()) { "An active site is required." }
         val encodedOrganization = URLEncoder.encode(organizationId, Charsets.UTF_8.name())
         val encodedLocation = URLEncoder.encode(locationId, Charsets.UTF_8.name())
-        val query = "select=id,title,description,category,observed_at,input_method" +
+        val query = "select=id,title,description,category,observed_at,input_method,created_at" +
             "&organization_id=eq.$encodedOrganization&location_id=eq.$encodedLocation" +
             "&order=observed_at.desc.nullslast,created_at.desc&limit=100"
         val response = transport.get("$baseUrl/rest/v1/greentech_field_notes?$query", publishableKey, accessToken)
@@ -143,6 +144,7 @@ internal class GreenTechSiteReader(
                     category = row.optString("category", "general"),
                     observedAt = row.optString("observed_at").takeIf { it.isNotBlank() && it != "null" },
                     inputMethod = row.optString("input_method", "manual"),
+                    createdAt = row.optString("created_at").takeIf { it.isNotBlank() && it != "null" },
                 )
             }
         }.getOrElse { throw IOException("The GreenTech field journal returned invalid data.", it) }
