@@ -1068,9 +1068,16 @@ private data class AssistantImportBatch(
                     setPadding(dp(12), dp(10), dp(12), dp(10))
                     setBackgroundColor(Color.parseColor("#202B2B2B"))
                 }
-                val timestamp = runCatching { Instant.parse(entry.timestamp).toString().replace("T", " ").removeSuffix("Z") + " UTC" }
-                    .getOrDefault(entry.timestamp)
+                val timestamp = if (entry.dateBasis == "acquisition_date") {
+                    entry.timestamp.substringBefore('T')
+                } else {
+                    runCatching { Instant.parse(entry.timestamp).toString().replace("T", " ").removeSuffix("Z") + " UTC" }
+                        .getOrDefault(entry.timestamp)
+                }
                 card.addView(nativeText(timestamp, 10, MUTED, true))
+                if (entry.dateBasis == "acquisition_date") {
+                    card.addView(nativeText(getString(R.string.timeline_acquisition_date_only), 10, MUTED, false))
+                }
                 val provenance = when (entry.provenance) {
                     GreenTechTimelineProvenance.USER_REPORT_MANUAL -> getString(R.string.timeline_manual)
                     GreenTechTimelineProvenance.USER_REPORT_EXTERNAL_ASSISTANT -> getString(R.string.timeline_external)
