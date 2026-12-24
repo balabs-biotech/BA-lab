@@ -5,6 +5,7 @@
   --bal-navy:#071b36;
   --bal-blue-deep:#102b49;
   --bal-blue:#087eaa;
+  --bal-blue-light:#9cc5d9;
   --bal-cyan:#16a6c6;
   --bal-copper:#c58a3e;
   --bal-gold-light:#e1b86d;
@@ -214,9 +215,9 @@ html body[data-domain="mycology"]{
   --workspace-accent-border:rgba(197,138,62,.48)!important;
 }
 html body[data-domain="laboratory"]{
-  --workspace-accent:var(--bal-blue)!important;
+  --workspace-accent:var(--bal-blue-light)!important;
   --workspace-accent-soft:rgba(8,126,170,.14)!important;
-  --workspace-accent-border:rgba(8,126,170,.52)!important;
+  --workspace-accent-border:rgba(156,197,217,.52)!important;
 }
 html body[data-domain]{
   background:
