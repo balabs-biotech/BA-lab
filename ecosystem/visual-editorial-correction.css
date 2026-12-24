@@ -152,11 +152,11 @@
 }
 
 
-/* Browser-regression guard: research card descriptions must remain body-sized. */
-#app.balabs-ui > main > .editorial-work .work-card>p:not(.work-topics){
+/* Browser-regression guard: the research cards live inside .experience-page. */
+#app.balabs-ui > main > .experience-page .editorial-work .work-card>p:not(.work-topics){
   font-size:16px!important;
   line-height:1.7!important;
 }
 @media(max-width:760px){
- #app.balabs-ui > main > .editorial-work .work-card>p:not(.work-topics){font-size:16px!important}
+ #app.balabs-ui > main > .experience-page .editorial-work .work-card>p:not(.work-topics){font-size:16px!important}
 }
