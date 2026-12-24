@@ -2,49 +2,25 @@
 <html lang="fr" data-product="cultureops-portal">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#071B36">
 <meta name="description" content="CultureOps Next — portail des environnements de travail BA Labs.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>CultureOps Next — BA Labs</title>
-<style>
-:root{color-scheme:dark;--bg:#0b1112;--panel:#111b1d;--panel2:#152224;--ink:#e5e8df;--muted:#9aa79f;--soft:#68776f;--line:rgba(210,222,212,.14);--copper:#bd7958;--green:#9ab18a;--blue:#86aabd;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-*{box-sizing:border-box}html{min-height:100%;background:var(--bg);-webkit-text-size-adjust:100%}body{margin:0;min-height:100vh;color:var(--ink);background:radial-gradient(ellipse at 50% -20%,rgba(61,91,77,.22),transparent 55%),var(--bg);font-size:14px;line-height:1.5}
-a{color:inherit}button,select{font:inherit}.shell{width:min(1240px,calc(100% - 48px));min-height:100svh;margin:auto;display:flex;flex-direction:column}
-header{height:68px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:11px;font-size:12px;font-weight:800;letter-spacing:.16em}.brand-mark{width:27px;height:27px;display:grid;place-items:center;border:1px solid rgba(189,121,88,.55);color:var(--copper);font:italic 18px Georgia,serif}.slash{color:var(--copper)}.brand small{color:var(--muted);font:9px ui-monospace,monospace;letter-spacing:.13em}
-.tools{display:flex;align-items:center;gap:15px;color:var(--muted);font:10px ui-monospace,monospace;letter-spacing:.1em}.tools select{padding:7px 9px;border:1px solid var(--line);border-radius:3px;background:var(--panel);color:var(--ink)}
-main{flex:1;display:flex;flex-direction:column;justify-content:center;padding:54px 0 46px}
-.eyebrow{display:flex;align-items:center;gap:10px;margin:0 0 18px;color:var(--copper);font:10px ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase}.eyebrow:before{content:"";width:25px;height:1px;background:var(--copper)}
-h1{max-width:760px;margin:0;font:400 clamp(42px,6.5vw,76px)/.99 Georgia,"Times New Roman",serif;letter-spacing:-.045em}h1 em{color:var(--copper);font-weight:400}
-.lead{max-width:620px;margin:19px 0 34px;color:#aab5ad;font-size:15px;line-height:1.75}
-.sectionline{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 0 12px;border-bottom:1px solid var(--line);color:var(--soft);font:9px ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase}
-.modules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:13px}
-.module{--accent:var(--green);position:relative;min-height:260px;display:flex;flex-direction:column;padding:21px 21px 18px;border:1px solid var(--line);background:linear-gradient(145deg,rgba(25,42,39,.86),rgba(14,22,23,.96) 68%);text-decoration:none;transition:border-color .2s,transform .2s,background .2s;overflow:hidden}
-.module:before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent);opacity:.8}.module:hover,.module:focus-visible{transform:translateY(-3px);border-color:color-mix(in srgb,var(--accent) 55%,transparent);background:linear-gradient(145deg,rgba(34,54,48,.94),rgba(14,22,23,.98) 68%);outline:none}
-.module.myco{--accent:var(--copper)}.module.lab{--accent:var(--blue)}
-.module-head{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--accent);font:10px ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase}
-.number{opacity:.75}.glyph{width:39px;height:39px;display:grid;place-items:center;margin:24px 0 16px;border:1px solid color-mix(in srgb,var(--accent) 36%,transparent);border-radius:9px;background:color-mix(in srgb,var(--accent) 8%,transparent);color:var(--accent);font:22px Georgia,serif}
-h2{margin:0;font-size:23px;font-weight:600;letter-spacing:-.035em}.module p{max-width:310px;margin:9px 0 24px;color:var(--muted);font-size:12px;line-height:1.65}
-.action{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;padding-top:13px;border-top:1px solid var(--line);color:#d9e0d8;font:10px ui-monospace,monospace;letter-spacing:.04em}.arrow{width:29px;height:29px;display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--accent) 42%,transparent);border-radius:7px;color:var(--accent);font-size:16px}
-.module.disabled{opacity:.66;cursor:default}.module.disabled:hover{transform:none;border-color:var(--line);background:linear-gradient(145deg,rgba(25,42,39,.86),rgba(14,22,23,.96) 68%)}.status{padding:5px 7px;border:1px solid var(--line);border-radius:2px;color:var(--soft);font:8px ui-monospace,monospace;letter-spacing:.1em}.module.disabled .action{color:var(--soft)}
-footer{display:flex;justify-content:space-between;gap:16px;padding:17px 0 20px;border-top:1px solid var(--line);color:var(--soft);font:9px ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase}footer strong{color:var(--muted)}
-@media(max-width:760px){.shell{width:calc(100% - 30px)}header{height:58px}.brand{font-size:11px}.brand small{font-size:8px}.tools{gap:8px}main{justify-content:flex-start;padding:43px 0 28px}.lead{margin-bottom:27px}.modules{grid-template-columns:1fr;gap:9px}.module{min-height:0;display:grid;grid-template-columns:42px minmax(0,1fr) auto;grid-template-rows:auto auto auto;gap:5px 13px;padding:15px 15px 14px}.module-head{grid-column:2/4;grid-row:1}.glyph{grid-column:1;grid-row:1/3;width:36px;height:36px;margin:0;align-self:center}.module h2{grid-column:2/4;grid-row:2;font-size:20px}.module p{grid-column:2/4;grid-row:3;max-width:none;margin:0 0 7px;font-size:11px}.action{grid-column:2/4;grid-row:4;padding-top:9px}.number{margin-left:auto}footer{font-size:8px}}
-@media(max-width:420px){.tools label{display:none}.sectionline span:last-child{display:none}h1{font-size:46px}.module p{font-size:10px}}
-html[dir=rtl] .eyebrow:before{display:none}html[dir=rtl] .eyebrow:after{content:"";width:25px;height:1px;background:var(--copper)}html[dir=rtl] .module:before{left:auto;right:0}html[dir=rtl] .arrow{transform:scaleX(-1)}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;scroll-behavior:auto!important}}
-</style>
+<link rel="stylesheet" href="cultureops-portal.css?v=1">
 <link rel="icon" href="brand-assets/favicon.ico?v=3"><link rel="icon" type="image/png" sizes="32x32" href="brand-assets/app-32x32.png?v=3"><link rel="apple-touch-icon" href="brand-assets/apple-touch-icon.png?v=3">
 <link rel="stylesheet" href="shared/bal-brand-identity.css?v=1">
 </head>
 <body>
+<a class="skip-link" href="#main">Aller au contenu principal</a>
 <div class="shell">
 <header>
-  <div class="brand"><img class="brand-logo" src="brand-assets/bal-logo-dark.png?v=1" alt="BA Labs — Biotechnologie Appliquée"><span class="slash">/</span><small>CULTUREOPS NEXT</small></div>
+  <div class="brand"><img class="brand-logo" src="brand-assets/bal-logo-dark.png?v=1" alt="BA Labs — Biotechnologie Appliquée" width="1024" height="369"><span class="slash">/</span><small>CULTUREOPS NEXT</small></div>
   <div class="tools"><label id="language-label" for="language">LANGUE</label><select id="language" aria-label="Langue"><option value="fr">FR</option><option value="en">EN</option><option value="pt">PT</option><option value="ar">AR</option></select></div>
 </header>
-<main>
+<main id="main" tabindex="-1">
   <p class="eyebrow" id="eyebrow">ENVIRONNEMENTS DE TRAVAIL · RUST FIRST</p>
-  <h1 id="title">Le vivant, <em>en opérations.</em></h1>
+  <h1 id="title"><span id="title-prefix">Le vivant,</span> <em id="title-accent">en opérations.</em></h1>
   <p class="lead" id="lead">CultureOps Next rassemble les outils de suivi, de traçabilité et d'analyse de BA Labs dans des espaces spécialisés. Chaque environnement évolue indépendamment, sur une base technique commune.</p>
   <div class="sectionline"><span id="choose">SÉLECTIONNER UN ENVIRONNEMENT</span><span>BA LABS / 01—03</span></div>
   <nav class="modules" aria-label="Environnements CultureOps">
@@ -70,18 +46,6 @@ html[dir=rtl] .eyebrow:before{display:none}html[dir=rtl] .eyebrow:after{content:
 </main>
 <footer><span><strong>BA LABS</strong> · CULTUREOPS NEXT</span><span id="footer-note">ARCHITECTURE MODULAIRE · RUST FIRST</span></footer>
 </div>
-<script>
-const translations={
-fr:{label:"LANGUE",eyebrow:"ENVIRONNEMENTS DE TRAVAIL · RUST FIRST",title:"Le vivant, <em>en opérations.</em>",lead:"CultureOps Next rassemble les outils de suivi, de traçabilité et d'analyse de BA Labs dans des espaces spécialisés. Chaque environnement évolue indépendamment, sur une base technique commune.",choose:"SÉLECTIONNER UN ENVIRONNEMENT",greenLabel:"AGRONOMIE & ENVIRONNEMENT",greenTitle:"GreenTech",greenDesc:"Suivi des parcelles, cultures, substrats, paramètres environnementaux et observations de terrain.",open:"Ouvrir l'espace",mycoLabel:"MYCOLOGIE & CULTURES FONGIQUES",mycoTitle:"Mycology",mycoDesc:"Souches, lignées, générations, transferts, lots de production et fructification.",mycoOpen:"Ouvrir l’espace",labLabel:"RECHERCHE & LABORATOIRE",labTitle:"Laboratory",labDesc:"Protocoles, milieux, mesures, expériences, équipements et résultats analytiques.",status:"Ouvrir l\’espace",soon:"BIENTÔT",footer:"ARCHITECTURE MODULAIRE · RUST FIRST"},
-en:{label:"LANGUAGE",eyebrow:"WORKSPACES · RUST FIRST",title:"Living systems, <em>in operation.</em>",lead:"CultureOps Next brings BA Labs monitoring, traceability and analysis tools into specialised workspaces. Each environment evolves independently on a shared technical foundation.",choose:"SELECT A WORKSPACE",greenLabel:"AGRONOMY & ENVIRONMENT",greenTitle:"GreenTech",greenDesc:"Track fields, crops, substrates, environmental parameters and field observations.",open:"Open workspace",mycoLabel:"MYCOLOGY & FUNGAL CULTURES",mycoTitle:"Mycology",mycoDesc:"Strains, lineages, generations, transfers, production batches and fruiting.",mycoOpen:"Open workspace",labLabel:"RESEARCH & LABORATORY",labTitle:"Laboratory",labDesc:"Protocols, media, measurements, experiments, equipment and analytical results.",status:"Open workspace",soon:"COMING SOON",footer:"MODULAR ARCHITECTURE · RUST FIRST"},
-pt:{label:"IDIOMA",eyebrow:"AMBIENTES DE TRABALHO · RUST FIRST",title:"Sistemas vivos, <em>em operação.</em>",lead:"O CultureOps Next reúne as ferramentas de monitorização, rastreabilidade e análise da BA Labs em espaços especializados. Cada ambiente evolui de forma independente sobre uma base técnica comum.",choose:"SELECIONAR UM AMBIENTE",greenLabel:"AGRONOMIA E AMBIENTE",greenTitle:"GreenTech",greenDesc:"Acompanhamento de parcelas, culturas, substratos, parâmetros ambientais e observações de campo.",open:"Abrir espaço",mycoLabel:"MICOLOGIA E CULTURAS FÚNGICAS",mycoTitle:"Mycology",mycoDesc:"Estirpes, linhagens, gerações, transferências, lotes de produção e frutificação.",mycoOpen:"Abrir espaço",labLabel:"INVESTIGAÇÃO E LABORATÓRIO",labTitle:"Laboratory",labDesc:"Protocolos, meios, medições, experiências, equipamentos e resultados analíticos.",status:"Abrir espaço",soon:"EM BREVE",footer:"ARQUITETURA MODULAR · RUST FIRST"},
-ar:{label:"اللغة",eyebrow:"مساحات العمل · RUST FIRST",title:"الأنظمة الحية، <em>قيد التشغيل.</em>",lead:"يجمع CultureOps Next أدوات المتابعة والتتبّع والتحليل الخاصة بـ BA Labs ضمن مساحات متخصصة. وتتطور كل مساحة بشكل مستقل على أساس تقني مشترك.",choose:"اختر مساحة العمل",greenLabel:"الزراعة والبيئة",greenTitle:"GreenTech",greenDesc:"متابعة الحقول والمحاصيل والركائز والمعايير البيئية والملاحظات الميدانية.",open:"فتح المساحة",mycoLabel:"علم الفطريات وزراعاته",mycoTitle:"Mycology",mycoDesc:"السلالات والأجيال وعمليات النقل ودفعات الإنتاج والإثمار.",mycoOpen:"فتح المساحة",labLabel:"البحث والمختبر",labTitle:"Laboratory",labDesc:"البروتوكولات والأوساط والقياسات والتجارب والمعدات والنتائج التحليلية.",status:"فتح المساحة",soon:"قريباً",footer:"بنية معيارية · RUST FIRST"}
-};
-const ids=["label","eyebrow","title","lead","choose","greenLabel","greenTitle","greenDesc","open","mycoLabel","mycoTitle","mycoDesc","labLabel","labTitle","labDesc","myco-status","lab-status","soon1","footer-note"];
-const keys=["label","eyebrow","title","lead","choose","greenLabel","greenTitle","greenDesc","open","mycoLabel","mycoTitle","mycoDesc","labLabel","labTitle","labDesc","mycoOpen","status","soon","footer"];
-const select=document.getElementById("language");
-function apply(lang){const t=translations[lang]||translations.fr;document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";ids.forEach((id,i)=>{const el=document.getElementById(id);if(id==="title")el.innerHTML=t[keys[i]];else el.textContent=t[keys[i]];});document.getElementById("language-label").textContent=t.label;}
-select.addEventListener("change",()=>apply(select.value));apply("fr");
-</script>
+<script type="module" src="cultureops-portal.mjs"></script>
 </body>
 </html>
