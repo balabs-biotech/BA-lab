@@ -54,7 +54,7 @@ body{
 #app.balabs-ui>.top .brand-lockup,
 #app.balabs-ui>.foot .foot-home{
   display:flex;align-items:center;justify-content:center;
-  background:var(--bal-ivory)!important;
+  background:var(--bal-navy)!important;
   border:1px solid rgba(197,138,62,.62)!important;
   box-shadow:0 5px 18px rgba(0,0,0,.14);
 }
