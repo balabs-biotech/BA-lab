@@ -3,27 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b111b">
+  <meta name="theme-color" content="#071B36">
   <meta name="description" content="CultureOps Laboratory — protocoles, échantillons, expériences et mesures.">
   <title>CultureOps Laboratory</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="stylesheet" href="../shared/product-shell.css">
+  <link rel="icon" href="../brand-assets/favicon.ico?v=3"><link rel="icon" type="image/png" sizes="32x32" href="../brand-assets/app-32x32.png?v=3"><link rel="apple-touch-icon" href="../brand-assets/apple-touch-icon.png?v=3">
+  <link rel="stylesheet" href="../shared/product-shell.css?v=2">
+  <link rel="stylesheet" href="../shared/bal-brand-identity.css?v=2">
 </head>
-<body style="--product-accent: var(--patinated-gold)">
+<body>
+  <a class="skip-link" href="#main">Aller au contenu principal</a>
   <div class="shell">
     <header class="topbar">
-      <a class="brand" href="./" aria-label="CultureOps Laboratory, accueil">
-        <img src="icon.svg" alt="">
-        <span><span class="brand-name">CultureOps</span><span class="brand-kind">Laboratory</span></span>
+      <a class="brand" href="./" aria-label="BA Labs — CultureOps Next Laboratory, accueil">
+        <img class="brand-lockup" src="../brand-assets/bal-logo-dark.png?v=1" alt="BA Labs — Biotechnologie Appliquée" width="1024" height="369" decoding="async">
+        <span class="brand-kind">CULTUREOPS NEXT · LABORATORY</span>
       </a>
       <nav aria-label="Navigation principale">
         <a href="#experiments">Expériences</a><a href="#protocols">Protocoles</a><a href="#samples">Échantillons</a><a href="#equipment">Équipements</a>
       </nav>
     </header>
-    <main>
+    <main id="main" tabindex="-1">
       <section class="hero" aria-labelledby="page-title">
         <div class="eyebrow">CultureOps / 02 — Laboratory</div>
-        <h1>Structurer la recherche. Préserver la traçabilité.</h1>
+        <h1>Structurer la recherche. <em>Préserver la traçabilité.</em></h1>
         <p class="lead">Un environnement de travail pour les protocoles, expériences, échantillons, mesures, équipements et lots de laboratoire. Une application indépendante, conçue autour de la preuve scientifique.</p>
         <div class="actions"><a class="action primary" href="#experiments">Accéder aux expériences</a><a class="action" href="#protocols">Consulter les protocoles</a></div>
       </section>
@@ -34,8 +37,8 @@
           <a class="workspace-item" id="protocols" href="#protocols"><span class="workspace-index">02 / MÉTHODES</span><h3>Protocoles & exécution</h3><p>Versionner les procédures et tracer chaque étape.</p></a>
           <a class="workspace-item" id="samples" href="#samples"><span class="workspace-index">03 / ÉCHANTILLONS</span><h3>Échantillons & lignées</h3><p>Maintenir la provenance et les liens de sous-échantillonnage.</p></a>
           <a class="workspace-item" id="equipment" href="#equipment"><span class="workspace-index">04 / MOYENS</span><h3>Équipements</h3><p>Référencer les instruments et leurs opérations.</p></a>
-          <a class="workspace-item" href="#measurements"><span class="workspace-index">05 / DONNÉES</span><h3>Mesures & observations</h3><p>Associer valeurs, unités, méthodes et preuves aux essais.</p></a>
-          <a class="workspace-item" href="#inventory"><span class="workspace-index">06 / INVENTAIRE</span><h3>Lots & stocks</h3><p>Tracer les matières, consommations et pertes de laboratoire.</p></a>
+          <a class="workspace-item" id="measurements" href="#measurements"><span class="workspace-index">05 / DONNÉES</span><h3>Mesures & observations</h3><p>Associer valeurs, unités, méthodes et preuves aux essais.</p></a>
+          <a class="workspace-item" id="inventory" href="#inventory"><span class="workspace-index">06 / INVENTAIRE</span><h3>Lots & stocks</h3><p>Tracer les matières, consommations et pertes de laboratoire.</p></a>
         </div>
       </section>
     </main>
