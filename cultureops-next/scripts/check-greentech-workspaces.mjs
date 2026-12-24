@@ -353,3 +353,14 @@ assert.match(authApp, /nodes\.fieldNoteSite\.addEventListener\("change",[\s\S]*?
 
 
 assert.match(authApp, /timeline\.satelliteNotPersisted/, "Web marks satellite catalogue entries as temporary");
+
+
+const androidSiteContext = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechSiteContext.kt", import.meta.url), "utf8");
+const androidSiteContextTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechSiteContextTest.kt", import.meta.url), "utf8");
+assert.match(androidSiteContext, /fun resolveGreenTechActiveSiteId\(/, "Android resolves a stable active site after registry refresh");
+assert.match(androidSiteContextTests, /registryRefreshMovesToTheFirstRemainingSiteWhenTheActiveSiteDisappears/, "Android tests fallback when the active site disappears");
+assert.match(androidSiteContextTests, /anEmptyRegistryClearsTheActiveSite/, "Android tests clearing an empty site registry");
+assert.match(androidGreenTechActivity, /private fun replaceSites\(/, "Android reconciles environmental context whenever the site registry changes");
+assert.match(androidGreenTechActivity, /coordinatesChanged[\s\S]*?selectEnvironmentalSite\(nextActiveSite, force = true\)/, "Android invalidates environmental results when active-site coordinates change");
+const webSiteRegistry = authApp.slice(authApp.indexOf("function renderSites"), authApp.indexOf("async function refreshSites"));
+assert.match(webSiteRegistry, /satelliteRequest\+\+[\s\S]*?ndviRequest\+\+[\s\S]*?currentSatelliteScenes = \[\][\s\S]*?nodes\.ndviOutput\.replaceChildren\(\)/, "Web clears satellite and NDVI results and invalidates pending requests when the registry becomes empty");
