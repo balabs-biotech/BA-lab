@@ -210,3 +210,27 @@
         display: block;
       }
     }
+
+/* Accessible control sizing: readable on mobile and stable under text zoom. */
+html[data-product="greentech"] :is(input, select, textarea, button) {
+  font: inherit;
+  font-size: max(1rem, 1em);
+}
+
+html[data-product="greentech"] :is(input, select, button) {
+  min-height: 48px;
+}
+
+html[data-product="greentech"] textarea {
+  min-height: 8rem;
+}
+
+html[data-product="greentech"] :is(.auth-field, .site-form label, .coordinate-form label, .weather-toolbar label, .satellite-toolbar label, .field-note-filters label) {
+  font-size: .875rem;
+}
+
+@media (pointer: coarse) {
+  html[data-product="greentech"] :is(input, select, button) {
+    min-height: 52px;
+  }
+}
