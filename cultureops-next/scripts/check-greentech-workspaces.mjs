@@ -175,7 +175,7 @@ assert.match(shellCss, /\.workspace-panel\s+(?:input|select|textarea|button):foc
 assert.match(shellCss, /\.auth-field input:focus-visible[\s\S]*?outline:/, "authentication fields expose a visible keyboard focus indicator");
 assert.match(html, /class="status-banner"/, "the interface clearly states that live data is not connected");
 assert.match(html, /class="metric-value">—/, "unavailable live metrics are not fabricated as zero values");
-assert.match(html, /class="site-empty-state"/, "the site register has a useful empty state");
+assert.match(html, /id="sites-list" class="site-list"/, "the site register exposes its live list container");
 assert.match(html, /id="satellite-scenes"/, "satellite workspace exposes a live scene catalogue");
 assert.match(html, /id="ndvi-output"/, "satellite workspace exposes a dedicated NDVI preview surface");
 assert.match(html, /data-ui-version="greentech-console-1"/, "the GreenTech console interface version is explicit");
@@ -323,8 +323,7 @@ assert.match(androidGreenTechSiteTests, /rejectsImpossibleFieldNoteDateBeforeNet
 
 
 assert.match(html, /class="metrics-section"[\s\S]*?class="section-kicker">SYNTHÈSE \/ ÉTAT DU PÉRIMÈTRE/, "dashboard summary is visually distinct from numbered primary workspaces");
-assert.match(html, /class="panel site-panel"[\s\S]*?class="section-kicker">APERÇU \/ SITES/, "dashboard site shortcut is not numbered as a second primary workspace");
-assert.match(html, /class="panel signal-panel"[\s\S]*?class="section-kicker">APERÇU \/ SIGNAUX/, "dashboard signal shortcut is not numbered as a primary workspace");
+assert.doesNotMatch(html, /class="panel site-panel"|class="panel signal-panel"/, "overview does not duplicate the site register or environmental signal workspaces");
 
 assert.match(html, /class="plain-guide"/, "the default workspace explains the first steps in plain language");
 assert.match(html, /1\. Ajouter une exploitation/, "the beginner flow starts by adding an agricultural site");
