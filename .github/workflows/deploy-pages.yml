@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Publish /ecosystem, /greentech, /mycology and /laboratory
+    name: Publish /ecosystem, / portal and all CultureOps apps
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -34,7 +34,7 @@ jobs:
           ref: cultureops-next/rust-first
           path: cultureops-source
 
-      - name: Assemble the four distinct public entry points
+      - name: Assemble the public site, portal and three app routes
         shell: bash
         run: |
           set -euo pipefail
