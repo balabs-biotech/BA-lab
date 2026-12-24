@@ -1285,3 +1285,49 @@ body>.chapter-rail.neural-rail .neural-node.is-active .neural-node-core{
   }
 }
 #app.balabs-ui :where(img,svg,video,canvas){max-width:100%}
+
+
+/* Modern Web Guidance — touch targets for the embedded 2D explorer. */
+#app.balabs-ui .inline-explorer-controls .btn,
+#app.balabs-ui .page-index-close,
+#app.balabs-ui .page-search,
+#app.balabs-ui .page-index-result,
+#app.balabs-ui .inline-explorer .breadcrumb-link,
+#app.balabs-ui .inline-explorer .child-branches .btn,
+#app.balabs-ui #selection .btn,
+#app.balabs-ui #selection .selection-open-link,
+#app.balabs-ui .universe-rail button{
+  min-height:44px!important;
+}
+#app.balabs-ui .inline-explorer-controls .btn{
+  width:44px!important;height:44px!important;padding:0!important;
+}
+#app.balabs-ui .inline-explorer-controls .index-trigger{
+  width:auto!important;min-width:72px!important;
+}
+#app.balabs-ui .page-index-close{
+  width:44px!important;height:44px!important;
+}
+#app.balabs-ui .universe-rail button{
+  min-width:44px!important;height:auto!important;
+}
+@media(pointer:coarse){
+  #app.balabs-ui .inline-explorer-controls .btn,
+  #app.balabs-ui .page-index-close,
+  #app.balabs-ui .page-search,
+  #app.balabs-ui .page-index-result,
+  #app.balabs-ui .inline-explorer .breadcrumb-link,
+  #app.balabs-ui .inline-explorer .child-branches .btn,
+  #app.balabs-ui #selection .btn,
+  #app.balabs-ui #selection .selection-open-link,
+  #app.balabs-ui .universe-rail button{
+    min-height:48px!important;
+  }
+  #app.balabs-ui .inline-explorer-controls .btn{
+    width:48px!important;height:48px!important;
+  }
+  #app.balabs-ui .page-index-close{
+    width:48px!important;height:48px!important;
+  }
+  #app.balabs-ui .universe-rail button{min-width:48px!important}
+}
