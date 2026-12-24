@@ -378,6 +378,7 @@ function renderEnvironmentalTimeline({ fieldNotes = [], weatherObservations = []
   }
 }
 
+// Keep field reports and provider estimates independent while presenting one dated view.
 async function loadEnvironmentalTimeline(locationId) {
   const request = ++timelineRequest;
   const site = sites.find((item) => item.id === locationId);
