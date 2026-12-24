@@ -4,6 +4,7 @@ const SUPPORTED_LOCALES = Object.freeze(["fr", "en", "ar"]);
 const MESSAGES = Object.freeze({
   fr: {
     "language.label": "Langue",
+    "language.selectAriaLabel": "Choisir la langue",
     "nav.caption": "ESPACE DE TRAVAIL",
     "nav.overview": "Accueil",
     "nav.sites": "Exploitations",
@@ -183,6 +184,7 @@ const MESSAGES = Object.freeze({
   },
   en: {
     "language.label": "Language",
+    "language.selectAriaLabel": "Choose language",
     "nav.caption": "WORKSPACE",
     "nav.overview": "Home",
     "nav.sites": "Farms",
@@ -362,6 +364,7 @@ const MESSAGES = Object.freeze({
   },
   ar: {
     "language.label": "اللغة",
+    "language.selectAriaLabel": "اختيار اللغة",
     "nav.caption": "مساحة العمل",
     "nav.overview": "الرئيسية",
     "nav.sites": "الاستغلاليات",
