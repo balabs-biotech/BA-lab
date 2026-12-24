@@ -10,10 +10,10 @@ try{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const response=await page.goto(base+'/ecosystem/',{waitUntil:'networkidle',timeout:45000});
   assert.equal(response?.status(),200,'Public homepage must load');
-  const brand=await page.evaluate(()=>{
+  const brand=await page.evaluate(async()=>{
    const logo=document.querySelector('.brand-logo');
    const footer=document.querySelector('.foot-brand-logo');
-   if(footer){footer.loading='eager';}
+   if(footer){footer.loading='eager';await footer.decode();}
    const root=document.querySelector('#app');
    const style=getComputedStyle(document.body);
    const identity=getComputedStyle(root);
