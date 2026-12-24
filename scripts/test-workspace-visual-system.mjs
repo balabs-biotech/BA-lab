@@ -28,7 +28,7 @@ for (const [name, page, domain] of entryPages) {
   assert.ok(page.includes(domain), name + " must preserve its workspace identity");
   assert.ok(page.includes("workspace-entry-state") && page.includes("workspace-entry-indicator"), name + " must use the shared loading state");
   assert.ok(!page.includes("<main class='container'><p role='alert'>"), name + " must not retain unstyled legacy failure fallbacks");
-  assert.ok(page.includes("workspace-unified.css?v=20261201-visual-experience-shell-1"), name + " must load the current shared visual system");
+  assert.ok(page.includes("workspace-unified.css?v=20261215-composition-166"), name + " must load the current shared visual system");
   assert.ok(page.includes("tracker.css?v=20261201-tablet-targets-252"), name + " must load the authoritative shared tablet control styles");
   assert.ok(page.includes("editorial-harmonization.css?v=20261202-opaque-surfaces-1"), name + " must load the current compact scene strip styles");
   assert.ok(page.includes("domain-isolation.css?v=20261202-domain-isolation-1"), name + " must load the sector isolation boundary after legacy styles");
