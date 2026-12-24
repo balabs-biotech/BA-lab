@@ -14,8 +14,14 @@ assert.match(siteContextModule, /previousSite\.id !== nextSite\.id/, "site conte
 assert.match(siteContextModule, /previousSite\.latitude/, "site context comparison includes latitude");
 assert.match(siteContextModule, /previousSite\.longitude/, "site context comparison includes longitude");
 
-assert.match(html, /<details class="future-workspaces">[\\s\\S]*?<summary>[\\s\\S]*?<\\/summary>[\\s\\S]*?<section id="osint"[\\s\\S]*?<\\/section>[\\s\\S]*?<section id="devices"[\\s\\S]*?<\\/section>[\\s\\S]*?<\\/details>/,
-  "unfinished OSINT and sensor destinations must be grouped in one collapsed, clearly labelled future-work area");
+const futureWorkspaceStart = html.indexOf('<details class="future-workspaces">');
+const futureWorkspaceEnd = html.indexOf("</details>", futureWorkspaceStart);
+assert.ok(futureWorkspaceStart >= 0 && futureWorkspaceEnd > futureWorkspaceStart,
+  "unfinished destinations must be grouped in a native disclosure");
+const futureWorkspaceMarkup = html.slice(futureWorkspaceStart, futureWorkspaceEnd);
+assert.ok(futureWorkspaceMarkup.includes("<summary>"), "the future-work disclosure must have a visible summary");
+assert.ok(futureWorkspaceMarkup.includes('id="osint"') && futureWorkspaceMarkup.includes('id="devices"'),
+  "OSINT and sensor placeholders must stay inside the collapsed future-work area");
 
 const i18nModule = readFileSync(new URL("../apps/web/greentech/i18n.mjs", import.meta.url), "utf8");
 
