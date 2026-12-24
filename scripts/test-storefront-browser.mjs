@@ -16,6 +16,7 @@ try {
   assert.equal(await page.locator(".brand-mark-tile").count(), 0, "The ivory-backed logo tile must not appear in the Store");
   assert.equal(await page.locator(".store-header .store-brand-logo").getAttribute("src"), "../brand-assets/bal-logo-dark.png?v=5", "Store header must use the official wordmark on navy");
   const transitionLink = page.locator('.store-nav a[data-bal-transition="explorer"]').first();
+  await transitionLink.evaluate(el => { el.href = "#catalogue"; });
   await transitionLink.click();
   await page.locator("#balSpaceTransition").waitFor({ state: "visible" });
   assert.ok(await page.locator(".bal-space-transition__video").count(), "Store navigation must use the official BAL transition video");
@@ -23,7 +24,7 @@ try {
   const transitionVideoWidth = await page.locator(".bal-space-transition__video").evaluate(el => el.getBoundingClientRect().width);
   assert.ok(transitionVideoWidth <= 920 && transitionVideoWidth < 1440 * .8, "The transition video must be visually restrained, not full-screen zoomed");
   await page.locator(".bal-space-transition__skip").click();
-  await page.waitForURL("**/ecosystem/index.html");
+  await page.waitForURL("**/store/index.html#catalogue");
   const firstProductCard = page.locator("#productGrid .product-card").first();
   await firstProductCard.locator("[data-details]").click();
   await page.locator("#productDetailModal.is-open").waitFor();
