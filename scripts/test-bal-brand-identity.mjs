@@ -20,13 +20,13 @@ const passportHtml=read('../product-passport/index.html');
 const passportCss=read('../product-passport/passport.css');
 const legacyStyles=['site-base.css','brand-system.css','site-overrides.css','chapter-navigation.css','reactbits-adaptations.css','vengeance-adaptation.css','editorial-refinement.css','chapter-atmosphere.css','visual-continuity.css','chapter-repair.css','desktop-home-refinement.css'].map(name=>read('../ecosystem/'+name));
 assert.ok(html.includes('<title>BAL — Biotechnologie Appliquée · Sétif, Algérie</title>'));
-assert.ok(html.includes('src="../brand-assets/bal-logo.png?v=1"'),'Homepage header must use the navy wordmark on its ivory surface');
+assert.ok(html.includes('src="../brand-assets/bal-logo-dark.png?v=6"'),'Homepage header must use the navy wordmark on its ivory surface');
 assert.ok(html.includes('class="brand-location"') && html.includes('SÉTIF · ALGÉRIE'),'Header must show the site location beside the official lockup');
 assert.ok(html.includes('aria-label="BAL — Biotechnologie Appliquée, Sétif, Algérie, accueil"'),'The combined header lockup needs a descriptive accessible name');
 assert.ok(!html.includes('foot-brand-logo'),'Footer must not repeat the primary logo');
 assert.ok(!html.includes('Recherche · Innovation · Impact'),'Footer must not repeat the three-word promotional slogan');
 assert.ok(!html.includes('class="foot-nav"'),'Footer must not duplicate the primary navigation');
-assert.ok(html.includes('bal-brand-identity.css?v=13'));
+assert.ok(html.includes('bal-brand-identity.css?v=15'));
 assert.ok(editorialLegibility.includes('.site-nav a{font-size:13px!important'), 'Primary navigation must be readable on desktop');
 assert.ok(editorialLegibility.includes('.site-nav a{font-size:12px!important'), 'Primary navigation must remain readable on mobile');
 assert.ok(mark.includes('<svg') && mark.includes('viewBox="0 0 256 256"'));
@@ -39,6 +39,7 @@ assert.ok(css.includes('--bal-blue-deep:#102b49'));
 assert.ok(css.includes('--bal-gold:#c58a3e'));
 assert.ok(css.includes('--bal-ivory:#f3eee3'));
 assert.ok(css.includes('background:var(--bal-navy)!important;'),'White brand lockups must sit on a dark navy surface, never ivory');
+assert.ok(css.includes('.brand-location{') && css.includes('font:700 11px/1.35 Inter,system-ui,sans-serif!important'),'Header location must remain legible beside the supplied horizontal logo');
 assert.ok(!css.includes('--lime:#e1b86d;--bio:#16a6c6'));
 assert.ok(!css.includes('BAL complete identity pass'));
 assert.ok(legacyStyles.every(sheet=>!/#111b1d|#263b38|#b96b4d|#d1d0c5|#f2f1e9|#9baea4|#40534d/i.test(sheet)));
@@ -213,7 +214,7 @@ for (const language of ['fr','en','ar','pt']) {
 }
 
 // Logo asset regression: the ivory homepage header uses the navy lockup; the footer has no repeated logo.
-assert.ok(html.includes('class="brand-logo" src="../brand-assets/bal-logo.png?v=1"'));
+assert.ok(html.includes('class="brand-logo" src="../brand-assets/bal-logo-dark.png?v=6"'));
 assert.ok(!html.includes('class="foot-brand-logo"'));
 assert.doesNotMatch(html, /bal-biotechnologie-appliquee\.svg/);
 assert.ok(!html.includes('foot-home-copy'),'Retired duplicate footer copy must stay out of the public markup');
