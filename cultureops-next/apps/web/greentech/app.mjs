@@ -62,16 +62,18 @@ function syncSiteSelectors(locationId) {
   const mapped = site.latitude !== null && site.longitude !== null &&
     Number.isFinite(Number(site.latitude)) && Number.isFinite(Number(site.longitude));
   const satelliteSiteChanged = nodes.satelliteSite.value !== locationId;
-  if (satelliteSiteChanged) satelliteRequest++;
-  if (currentSatelliteSiteId && currentSatelliteSiteId !== locationId) {
-    currentSatelliteSiteId = "";
-    currentSatelliteScenes = [];
-    nodes.satelliteScenes.replaceChildren();
-    nodes.satelliteStatus.textContent = i18n.t("satellite.select");
-    nodes.ndviOutput.replaceChildren();
-    if (ndviObjectUrl) URL.revokeObjectURL(ndviObjectUrl);
-    ndviObjectUrl = "";
-    ndviRequest++;
+  if (satelliteSiteChanged) {
+    satelliteRequest++;
+    if (currentSatelliteSiteId !== locationId) {
+      currentSatelliteSiteId = "";
+      currentSatelliteScenes = [];
+      nodes.satelliteScenes.replaceChildren();
+      nodes.satelliteStatus.textContent = i18n.t("satellite.select");
+      nodes.ndviOutput.replaceChildren();
+      if (ndviObjectUrl) URL.revokeObjectURL(ndviObjectUrl);
+      ndviObjectUrl = "";
+      ndviRequest++;
+    }
   }
   nodes.fieldNoteSite.value = locationId;
   nodes.timelineSite.value = locationId;
