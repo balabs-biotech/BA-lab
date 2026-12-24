@@ -12,8 +12,6 @@ try{
   assert.equal(response?.status(),200,'Public homepage must load');
   const brand=await page.evaluate(async()=>{
    const logo=document.querySelector('.brand-logo');
-   const footer=document.querySelector('.foot-brand-logo');
-   if(footer){footer.loading='eager';await footer.decode();}
    const root=document.querySelector('#app');
    const style=getComputedStyle(document.body);
    const identity=getComputedStyle(root);
