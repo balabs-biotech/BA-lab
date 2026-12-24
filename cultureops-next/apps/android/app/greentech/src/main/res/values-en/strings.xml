@@ -70,6 +70,7 @@
     <string name="sites_empty">No sites are registered for this organization.</string>
     <string name="sites_loaded">%1$d site(s) loaded from Supabase.</string>
     <string name="sites_unavailable">The site register is unavailable.</string>
+    <string name="common_retry">Try again</string>
     <string name="sites_read_denied">The session does not permit reading sites.</string>
     <string name="session_check_failed">Could not verify the secure session.</string>
     <string name="satellite_heading">SENTINEL-2 L2A · COPERNICUS CATALOGUE</string>
