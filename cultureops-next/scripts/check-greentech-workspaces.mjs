@@ -43,6 +43,10 @@ const rustBridge = readFileSync(new URL("../crates/cultureops-product-bridge/src
 
 const androidGreenTechReader = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechSiteReader.kt", import.meta.url), "utf8");
 const androidGreenTechActivity = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/MainActivity.kt", import.meta.url), "utf8");
+const androidStringsFr = readFileSync(new URL("../apps/android/app/greentech/src/main/res/values/strings.xml", import.meta.url), "utf8");
+const androidStringsEn = readFileSync(new URL("../apps/android/app/greentech/src/main/res/values-en/strings.xml", import.meta.url), "utf8");
+const androidStringsAr = readFileSync(new URL("../apps/android/app/greentech/src/main/res/values-ar/strings.xml", import.meta.url), "utf8");
+
 assert.doesNotMatch(
   androidGreenTechActivity,
   /ndviStatus\s*=\s*"Une session validée est requise pour calculer le NDVI\."/,
@@ -66,9 +70,6 @@ const androidCoordinateEditorTests = readFileSync(new URL("../apps/android/app/g
 const androidCoordinateEditorState = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechCoordinateEditorState.kt", import.meta.url), "utf8");
 const androidGreenTechManifest = readFileSync(new URL("../apps/android/app/greentech/src/main/AndroidManifest.xml", import.meta.url), "utf8");
 const androidLocaleConfig = readFileSync(new URL("../apps/android/app/greentech/src/main/res/xml/locales_config.xml", import.meta.url), "utf8");
-const androidStringsFr = readFileSync(new URL("../apps/android/app/greentech/src/main/res/values/strings.xml", import.meta.url), "utf8");
-const androidStringsEn = readFileSync(new URL("../apps/android/app/greentech/src/main/res/values-en/strings.xml", import.meta.url), "utf8");
-const androidStringsAr = readFileSync(new URL("../apps/android/app/greentech/src/main/res/values-ar/strings.xml", import.meta.url), "utf8");
 const stringNames = (xml) => [...xml.matchAll(/<string name="([^"]+)">/g)].map((match) => match[1]).sort();
 
 assert.match(androidGreenTechReader, /fun create\(/, "Android GreenTech can create an organization-scoped site");
