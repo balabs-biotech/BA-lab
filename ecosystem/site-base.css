@@ -1560,7 +1560,7 @@ body{background:linear-gradient(180deg,#0b1214 0,#101a1b 44%,#eeeade 44%,#eeeade
 .method-top h2,.method-steps b{color:#071B36!important}
 .method-top h2 em{color:#48627e!important}
 .method-top>p,.method-steps p{color:#102b49!important}
-.method-steps{border-color:#9BA69D!important}
+.method-steps{border-color:#A8B8C6!important}
 .method-steps li+li{border-color:#AEB7AE!important}
 @media(max-width:760px){
   .hero .hero-micrograph{opacity:.22!important}
@@ -1733,7 +1733,7 @@ body{background:linear-gradient(180deg,#0b1214 0,#101a1b 44%,#eeeade 44%,#eeeade
   font:9px/1.6 ui-monospace,monospace;
   letter-spacing:.08em;
   text-decoration:none;
-  border-bottom:1px solid #9BA69D;
+  border-bottom:1px solid #A8B8C6;
 }
 .editorial-feature .art-caption:hover{color:#c58a3e;border-color:#c58a3e}
 @media(max-width:760px){
@@ -1761,7 +1761,7 @@ body{background:linear-gradient(180deg,#0b1214 0,#101a1b 44%,#eeeade 44%,#eeeade
   background:#F3EEE3!important;
   color:#071B36!important;
   border:0!important;
-  border-top:1px solid #9BA69D!important;
+  border-top:1px solid #A8B8C6!important;
 }
 .universe-bridge .bridge-copy{
   max-width:900px!important;
@@ -1937,7 +1937,7 @@ body{background:linear-gradient(180deg,#0b1214 0,#101a1b 44%,#eeeade 44%,#eeeade
 .editorial-method .method-steps b{color:#071B36!important}
 .editorial-method .method-top>p,
 .editorial-method .method-steps p{color:#102b49!important}
-.editorial-method .method-steps{border-color:#9BA69D!important}
+.editorial-method .method-steps{border-color:#A8B8C6!important}
 .universe-bridge{
   background:#102B49!important;
   border:0!important;
