@@ -1,5 +1,22 @@
 name: BA Labs storefront checks
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'store/**'
+      - 'ecosystem/index.html'
+      - 'scripts/test-storefront.mjs'
+      - 'scripts/test-store-order-contract.mjs'
+      - 'scripts/test-store-order-notion-retry.mjs'
+      - 'supabase/functions/store-order-sync/**'
+      - 'supabase/migrations/*store_order_notion_retry*'
+      - 'scripts/test-store-catalogue-contract.mjs'
+      - 'supabase/functions/create-store-order/**'
+      - 'supabase/functions/store-catalogue/**'
+      - 'scripts/test-store-notion-order.mjs'
+      - 'supabase/functions/store-notion-order/**'
+      - '.github/workflows/storefront-checks.yml'
+      - '.github/workflows/deploy-pages.yml'
   pull_request:
     paths:
       - 'store/**'
