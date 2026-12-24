@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { createGreenTechAuth } from "./auth.mjs";
 import { createGreenTechI18n } from "./i18n.mjs";
 import { buildSatelliteWindow, buildWeatherWindow, createGreenTechData } from "./data.mjs";
-import { buildGreenTechAssistantPrompt, parseGreenTechAssistantImport } from "./assistant-import.mjs";
+import { buildGreenTechAssistantPrompt, parseGreenTechAssistantImport, validateGreenTechAssistantReferences } from "./assistant-import.mjs";
 import { buildGreenTechEnvironmentalTimeline } from "./environmental-timeline.mjs";
 import { hasGreenTechSiteContextChanged } from "./site-context.mjs";
 
@@ -731,6 +731,16 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
     nodes.assistantImport.disabled = true;
     try {
       validatedAssistantImport = parseGreenTechAssistantImport(nodes.assistantJson.value);
+      const referenceIssues = validateGreenTechAssistantReferences(validatedAssistantImport, sites);
+      if (referenceIssues.length) {
+        validatedAssistantImport = null;
+        nodes.assistantPreview.textContent = referenceIssues.map((issue) =>
+          issue.type === "site_code_collision"
+            ? `Code de site déjà utilisé par un autre site : ${issue.code}`
+            : `Site introuvable pour cette note de terrain : ${issue.code}`,
+        ).join(" · ");
+        return;
+      }
       const lines = validatedAssistantImport.sites.map((site) => {
         const coordinates = site.latitude === null ? "" : ` · ${site.latitude}, ${site.longitude}`;
         const context = Object.entries(site.metadata).map(([key, value]) => `${key}: ${value}`).join(" · ");
@@ -752,6 +762,17 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
   nodes.assistantImport.addEventListener("click", async () => {
     if (!activeOrganizationId || !validatedAssistantImport) return;
     const batch = validatedAssistantImport;
+    const referenceIssues = validateGreenTechAssistantReferences(batch, sites);
+    if (referenceIssues.length) {
+      validatedAssistantImport = null;
+      nodes.assistantImport.disabled = true;
+      nodes.assistantPreview.textContent = referenceIssues.map((issue) =>
+        issue.type === "site_code_collision"
+          ? `Code de site déjà utilisé par un autre site : ${issue.code}`
+          : `Site introuvable pour cette note de terrain : ${issue.code}`,
+      ).join(" · ");
+      return;
+    }
     nodes.assistantImport.disabled = true;
     nodes.assistantPreview.textContent = i18n.t("assistant.importing");
     let savedSites = 0;
