@@ -70,6 +70,11 @@ assert.doesNotMatch(
   "the NDVI session requirement shown to users must not be hardcoded in French",
 );
 assert.match(androidGreenTechActivity, /getString\(R\.string\.ndvi_session_required\)/);
+assert.doesNotMatch(androidGreenTechActivity, /"Position : /, "site coordinates must not contain a French-only label");
+assert.match(androidGreenTechActivity, /getString\(R\.string\.site_position_label\)/, "site coordinate label is localized");
+for (const [locale, strings] of [["fr", androidStringsFr], ["en", androidStringsEn], ["ar", androidStringsAr]]) {
+  assert.match(strings, /name="site_position_label"/, `site coordinate label is translated in ${locale}`);
+}
 for (const [locale, strings] of [["fr", androidStringsFr], ["en", androidStringsEn], ["ar", androidStringsAr]]) {
   assert.match(strings, /name="ndvi_session_required"/, `NDVI session requirement is translated in ${locale}`);
 }
