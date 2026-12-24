@@ -40,9 +40,12 @@ try {
     }
   }
 
+  await page.locator("#language").selectOption("en");
   await page.reload({ waitUntil: "networkidle" });
-  assert.equal(await page.locator("#language").inputValue(), "fr", "the last selected locale must persist after reload");
+  assert.equal(await page.locator("#language").inputValue(), "en", "a non-default locale must persist after reload");
+  assert.equal(await page.locator("html").getAttribute("lang"), "en");
 
+  await page.locator("#language").selectOption("ar");
   await page.setViewportSize({ width: 390, height: 844 });
   const mobile = await page.evaluate(() => ({
     viewportWidth: window.innerWidth,
@@ -58,6 +61,8 @@ try {
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.reload({ waitUntil: "networkidle" });
+  assert.equal(await page.locator("#language").inputValue(), "ar", "Arabic RTL preference must persist after reload");
+  assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
