@@ -729,6 +729,9 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
       nodes.fieldNoteSite.value = String(fields.get("siteId"));
       nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.saved");
       await refreshFieldNotes(nodes.fieldNoteSite.value);
+      if (nodes.timelineSite.value === nodes.fieldNoteSite.value) {
+        await loadEnvironmentalTimeline(nodes.fieldNoteSite.value);
+      }
     } catch {
       nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.error");
     } finally {
