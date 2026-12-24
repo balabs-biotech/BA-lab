@@ -9,6 +9,7 @@ const authApp = readFileSync(new URL("../apps/web/greentech/app.mjs", import.met
 const authModule = readFileSync(new URL("../apps/web/greentech/auth.mjs", import.meta.url), "utf8");
 const dataAdapter = readFileSync(new URL("../apps/web/greentech/data.mjs", import.meta.url), "utf8");
 const assistantImport = readFileSync(new URL("../apps/web/greentech/assistant-import.mjs", import.meta.url), "utf8");
+const i18nModule = readFileSync(new URL("../apps/web/greentech/i18n.mjs", import.meta.url), "utf8");
 
 const fieldNotesMigration = readFileSync(new URL("../../supabase/migrations/20261223190000_add_greentech_field_notes.sql", import.meta.url), "utf8");
 const fieldNotesContractTest = readFileSync(new URL("../../supabase/tests/greentech-field-notes-contract.test.mjs", import.meta.url), "utf8");
@@ -253,7 +254,6 @@ assert.match(html, /2\. Consulter la météo/, "the beginner flow explains the w
 assert.match(html, /3\. Observer la végétation/, "the beginner flow explains satellite imagery in everyday language");
 assert.match(html, /aria-label="Explications techniques"/, "technical details are explicitly separated from the beginner workflow");
 
-const i18nModule = readFileSync(new URL("../apps/web/greentech/i18n.mjs", import.meta.url), "utf8");
 assert.match(html, /id="language-select"/, "GreenTech exposes a user-facing language selector");
 assert.match(html, /data-i18n="nav.sites"/, "navigation labels are translation-keyed");
 assert.match(html, /data-i18n="guide.title"/, "beginner onboarding is translation-keyed");
