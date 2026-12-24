@@ -3,8 +3,8 @@
     <string name="app_name">CultureOps GreenTech</string>
     <string name="section_sites">المزارع</string>
     <string name="section_sensors">المستشعرات</string>
-    <string name="section_environment">البيئة</string>
-    <string name="section_satellite">الأقمار الصناعية</string>
+    <string name="section_environment">المناخ</string>
+    <string name="section_satellite">الغطاء النباتي</string>
     <string name="section_watch">الرصد</string>
     <string name="home_tagline">المزارع · المناخ · الاستشعار عن بُعد</string>
     <string name="home_description">مساحة عمل مستقلة مرتبطة بمحرك Rust المشترك والخدمات البيئية.</string>
@@ -52,8 +52,8 @@
     <string name="signin_in_progress">جارٍ تسجيل الدخول إلى Supabase…</string>
     <string name="signin_rejected">تم رفض تسجيل الدخول. تحقق من بياناتك.</string>
     <string name="section_capteurs">جرد المستشعرات والقياس عن بُعد.</string>
-    <string name="section_environment_desc">السلاسل الزمنية البيئية ومصدر بيانات الرصد.</string>
-    <string name="section_satellite_desc">استكشاف بيانات الأقمار الصناعية.</string>
+    <string name="section_environment_desc">الطقس والملاحظات البيئية مع توضيح مصدرها.</string>
+    <string name="section_satellite_desc">ملاحظة تغير الغطاء النباتي باستخدام بيانات الأقمار الصناعية.</string>
     <string name="section_watch_desc">المصادر ومتابعة الرصد البيئي.</string>
     <string name="engine_connected">محرك RUST  /  متصل</string>
     <string name="engine_unavailable">محرك RUST  /  غير متاح</string>
