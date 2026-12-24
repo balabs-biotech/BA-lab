@@ -9,6 +9,10 @@ const authApp = readFileSync(new URL("../apps/web/greentech/app.mjs", import.met
 const authModule = readFileSync(new URL("../apps/web/greentech/auth.mjs", import.meta.url), "utf8");
 const dataAdapter = readFileSync(new URL("../apps/web/greentech/data.mjs", import.meta.url), "utf8");
 const assistantImport = readFileSync(new URL("../apps/web/greentech/assistant-import.mjs", import.meta.url), "utf8");
+const siteContextModule = readFileSync(new URL("../apps/web/greentech/site-context.mjs", import.meta.url), "utf8");
+assert.match(siteContextModule, /previousSite\.id !== nextSite\.id/, "site context comparison includes stable site identity");
+assert.match(siteContextModule, /previousSite\.latitude/, "site context comparison includes latitude");
+assert.match(siteContextModule, /previousSite\.longitude/, "site context comparison includes longitude");
 const i18nModule = readFileSync(new URL("../apps/web/greentech/i18n.mjs", import.meta.url), "utf8");
 
 const fieldNotesMigration = readFileSync(new URL("../../supabase/migrations/20261223190000_add_greentech_field_notes.sql", import.meta.url), "utf8");
@@ -342,10 +346,12 @@ assert.match(clearWorkspaceSource, /currentSatelliteSiteId = ""[\s\S]*?currentSa
 assert.match(clearWorkspaceSource, /timelineRequest\+\+/, "Web invalidates pending timeline responses when the authenticated workspace closes");
 assert.match(authApp, /if \(request !== timelineRequest \|\| locationId !== nodes\.timelineSite\.value \|\| !activeOrganizationId\) return/, "Web ignores timeline responses for a superseded site selection");
 assert.match(authApp, /function syncSiteSelectors\(locationId\)/, "Web keeps the active GreenTech site aligned across workspace selectors");
-assert.match(authApp, /if \(satelliteSiteChanged\) \{[\s\S]*?satelliteRequest\+\+[\s\S]*?nodes\.satelliteScenes\.replaceChildren\(\)[\s\S]*?nodes\.satelliteStatus\.textContent = i18n\.t\("satellite\.select"\)/, "Web invalidates pending satellite searches and clears stale scenes when the active site changes");
+assert.match(authApp, /if \(siteChanged \|\| satelliteSiteChanged\) \{[\s\S]*?satelliteRequest\+\+[\s\S]*?if \(siteChanged \|\| currentSatelliteSiteId !== locationId\)[\s\S]*?nodes\.satelliteScenes\.replaceChildren\(\)/, "Web invalidates satellite and NDVI results when site identity or coordinates change");
 assert.match(authApp, /const previousSiteId = \[nodes\.timelineSite\.value, nodes\.fieldNoteSite\.value, selectedSiteId\]/, "Web preserves the active site when the site registry refreshes");
 assert.match(authApp, /nodes\.satelliteSite\.addEventListener\("change",[\s\S]*?syncSiteSelectors\(siteId\)[\s\S]*?loadEnvironmentalTimeline\(siteId\)/, "Web satellite site changes update the shared environmental context");
-assert.match(authApp, /let activeSiteContextId = ""/, "Web tracks one active site context independently of selector event timing");
+assert.match(authApp, /let activeSiteContext = null/, "Web tracks one active site context independently of selector event timing");
+assert.match(authApp, /hasGreenTechSiteContextChanged\(activeSiteContext, site\)/, "Web detects coordinate changes even when the selected site ID stays the same");
+assert.match(authApp, /if \(siteChanged\) \{[\s\S]*?weatherRequest\+\+[\s\S]*?timelineRequest\+\+[\s\S]*?nodes\.timelineList\.replaceChildren\(\)/, "Web clears stale weather and timeline results and invalidates pending requests after context changes");
 assert.match(authApp, /if \(siteChanged\) \{[\s\S]*?weatherRequest\+\+[\s\S]*?nodes\.weatherResults\.replaceChildren\(\)/, "Web clears weather results and invalidates older weather loads when the active site changes");
 assert.match(authApp, /nodes\.weatherSite\.addEventListener\("change",[\s\S]*?refreshFieldNotes\(siteId\)/, "Web weather site changes refresh the matching field journal");
 
