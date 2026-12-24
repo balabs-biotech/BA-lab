@@ -270,3 +270,17 @@ assert.match(androidGreenTechActivity, /R\.string\.weather_provenance_hint/, "An
 assert.match(androidStringsFr, /name="weather_provenance_hint"/, "French Android weather provenance is available");
 assert.match(androidStringsEn, /name="weather_provenance_hint"/, "English Android weather provenance is available");
 assert.match(androidStringsAr, /name="weather_provenance_hint"/, "Arabic Android weather provenance is available");
+
+// The shared chronology preserves the distinct provenance of user reports and gridded estimates.
+const environmentalTimeline = readFileSync(new URL("../apps/web/greentech/environmental-timeline.mjs", import.meta.url), "utf8");
+const environmentalTimelineTests = readFileSync(new URL("./check-greentech-timeline.mjs", import.meta.url), "utf8");
+assert.match(html, /id="timeline-site"/, "the environmental timeline has an explicit site scope");
+assert.match(html, /id="timeline-list"/, "the environmental timeline has its own rendered list");
+assert.match(authApp, /buildGreenTechEnvironmentalTimeline/, "the GreenTech workspace uses the shared timeline projection");
+assert.match(authApp, /Promise\.allSettled\(\[noteTask, weatherTask\]\)/, "timeline sources can fail independently without hiding successful results");
+assert.match(environmentalTimeline, /kind: "user_report"/, "field notes retain their user-reported provenance");
+assert.match(environmentalTimeline, /kind: "gridded_estimate"/, "NASA POWER values retain their gridded-estimate provenance");
+assert.match(environmentalTimeline, /observed \|\| recorded/, "undated field notes use recording time only as a clearly distinct fallback");
+assert.match(environmentalTimeline, /if \(!observed\) continue/, "provider observations without an observation timestamp are not assigned invented dates");
+assert.match(environmentalTimelineTests, /external_llm/, "timeline tests cover external-assistant provenance");
+assert.match(environmentalTimelineTests, /gridded_estimate/, "timeline tests cover external weather provenance");
