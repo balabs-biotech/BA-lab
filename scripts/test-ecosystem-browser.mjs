@@ -87,6 +87,10 @@ try {
     await page.locator('#inlineExplorer').waitFor({ state: 'visible' });
     await page.waitForFunction(() => document.querySelector('#loading')?.hidden === true, undefined, { timeout: 30000 });
     await page.locator('#field').waitFor({ state: 'visible' });
+    const navFont = await page.locator('.site-nav a').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    const bodyFont = await page.locator('#app .editorial-work .work-card>p').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    assert.ok(navFont >= 12, 'Primary navigation labels must remain readable on desktop and mobile');
+    assert.ok(bodyFont >= 15, 'Research descriptions must not fall below readable body text size');
     await page.waitForFunction(() => document.querySelector('#field')?.dataset.renderer === 'pixijs-webgl', undefined, { timeout: 20000 });
     assert.equal(await page.locator('#field').getAttribute('data-universe-count'), '8');
     await page.locator('#indexToggle').click();
@@ -105,7 +109,7 @@ try {
     await page.waitForFunction(() => document.documentElement.lang === 'fr' && document.querySelector('#loading')?.hidden === true, undefined, { timeout: 15000 });
     assert.equal(await page.locator('#product-catalogue').count(), 0, 'The duplicate catalogue must not exist in the ecosystem page');
     assert.equal(await page.locator('#chapter-research .work-card').count(), 4, 'The research chapter must present four real BA Labs work fronts');
-    assert.equal(await page.locator('#chapter-network [data-domain-page="mycology-center"]').count(), 1, 'The featured mycology link must resolve to the central mycology node');
+    assert.equal(await page.locator('#chapter-featured [data-domain-page="mycology-center"]').count(), 1, 'The featured mycology link must resolve to the central mycology node');
     assert.equal(await page.locator('.site-nav [data-i18n="navCatalogue"]').count(), 0, 'Primary navigation must not duplicate the Store catalogue');
     const storeEntry = page.locator('.site-nav a[data-i18n="navStore"]').first();
     assert.equal(await storeEntry.getAttribute('href'), '#store-bridge', 'The Store navigation entry must lead to its matching seventh chapter');
