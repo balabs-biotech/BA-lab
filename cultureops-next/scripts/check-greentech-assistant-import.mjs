@@ -140,4 +140,11 @@ assert.throws(() => parseGreenTechAssistantImport(JSON.stringify({
   }],
 })));
 
+{
+  const integralDecimalVersion = JSON.stringify({
+    schema: valid.schema, version: 2, sites: [{ code: "S1", name: "Serre" }], field_notes: [],
+  }).replace('"version":2', '"version":2.0');
+  assert.equal(parseGreenTechAssistantImport(integralDecimalVersion).version, 2);
+}
+
 console.log("GreenTech external-LLM JSON import contract verified.");
