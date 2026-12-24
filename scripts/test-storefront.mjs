@@ -19,6 +19,8 @@ for (const id of ['productGrid', 'cartDrawer', 'cartItems', 'requestModal', 'con
   assert.ok(html.includes('id="' + id + '"'), 'Missing storefront mount: ' + id);
 }
 assert.ok(html.includes('<link rel="canonical" href="https://balabs-biotech.github.io/BA-lab/store/">'), 'Storefront must declare its canonical public URL');
+assert.ok(html.includes('href="../ecosystem/index.html#universe" class="cta-arrow"'), 'Storefront CTA must lead to the ecosystem explorer rather than imply an unconfigured contact channel');
+for (const copy of ['ctaLink:\'Explorer l’écosystème\'','ctaLink:\'Explore the ecosystem\'','ctaLink:\'استكشف المنظومة\'','ctaLink:\'Explorar o ecossistema\'']) assert.ok(js.includes(copy), 'Storefront ecosystem CTA must be translated in every supported language: ' + copy);
 assert.ok(!html.includes('../ecosystem/brand-system.css'), 'Storefront must not load the unrelated ecosystem CSS cascade');
 assert.ok(css.includes('--balabs-graphite:#071b36') && css.includes('--balabs-forest:#102b49') && css.includes('--balabs-paper:#f3eee3'), 'Storefront must define its own BAL navy, blue and ivory tokens');
 assert.ok(!['#aebbb1','#596a61','#bdc9c0','#d7ddd4','#73887a50','#73887a80','#9ec0a7','#1b2b29','#66796d','#1c2b28','#0c1416','#92a498','#1a2a27','#26332e'].some(token => css.toLowerCase().includes(token)), 'Storefront must not reintroduce the retired green-gray palette');
