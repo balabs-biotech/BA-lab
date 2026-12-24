@@ -71,7 +71,7 @@ assert.doesNotMatch(
 );
 assert.match(androidGreenTechActivity, /getString\(R\.string\.ndvi_session_required\)/);
 assert.match(androidGreenTechActivity, /getString\(R\.string\.site_position_label,/, "site coordinates use the localized label resource");
-assert.match(androidGreenTechActivity, /getString\(R\.string\.site_position_label\)/, "site coordinate label is localized");
+assert.match(androidGreenTechActivity, /getString\(R\.string\.site_position_label,/, "site coordinate label is localized with its coordinate values");
 for (const [locale, strings] of [["fr", androidStringsFr], ["en", androidStringsEn], ["ar", androidStringsAr]]) {
   assert.match(strings, /name="site_position_label"/, `site coordinate label is translated in ${locale}`);
 }
