@@ -25,6 +25,8 @@ assert.doesNotMatch(html, /script-src[^;]*'unsafe-inline'/);
 for (const route of ["greentech/", "mycology/", "laboratory/"]) {
   assert.ok(html.includes(`href="${route}"`), `portal must route to ${route}`);
 }
+assert.doesNotMatch(html, /href="batch-tracker\//, "the portal must not route users into the legacy application");
+assert.match(html, /data-product="cultureops-portal"/, "the portal must declare its product identity");
 assert.doesNotMatch(html, /https?:\/\/[^"'\s]+\.(?:png|jpe?g|webp|avif)/i,
   "portal images must be served locally");
 assert.match(html, /title-prefix/);
