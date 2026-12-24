@@ -58,7 +58,7 @@
 .universe-rail{position:absolute;left:clamp(10px,1.6vw,22px);top:50%;transform:translateY(-50%);z-index:3;display:flex;flex-direction:column;gap:7px;padding:8px 6px;border:1px solid #48627e26;border-radius:999px;background:#071b36d9;backdrop-filter:blur(12px)}
 .universe-rail button{display:flex;align-items:center;gap:7px;min-width:34px;height:27px;padding:0 7px;border:0;border-radius:999px;background:transparent;color:#a8b8c6;font:600 8px/1 Inter,system-ui,sans-serif;letter-spacing:.07em;cursor:pointer;transition:background .18s,color .18s,transform .18s}
 .universe-rail button i{display:block;width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:var(--dot);box-shadow:0 0 9px color-mix(in srgb,var(--dot) 55%,transparent)}
-.universe-rail button[data-universe="microbiology"]{--dot:#16a6c6}.universe-rail button[data-universe="plants"]{--dot:#e1b86d}.universe-rail button[data-universe="ecology"]{--dot:#c19b73}.universe-rail button[data-universe="bioprocesses"]{--dot:#b58d73}.universe-rail button[data-universe="biomaterials"]{--dot:#c88773}.universe-rail button[data-universe="instrumentation"]{--dot:#16a6c6}.universe-rail button[data-universe="digital"]{--dot:#aa9cbb}.universe-rail button[data-universe="physical"]{--dot:#c58a3e}
+.universe-rail button[data-universe="microbiology"]{--dot:#16a6c6}.universe-rail button[data-universe="plants"]{--dot:#e1b86d}.universe-rail button[data-universe="ecology"]{--dot:#8fa9bf}.universe-rail button[data-universe="bioprocesses"]{--dot:#8fa9bf}.universe-rail button[data-universe="biomaterials"]{--dot:#c58a3e}.universe-rail button[data-universe="instrumentation"]{--dot:#16a6c6}.universe-rail button[data-universe="digital"]{--dot:#a8b8c6}.universe-rail button[data-universe="physical"]{--dot:#c58a3e}
 .universe-rail button:hover,.universe-rail button:focus-visible{background:#102b49;color:#f0eee3;transform:translateX(2px);outline:1px solid #c58a3e}
 @media(max-width:700px){.universe-rail{left:7px;gap:4px;padding:6px 4px}.universe-rail button{height:25px;min-width:26px;padding:0 5px;gap:5px;font-size:7px}.universe-rail button i{width:6px;height:6px;flex-basis:6px}}
 .inline-explorer-controls{position:absolute;right:clamp(12px,2.5vw,28px);top:clamp(14px,2.5vw,26px);z-index:3;display:grid;gap:6px}
@@ -98,8 +98,8 @@
 .selection-title{margin:0;color:#e5e6dc;font:600 13px/1.25 Inter,system-ui,sans-serif;letter-spacing:-.015em}
 .selection-context{margin:0;color:#a8b8c6;font:600 8px/1.4 ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase}
 .selection-description{margin:2px 0 0;color:#a8b8c6;font:400 10px/1.45 Inter,system-ui,sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.selection-open-link{justify-self:start;margin-top:3px;color:#e0a184;font:700 9px/1.3 Inter,system-ui,sans-serif;letter-spacing:.04em;text-decoration:none;border-bottom:1px solid #c58a3e88;padding-bottom:2px}
-.selection-open-link:hover,.selection-open-link:focus-visible{color:#f2d0bf;border-color:#f2d0bf;outline-offset:3px}
+.selection-open-link{justify-self:start;margin-top:3px;color:#e1b86d;font:700 9px/1.3 Inter,system-ui,sans-serif;letter-spacing:.04em;text-decoration:none;border-bottom:1px solid #c58a3e88;padding-bottom:2px}
+.selection-open-link:hover,.selection-open-link:focus-visible{color:#f3eee3;border-color:#f3eee3;outline-offset:3px}
 @media(max-width:700px){#selection{left:10px!important;bottom:10px!important;width:min(275px,calc(100% - 20px))!important;max-height:26%!important}.selection-dock{padding:9px 11px;gap:4px}.selection-title{font-size:12px}.selection-description{font-size:9px}}
 #hint{display:none!important}
 .inline-explorer-title{left:16px;top:14px;opacity:.92;max-width:230px}
