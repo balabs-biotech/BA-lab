@@ -160,7 +160,19 @@ const MESSAGES = Object.freeze({
     "fieldNotes.filterAllOrigins": "Toutes les origines",
     "fieldNotes.filterManual": "Saisie directe",
     "fieldNotes.filterExternal": "Assistant externe confirmé",
-    "fieldNotes.filterEmpty": "Aucune observation ne correspond à ces filtres."
+    "fieldNotes.filterEmpty": "Aucune observation ne correspond à ces filtres.",
+    "timeline.title": "Chronologie environnementale",
+    "timeline.intro": "Une vue datée qui rassemble les déclarations du terrain et les estimations météo externes, sans confondre leurs origines.",
+    "timeline.site": "Site de la chronologie",
+    "timeline.load": "Actualiser la chronologie",
+    "timeline.loading": "Chargement des sources…",
+    "timeline.empty": "Aucun élément daté disponible pour ce site et cette période.",
+    "timeline.partial": "Certaines sources sont indisponibles ; les éléments chargés restent affichés.",
+    "timeline.manual": "Déclaration saisie directement",
+    "timeline.external": "Déclaration préparée par un assistant externe puis confirmée",
+    "timeline.weather": "Estimation météo NASA POWER",
+    "timeline.recordedDate": "Date d’enregistrement utilisée : date d’observation inconnue",
+    "timeline.resolution": "Résolution indicative : {{value}} km"
   },
   en: {
     "language.label": "Language",
@@ -320,7 +332,19 @@ const MESSAGES = Object.freeze({
     "fieldNotes.filterAllOrigins": "All sources",
     "fieldNotes.filterManual": "Entered directly",
     "fieldNotes.filterExternal": "Confirmed external assistant",
-    "fieldNotes.filterEmpty": "No observations match these filters."
+    "fieldNotes.filterEmpty": "No observations match these filters.",
+    "timeline.title": "Environmental timeline",
+    "timeline.intro": "A dated view combining field reports and external weather estimates while keeping their origins distinct.",
+    "timeline.site": "Timeline site",
+    "timeline.load": "Refresh timeline",
+    "timeline.loading": "Loading sources…",
+    "timeline.empty": "No dated items are available for this site and period.",
+    "timeline.partial": "Some sources are unavailable; successfully loaded items remain visible.",
+    "timeline.manual": "Entered directly by the user",
+    "timeline.external": "Prepared with an external assistant and confirmed by the user",
+    "timeline.weather": "NASA POWER weather estimate",
+    "timeline.recordedDate": "Recording date used because observation date is unknown",
+    "timeline.resolution": "Indicative resolution: {{value}} km"
   },
   ar: {
     "language.label": "اللغة",
@@ -480,7 +504,19 @@ const MESSAGES = Object.freeze({
     "fieldNotes.filterAllOrigins": "كل المصادر",
     "fieldNotes.filterManual": "إدخال مباشر",
     "fieldNotes.filterExternal": "مساعد خارجي تم تأكيده",
-    "fieldNotes.filterEmpty": "لا توجد ملاحظات تطابق عوامل التصفية."
+    "fieldNotes.filterEmpty": "لا توجد ملاحظات تطابق عوامل التصفية.",
+    "timeline.title": "الخط الزمني البيئي",
+    "timeline.intro": "عرض زمني يجمع إفادات الميدان وتقديرات الطقس الخارجية مع الحفاظ على التمييز بين مصادرها.",
+    "timeline.site": "موقع الخط الزمني",
+    "timeline.load": "تحديث الخط الزمني",
+    "timeline.loading": "جارٍ تحميل المصادر…",
+    "timeline.empty": "لا توجد عناصر مؤرخة متاحة لهذا الموقع والفترة.",
+    "timeline.partial": "بعض المصادر غير متاحة؛ ستظل العناصر التي تم تحميلها معروضة.",
+    "timeline.manual": "إفادة أدخلها المستخدم مباشرة",
+    "timeline.external": "إفادة أعدها مساعد خارجي وأكدها المستخدم",
+    "timeline.weather": "تقدير الطقس من NASA POWER",
+    "timeline.recordedDate": "استُخدم تاريخ التسجيل لعدم توفر تاريخ الملاحظة",
+    "timeline.resolution": "الدقة المكانية التقريبية: {{value}} كم"
   }
 });
 
