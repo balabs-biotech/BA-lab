@@ -95,6 +95,7 @@ class MainActivity : ProductShellActivity() {
     private var weatherLoading = false
     private var weatherObservations: List<GreenTechWeatherObservation> = emptyList()
     private var weatherSelectedSiteId: String? = null
+    private var activeEnvironmentalSiteId: String? = null
     private var environmentalTimeline: List<GreenTechEnvironmentalTimelineEntry> = emptyList()
     private var timelineStatus = ""
     private var timelineLoading = false
@@ -104,6 +105,7 @@ class MainActivity : ProductShellActivity() {
     private var satelliteSelectedSiteId: String? = null
     private var satelliteLoading = false
     private var satelliteRequestVersion = 0
+    private var ndviRequestVersion = 0
     private var ndviLoading = false
     private var ndviStatus = ""
     private var ndviPreview: GreenTechNdviPreview? = null
@@ -393,6 +395,8 @@ class MainActivity : ProductShellActivity() {
                 if (organizationId == null) {
                     timelineRequestVersion++
                     satelliteRequestVersion++
+                    ndviRequestVersion++
+                    activeEnvironmentalSiteId = null
                     siteLoadStartedForOrganization = null
                     sites = emptyList()
                     sitesStatus = getString(R.string.sites_status_default)
@@ -413,6 +417,8 @@ class MainActivity : ProductShellActivity() {
                 } else if (siteLoadStartedForOrganization != organizationId) {
                     timelineRequestVersion++
                     satelliteRequestVersion++
+                    ndviRequestVersion++
+                    activeEnvironmentalSiteId = null
                     siteLoadStartedForOrganization = organizationId
                     sites = emptyList()
                     sitesStatus = getString(R.string.sites_loading)
@@ -458,6 +464,31 @@ class MainActivity : ProductShellActivity() {
 
 
 
+
+    private fun selectEnvironmentalSite(site: GreenTechSite) {
+        if (!shouldSwitchGreenTechSiteContext(activeEnvironmentalSiteId, site.id)) return
+        activeEnvironmentalSiteId = site.id
+        weatherSelectedSiteId = site.id
+        satelliteSelectedSiteId = site.id.takeIf { site.latitude != null && site.longitude != null }
+        timelineRequestVersion++
+        satelliteRequestVersion++
+        ndviRequestVersion++
+        timelineLoading = false
+        satelliteLoading = false
+        ndviLoading = false
+        environmentalTimeline = emptyList()
+        weatherObservations = emptyList()
+        satelliteScenes = emptyList()
+        ndviPreview = null
+        timelineStatus = getString(R.string.timeline_empty)
+        weatherStatus = if (site.latitude == null || site.longitude == null) {
+            getString(R.string.timeline_weather_no_coordinates)
+        } else {
+            ""
+        }
+        satelliteStatus = ""
+        ndviStatus = ""
+    }
 
     private fun showFieldNotesDialog(site: GreenTechSite, organizationId: String) {
         sitesStatus = getString(R.string.field_notes_loading)
@@ -856,8 +887,19 @@ private data class AssistantImportBatch(
                 android.R.layout.simple_spinner_dropdown_item,
                 mappedSites.map { "${it.name} · ${it.code}" },
             )
-            val selected = mappedSites.indexOfFirst { it.id == satelliteSelectedSiteId }
+            val preferred = activeEnvironmentalSiteId ?: satelliteSelectedSiteId
+            val selected = mappedSites.indexOfFirst { it.id == preferred }
             setSelection(if (selected >= 0) selected else 0)
+        }
+        selector.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                val site = mappedSites.getOrNull(position) ?: return
+                if (shouldSwitchGreenTechSiteContext(activeEnvironmentalSiteId, site.id)) {
+                    selectEnvironmentalSite(site)
+                    showPage()
+                }
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
         }
         container.addView(selector)
         container.addView(nativeText(satelliteStatus, 12, MUTED, false).apply {
@@ -865,6 +907,7 @@ private data class AssistantImportBatch(
         })
         val searchButton = nativeButton(getString(R.string.satellite_search_90)) {
             val site = mappedSites.getOrNull(selector.selectedItemPosition) ?: return@nativeButton
+            selectEnvironmentalSite(site)
             val requestVersion = ++satelliteRequestVersion
             satelliteSelectedSiteId = site.id
             val end = LocalDate.now(ZoneOffset.UTC).minusDays(1)
@@ -971,6 +1014,7 @@ private data class AssistantImportBatch(
 
 
     private fun loadNdviPreview(locationId: String, date: String) {
+        val requestVersion = ++ndviRequestVersion
         ndviLoading = true
         ndviPreview = null
         ndviStatus = getString(R.string.ndvi_calculating, date)
@@ -978,6 +1022,7 @@ private data class AssistantImportBatch(
         sessionRunner.executeAuthenticated(
             operation = { token -> satelliteReader.previewNdvi(token, locationId, date) },
         ) { result ->
+            if (requestVersion != ndviRequestVersion) return@executeAuthenticated
             ndviLoading = false
             when (result) {
                 is ProtectedOperationResult.Success -> {
@@ -1006,8 +1051,19 @@ private data class AssistantImportBatch(
         }
         val selector = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, sites.map { "${it.name} · ${it.code}" })
-            val selected = sites.indexOfFirst { it.id == weatherSelectedSiteId }
+            val preferred = activeEnvironmentalSiteId ?: weatherSelectedSiteId
+            val selected = sites.indexOfFirst { it.id == preferred }
             setSelection(if (selected >= 0) selected else 0)
+        }
+        selector.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                val site = sites.getOrNull(position) ?: return
+                if (shouldSwitchGreenTechSiteContext(activeEnvironmentalSiteId, site.id)) {
+                    selectEnvironmentalSite(site)
+                    showPage()
+                }
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
         }
         container.addView(selector)
         container.addView(nativeText(getString(R.string.timeline_intro), 11, MUTED, false).apply {
@@ -1016,6 +1072,7 @@ private data class AssistantImportBatch(
         container.addView(nativeText(timelineStatus, 12, MUTED, false))
         container.addView(nativeButton(getString(R.string.timeline_load)) {
             val site = sites.getOrNull(selector.selectedItemPosition) ?: return@nativeButton
+            selectEnvironmentalSite(site)
             val requestVersion = ++timelineRequestVersion
             weatherSelectedSiteId = site.id
             timelineLoading = true
