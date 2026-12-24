@@ -105,9 +105,11 @@ try {
     await page.waitForFunction(() => document.documentElement.lang === 'fr' && document.querySelector('#loading')?.hidden === true, undefined, { timeout: 15000 });
     assert.equal(await page.locator('#product-catalogue').count(), 0, 'The duplicate catalogue must not exist in the ecosystem page');
     assert.equal(await page.locator('.site-nav [data-i18n="navCatalogue"]').count(), 0, 'Primary navigation must not duplicate the Store catalogue');
-    const storeEntry = page.locator('.site-nav a[data-bal-transition="store"]').first();
-    assert.equal(await storeEntry.getAttribute('href'), '../store/index.html', 'The dedicated Store must be the sole catalogue destination');
+    const storeEntry = page.locator('.site-nav a[data-i18n="navStore"]').first();
+    assert.equal(await storeEntry.getAttribute('href'), '#store-bridge', 'The Store navigation entry must lead to its matching seventh chapter');
     await storeEntry.click();
+    await page.waitForFunction(() => document.querySelector('#chapter-store')?.getAttribute('aria-current') === 'page', undefined, { timeout: 10000 });
+    await page.locator('#chapter-store a[data-bal-transition="store"]').click();
     await page.locator('#balSpaceTransition').waitFor({ state: 'visible', timeout: 3000 });
     await page.locator('#balSpaceTransition button').click();
     await page.waitForURL('**/store/index.html', { timeout: 10000 });
