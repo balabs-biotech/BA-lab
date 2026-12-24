@@ -88,7 +88,7 @@ assert.ok(engine.includes('التسلسل الهرمي للصفحات'),'Arabic 
 assert.ok(engine.includes('Hierarquia de páginas'),'Portuguese page hierarchy legend must be localized');
 assert.ok(!html.includes('id="mainView"') && !html.includes('id="miniView"') && !html.includes('class="hub"') && !html.includes('class="sphere '),
   'The retired BA sphere/orbit prototype must be removed from the public document, not merely hidden');
-assert.ok(html.includes('editorial-legibility.css?v=1'),'The public ecosystem must load its final legibility layer');
+assert.ok(/editorial-legibility\.css\?v=/.test(html),'The public ecosystem must load its final legibility layer');
 assert.ok(html.includes('id="store-bridge"'),'The dedicated Store must have a coherent seventh editorial gateway');
 for (const chapter of ['home','research','network','featured','about','method','store']) {
   assert.ok(chapters.includes("id:'"+chapter+"'"),'Neural navigation must include the '+chapter+' destination');
