@@ -659,9 +659,12 @@ async function loadSatelliteScenes() {
     }
   } catch (error) {
     if (request !== satelliteRequest) return;
+    nodes.satelliteStatus.setAttribute("role", "alert");
+    nodes.satelliteStatus.setAttribute("aria-live", "assertive");
     nodes.satelliteStatus.textContent = error instanceof TypeError
       ? error.message
       : i18n.t("satellite.error");
+    nodes.satelliteStatus.focus();
   } finally {
     if (request === satelliteRequest) nodes.satelliteSearch.disabled = !nodes.satelliteSite.value;
   }
@@ -692,7 +695,10 @@ async function loadNdviPreview(siteId, date, trigger) {
     nodes.ndviStatus.textContent = i18n.t("ndvi.calculated", { date: result.acquiredAt || date });
   } catch (error) {
     if (request !== ndviRequest) return;
+    nodes.ndviStatus.setAttribute("role", "alert");
+    nodes.ndviStatus.setAttribute("aria-live", "assertive");
     nodes.ndviStatus.textContent = i18n.t("ndvi.error");
+    nodes.ndviStatus.focus();
   } finally {
     trigger.disabled = false;
   }
