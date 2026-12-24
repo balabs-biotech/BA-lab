@@ -29,7 +29,7 @@ internal data class GreenTechAssistantSiteDraft(
 internal object GreenTechAssistantImport {
     private const val SCHEMA = "cultureops.greentech.assistant-import"
     private val siteTypes = setOf("farm", "greenhouse", "plot", "monitoring", "other")
-    private val isoDatePattern = Regex("""\\d{4}-\\d{2}-\\d{2}""")
+    private val isoDatePattern = Regex("""\d{4}-\d{2}-\d{2}""")
 
     fun parse(raw: String): GreenTechAssistantImportDraft {
         require(raw.isNotBlank()) { "Collez le JSON fourni par votre assistant." }
