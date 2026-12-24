@@ -172,5 +172,6 @@
     <string name="timeline_open_scene">Ouvrir la scène dans Copernicus</string>
     <string name="timeline_acquisition_date_only">Date d’acquisition uniquement · heure non fournie.</string>
     <string name="ndvi_session_required">Une session validée est requise pour calculer le NDVI.</string>
+    <string name="ndvi_acquisition_label">Acquisition : %1$s</string>
     <string name="site_position_label">Position : %1$s, %2$s</string>
 </resources>
