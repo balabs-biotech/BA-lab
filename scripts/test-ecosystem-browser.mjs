@@ -124,7 +124,7 @@ try {
 
     // Audit real image decoding on every editorial chapter after navigation.
     const chapterImageAudits = [];
-    for (const [index, chapter] of ['home','research','network','about'].entries()) {
+    for (const [index, chapter] of ['home','research','network','featured','about','method','store'].entries()) {
       if (index > 0) {
         const nextButton = page.locator('.experience-controls button').nth(1);
         if (viewport.name === 'mobile') await nextButton.tap(); else await nextButton.click();
@@ -192,24 +192,23 @@ try {
       assert.equal(presentation.hiddenImages, 0, 'No editorial image may remain clipped or hidden in ' + chapter);
       if (viewport.name === 'mobile' && chapter === 'about') {
         await page.screenshot({ path: outputDir + '/mobile-about-top-diagnostic.png', fullPage: false });
-        await page.locator('#demarche').scrollIntoViewIfNeeded();
-        await page.waitForTimeout(500);
-        await page.screenshot({ path: outputDir + '/mobile-method-heading-diagnostic.png', fullPage: false });
-        const methodLayout = await page.locator('#demarche .method-top h2').evaluate(el => {
-          const r=el.getBoundingClientRect(),s=getComputedStyle(el);
-          return {text:el.innerText,width:r.width,height:r.height,fontSize:s.fontSize,lineHeight:s.lineHeight,letterSpacing:s.letterSpacing,display:s.display,writingMode:s.writingMode,wordBreak:s.wordBreak,html:el.innerHTML};
-        });
-        console.log('MOBILE_METHOD_HEADING_DIAGNOSTIC '+JSON.stringify(methodLayout));
         const aboutLayout = await page.locator('#chapter-about .editorial-about').evaluate(root => {
           const copy=root.querySelector('.about-copy'), art=root.querySelector('.editorial-art'), atmosphere=root.querySelector('.chapter-atmosphere');
           const rect=el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
           return {viewportWidth:document.documentElement.clientWidth,copy:rect(copy),art:rect(art),paragraphs:[...copy.querySelectorAll('p')].map(rect),atmosphereDisplay:atmosphere?getComputedStyle(atmosphere).display:'absent'};
         });
-        console.log('MOBILE_ABOUT_LAYOUT_DIAGNOSTIC '+JSON.stringify({...aboutLayout,chain:await page.locator('#chapter-about .editorial-about').evaluate(root=>{const out=[];let n=root;for(let i=0;n&&i<5;i++,n=n.parentElement){const r=n.getBoundingClientRect(),s=getComputedStyle(n);out.push({tag:n.tagName,id:n.id,cls:n.className,width:r.width,left:r.left,right:r.right,display:s.display,grid:s.gridTemplateColumns,padding:s.padding});}return out;})}));
-        assert.ok(aboutLayout.copy.width > aboutLayout.viewportWidth*.62, 'Mobile BA Labs final chapter copy must use the available reading width');
+        assert.ok(aboutLayout.copy.width > aboutLayout.viewportWidth*.62, 'Mobile BA Labs copy must use the available reading width');
         assert.ok(aboutLayout.paragraphs.length>0 && aboutLayout.paragraphs.every(p=>p.width>aboutLayout.viewportWidth*.65), 'Mobile BA Labs copy must not collapse into a narrow column');
         assert.ok(aboutLayout.art.top >= aboutLayout.copy.bottom-2, 'BA Labs documentary image must follow the text on mobile');
         assert.ok(['none','absent'].includes(aboutLayout.atmosphereDisplay),'Remove duplicate decorative chapter artwork from the mobile BA Labs reading flow');
+      }
+      if (viewport.name === 'mobile' && chapter === 'method') {
+        await page.screenshot({ path: outputDir + '/mobile-method-heading-diagnostic.png', fullPage: false });
+        const methodLayout = await page.locator('#demarche .method-top h2').evaluate(el => {
+          const r=el.getBoundingClientRect(),s=getComputedStyle(el);
+          return {text:el.innerText,width:r.width,height:r.height,fontSize:s.fontSize,lineHeight:s.lineHeight,letterSpacing:s.letterSpacing,display:s.display,writingMode:s.writingMode,wordBreak:s.wordBreak};
+        });
+        assert.ok(methodLayout.width > 0 && methodLayout.fontSize !== '0px', 'Method heading must remain visible and readable on mobile');
       }
       await page.screenshot({ path: outputDir + '/' + viewport.name + '-chapter-' + chapter + '.png', fullPage: false });
     }
@@ -226,13 +225,14 @@ try {
     // Scroll the track independently of the rail and verify the final editorial chapter follows it.
     await page.evaluate(() => {
       const track = document.querySelector('#experienceTrack');
-      const chapter = document.querySelector('#chapter-about');
+      const chapter = document.querySelector('#chapter-store');
       track.scrollTo({ left: chapter.offsetLeft, behavior: 'instant' });
     });
     await page.waitForFunction(() => {
-      const chapter = document.querySelector('#chapter-about');
-      return document.querySelectorAll('body>.chapter-rail .neural-node.is-active').length === 1 &&
-        document.querySelector('body>.chapter-rail .neural-node:nth-child(4)')?.getAttribute('aria-current') === 'step' &&
+      const chapter = document.querySelector('#chapter-store');
+      return document.querySelectorAll('body>.chapter-rail .neural-node').length === 7 &&
+        document.querySelectorAll('body>.chapter-rail .neural-node.is-active').length === 1 &&
+        document.querySelector('body>.chapter-rail .neural-node:nth-child(7)')?.getAttribute('aria-current') === 'step' &&
         chapter?.getAttribute('aria-current') === 'page';
     }, undefined, { timeout: 10000 });
     const allChapterImageAudits = chapterImageAudits.flatMap(audit => audit.images);
