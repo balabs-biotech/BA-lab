@@ -135,7 +135,7 @@ function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-800
     return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolveLocalRefs(root, child)]));
   };
   const normalizePublishedSchema = value => {
-    const normalized = JSON.parse(JSON.stringify(value));
+    const normalized = structuredClone(value);
     delete normalized.$schema;
     delete normalized.$id;
     delete normalized.title;
