@@ -209,7 +209,7 @@ function renderSites(records) {
     : i18n.t("sites.empty");
   nodes.siteList.replaceChildren();
   nodes.weatherSite.replaceChildren(new Option(i18n.t("site.selectMapped"), ""));
-  nodes.satelliteSite.replaceChildren(new Option("Choisir un site géoréférencé", ""));
+  nodes.satelliteSite.replaceChildren(new Option(i18n.t("satellite.chooseSite"), ""));
   nodes.fieldNoteSite.replaceChildren(new Option(i18n.t("sites.empty"), ""));
   nodes.timelineSite.replaceChildren(new Option(i18n.t("sites.empty"), ""));
   let firstMappable = "";
