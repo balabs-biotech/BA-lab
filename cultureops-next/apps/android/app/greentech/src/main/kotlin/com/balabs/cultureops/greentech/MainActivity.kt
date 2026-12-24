@@ -98,10 +98,12 @@ class MainActivity : ProductShellActivity() {
     private var environmentalTimeline: List<GreenTechEnvironmentalTimelineEntry> = emptyList()
     private var timelineStatus = ""
     private var timelineLoading = false
+    private var timelineRequestVersion = 0
     private var satelliteStatus = ""
     private var satelliteScenes: List<GreenTechSatelliteScene> = emptyList()
     private var satelliteSelectedSiteId: String? = null
     private var satelliteLoading = false
+    private var satelliteRequestVersion = 0
     private var ndviLoading = false
     private var ndviStatus = ""
     private var ndviPreview: GreenTechNdviPreview? = null
@@ -389,6 +391,8 @@ class MainActivity : ProductShellActivity() {
                 sessionState = result.state
                 val organizationId = (result.state as? SessionState.Authenticated)?.organizationId
                 if (organizationId == null) {
+                    timelineRequestVersion++
+                    satelliteRequestVersion++
                     siteLoadStartedForOrganization = null
                     sites = emptyList()
                     sitesStatus = getString(R.string.sites_status_default)
@@ -407,6 +411,8 @@ class MainActivity : ProductShellActivity() {
                     environmentalTimeline = emptyList()
                     timelineStatus = getString(R.string.weather_session_required)
                 } else if (siteLoadStartedForOrganization != organizationId) {
+                    timelineRequestVersion++
+                    satelliteRequestVersion++
                     siteLoadStartedForOrganization = organizationId
                     sites = emptyList()
                     sitesStatus = getString(R.string.sites_loading)
@@ -859,6 +865,7 @@ private data class AssistantImportBatch(
         })
         val searchButton = nativeButton(getString(R.string.satellite_search_90)) {
             val site = mappedSites.getOrNull(selector.selectedItemPosition) ?: return@nativeButton
+            val requestVersion = ++satelliteRequestVersion
             satelliteSelectedSiteId = site.id
             val end = LocalDate.now(ZoneOffset.UTC).minusDays(1)
             val start = end.minusDays(89)
@@ -873,6 +880,7 @@ private data class AssistantImportBatch(
                     satelliteReader.search(token, site.id, start.toString(), end.toString(), 80.0, 10)
                 },
             ) { result ->
+                if (requestVersion != satelliteRequestVersion) return@executeAuthenticated
                 satelliteLoading = false
                 when (result) {
                     is ProtectedOperationResult.Success -> {
@@ -1008,6 +1016,7 @@ private data class AssistantImportBatch(
         container.addView(nativeText(timelineStatus, 12, MUTED, false))
         container.addView(nativeButton(getString(R.string.timeline_load)) {
             val site = sites.getOrNull(selector.selectedItemPosition) ?: return@nativeButton
+            val requestVersion = ++timelineRequestVersion
             weatherSelectedSiteId = site.id
             timelineLoading = true
             timelineStatus = getString(R.string.timeline_loading)
@@ -1033,6 +1042,7 @@ private data class AssistantImportBatch(
                     Pair(notes, weather)
                 },
             ) { result ->
+                if (requestVersion != timelineRequestVersion) return@executeAuthenticated
                 timelineLoading = false
                 when (result) {
                     is ProtectedOperationResult.Success -> {
