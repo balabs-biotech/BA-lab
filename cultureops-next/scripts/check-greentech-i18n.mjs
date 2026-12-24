@@ -75,4 +75,15 @@ assert.equal(i18n.t("assistant.copyPrompt"), "Copy the prompt", "assistant promp
 i18n.setLocale("ar");
 assert.equal(i18n.t("assistant.copyPrompt"), "نسخ التعليمات", "assistant prompt action is translated into Arabic");
 
+
+i18n.setLocale("fr");
+assert.equal(i18n.t("assistant.referenceUnknown", { code: "FIELD-404" }), "Site introuvable pour cette note de terrain : FIELD-404", "unknown site references are localized in French");
+assert.equal(i18n.t("assistant.referenceCollision", { code: "FIELD-01" }), "Code de site déjà utilisé par un autre site : FIELD-01", "site code collisions are localized in French");
+i18n.setLocale("en");
+assert.equal(i18n.t("assistant.referenceUnknown", { code: "FIELD-404" }), "No site found for this field note: FIELD-404", "unknown site references are localized in English");
+assert.equal(i18n.t("assistant.referenceCollision", { code: "FIELD-01" }), "Site code is already used by a different site: FIELD-01", "site code collisions are localized in English");
+i18n.setLocale("ar");
+assert.equal(i18n.t("assistant.referenceUnknown", { code: "FIELD-404" }), "لم يتم العثور على موقع لهذه الملاحظة الميدانية: FIELD-404", "unknown site references are localized in Arabic");
+assert.equal(i18n.t("assistant.referenceCollision", { code: "FIELD-01" }), "رمز الموقع مستخدم بالفعل لموقع آخر: FIELD-01", "site code collisions are localized in Arabic");
+
 console.log("GreenTech locale selection, dynamic messages, interpolation, persistence and RTL behavior verified.");
