@@ -165,6 +165,9 @@ assert.match(html, /id="assistant-preview"[^>]*role="status"[^>]*aria-live="poli
 assert.match(authApp, /nodes\.assistantPreview\.focus\(\)/, "assistant validation moves keyboard focus to its result summary");
 assert.match(authApp, /nodes\.siteStatus\.setAttribute\("role", "alert"\)[\s\S]*?nodes\.siteStatus\.focus\(\)/, "site save errors are announced assertively and receive focus");
 assert.match(authApp, /nodes\.fieldNoteStatus\.setAttribute\("role", "alert"\)[\s\S]*?nodes\.fieldNoteStatus\.focus\(\)/, "field note save errors are announced assertively and receive focus");
+assert.match(authApp, /feedback\.setAttribute\("tabindex", "-1"\)/, "coordinate editor feedback can receive keyboard focus");
+assert.match(authApp, /feedback\.setAttribute\("role", "alert"\)[\s\S]*?feedback\.focus\(\)/, "coordinate save errors are announced assertively and receive focus");
+assert.match(authApp, /feedback\.setAttribute\("role", "status"\)[\s\S]*?feedback\.setAttribute\("aria-live", "polite"\)/, "coordinate editor progress remains a polite status");
 assert.match(html, /id="site-form"/, "authenticated users can register a site");
 assert.match(html, /id="weather-results"/, "the workspace exposes a live weather result surface");
 assert.match(html, /<section id="history"[\s\S]*?id="field-journal"/, "the environmental history section contains the site-scoped field journal");
