@@ -74,7 +74,10 @@ assert.ok(!chapters.includes('product-catalogue'),'Chapter navigation must not t
 assert.ok(!html.includes('product-catalogue-filters.js'),'Retired catalogue filter script must not load');
 assert.ok(html.includes('space-transition.js?v=2'),'Ecosystem must load the refreshed BAL transition');
 assert.ok(storeHtml.includes('space-transition.js?v=2'),'Store must load the refreshed BAL transition');
-assert.ok(storeHtml.includes('bal-logo-dark.png?v=6'),'Store header and footer must use the white official lockup on navy');
+assert.ok(storeHtml.includes('bal-logo-dark.png?v=6'),'Store header must use the white official lockup on navy');
+assert.ok(!storeHtml.includes('store-hero-logo'),'Store hero must not repeat the brand logo');
+assert.ok(!storeHtml.includes('store-brand-logo--footer'),'Store footer must not repeat the header logo');
+assert.ok(storeHtml.includes('store-footer-location'),'Store footer must use a restrained location signature');
 assert.ok(storeHtml.includes('store.css?v=20261224-3'),'Store brand refinements must use the refreshed stylesheet');
 assert.ok(storeCss.includes('.store-brand-logo{') && storeCss.includes('background:transparent'),'Store logo must not be placed on an ivory tile');
 assert.ok(storeCss.includes('width:min(100%,300px)'),'Store hero logo must remain visually restrained');
