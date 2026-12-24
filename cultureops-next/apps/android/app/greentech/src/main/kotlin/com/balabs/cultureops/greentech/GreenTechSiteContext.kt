@@ -9,5 +9,5 @@ internal fun resolveGreenTechActiveSiteId(
     currentSiteId: String?,
     availableSiteIds: List<String>,
 ): String? = currentSiteId
-    ?.takeIf { current -> availableSiteIds.any { it == current } }
-    ?: availableSiteIds.firstOrNull()
+    ?.takeIf { current -> current.isNotBlank() && current in availableSiteIds }
+    ?: availableSiteIds.firstOrNull(String::isNotBlank)
