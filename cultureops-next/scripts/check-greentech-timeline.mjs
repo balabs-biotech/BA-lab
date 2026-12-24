@@ -101,3 +101,12 @@ const untrustedSatelliteUrl = buildGreenTechEnvironmentalTimeline({
   satelliteScenes: [{ id: "scene-url", acquired_at: "2026-12-12", platform: "Sentinel-2", browser_url: "javascript:alert(1)" }],
 });
 assert.equal(untrustedSatelliteUrl[0].sourceUrl, null, "only the official Copernicus browser URL is retained as an openable link");
+
+const spoofedSatelliteOrigin = buildGreenTechEnvironmentalTimeline({
+  satelliteScenes: [{
+    id: "scene-spoofed",
+    acquired_at: "2026-12-12",
+    browser_url: "https://browser.dataspace.copernicus.eu.attacker.example/scene",
+  }],
+});
+assert.equal(spoofedSatelliteOrigin[0].sourceUrl, null, "a lookalike Copernicus hostname is never exposed as a trusted link");
