@@ -1,4 +1,4 @@
-name: Publish BA Labs Ecosystem + CultureOps GreenTech
+name: Publish BA Labs Ecosystem + CultureOps Next
 
 on:
   push:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Publish /ecosystem and /greentech
+    name: Publish /ecosystem, /greentech and /mycology
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -34,12 +34,13 @@ jobs:
           ref: cultureops-next/rust-first
           path: cultureops-source
 
-      - name: Assemble the three distinct public entry points
+      - name: Assemble the four distinct public entry points
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p site/greentech site/shared
+          mkdir -p site/greentech site/mycology site/shared
           cp -R cultureops-source/cultureops-next/apps/web/greentech/. site/greentech/
+          cp -R cultureops-source/cultureops-next/apps/web/mycology/. site/mycology/
           cp cultureops-source/cultureops-next/apps/web/shared/product-shell.css site/shared/product-shell.css
 
           # The BA Labs public website lives in /ecosystem, not at the repository root.
@@ -51,9 +52,13 @@ jobs:
           test -s site/greentech/app.mjs
           test -s site/greentech/auth.mjs
           test -s site/shared/product-shell.css
+          test -s site/mycology/index.html
+          test -s site/mycology/icon.svg
           grep -q 'href="../shared/product-shell.css"' site/greentech/index.html
           grep -q 'src="app.mjs"' site/greentech/index.html
-          echo "Verified: /ecosystem = BA Labs public website; / = CultureOps portal; /greentech = GreenTech app."
+          grep -q 'href="../shared/product-shell.css"' site/mycology/index.html
+          ! grep -q 'batch-tracker/' site/mycology/index.html
+          echo "Verified: /ecosystem = BA Labs public website; / = CultureOps portal; /greentech = GreenTech app; /mycology = CultureOps Mycology shell."
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
