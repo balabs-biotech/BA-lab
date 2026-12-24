@@ -87,6 +87,8 @@ function clearWorkspace() {
   nodes.satelliteSite.disabled = true;
   nodes.satelliteSearch.disabled = true;
   nodes.satelliteScenes.replaceChildren();
+  currentSatelliteSiteId = "";
+  currentSatelliteScenes = [];
   nodes.satelliteStatus.textContent = i18n.t("satellite.login");
   nodes.ndviStatus.textContent = i18n.t("satellite.login");
   nodes.ndviOutput.replaceChildren();
