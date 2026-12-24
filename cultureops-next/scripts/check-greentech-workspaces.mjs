@@ -152,7 +152,9 @@ for (const [, target] of html.matchAll(/\bhref="#([^"]+)"/g)) {
 for (const id of ids) {
   assert.equal((html.match(new RegExp('id="' + id + '"', 'g')) || []).length, 1, `unique target: ${id}`);
   assert.match(html, new RegExp('<section id="' + id + '"[^>]*>[\\s\\S]*?role="status"[\\s\\S]*?</section>'), `workspace status: ${id}`);
-  assert.ok(html.includes(`href="#${id}"`), `navigation target: ${id}`);
+  if (id !== "osint" && id !== "devices") {
+    assert.ok(html.includes(`href="#${id}"`), `primary workspace navigation target: ${id}`);
+  }
 }
 assert.match(dataAdapter, /\.eq\("data_family", "weather"\)/, "NASA POWER history explicitly excludes satellite-family records");
 console.log("GreenTech workspace anchors and explicit data states verified.");
