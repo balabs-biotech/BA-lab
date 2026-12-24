@@ -137,7 +137,11 @@ pub fn summarize_sentinelhub_ndvi_geotiff(
             }
         }
     }
-    let mean = (valid_pixels > 0).then(|| sum / valid_pixels as f64);
+    let mean = if valid_pixels > 0 {
+        Some(sum / valid_pixels as f64)
+    } else {
+        None
+    };
     Ok(SentinelHubNdviStatistics {
         metadata,
         valid_pixels,
