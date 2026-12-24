@@ -264,11 +264,15 @@ function renderSites(records) {
     saveCoordinates.type = "submit";
     const feedback = el("p", "coordinate-feedback", "");
     feedback.setAttribute("role", "status");
+    feedback.setAttribute("aria-live", "polite");
+    feedback.setAttribute("tabindex", "-1");
     coordinateForm.append(latitudeLabel, longitudeLabel, saveCoordinates, feedback);
     coordinateForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       const fields = new FormData(coordinateForm);
       saveCoordinates.disabled = true;
+      feedback.setAttribute("role", "status");
+      feedback.setAttribute("aria-live", "polite");
       feedback.textContent = i18n.t("coordinates.saving");
       try {
         await data.updateSiteCoordinates(activeOrganizationId, site.id, {
@@ -278,8 +282,11 @@ function renderSites(records) {
         await refreshSites(activeOrganizationId);
         nodes.siteStatus.textContent = i18n.t("coordinates.saved");
       } catch (error) {
+        feedback.setAttribute("role", "alert");
+        feedback.setAttribute("aria-live", "assertive");
         feedback.textContent = error instanceof TypeError ? error.message
           : i18n.t("coordinates.error");
+        feedback.focus();
       } finally {
         saveCoordinates.disabled = false;
       }
