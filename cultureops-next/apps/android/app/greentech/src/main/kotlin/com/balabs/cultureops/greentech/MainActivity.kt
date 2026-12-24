@@ -1138,7 +1138,7 @@ private data class AssistantImportBatch(
                     ndviStatus = getString(R.string.ndvi_failed)
                 }
                 ProtectedOperationResult.SessionUnavailable -> {
-                    ndviStatus = "Une session validée est requise pour calculer le NDVI."
+                    ndviStatus = getString(R.string.ndvi_session_required)
                 }
             }
             showPage()
