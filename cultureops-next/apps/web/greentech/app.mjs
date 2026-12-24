@@ -345,13 +345,17 @@ function renderEnvironmentalTimeline({ fieldNotes = [], weatherObservations = []
     const heading = el("div", "timeline-entry-heading");
     const time = document.createElement("time");
     time.dateTime = item.timestamp;
-    time.textContent = new Date(item.timestamp).toLocaleString(i18n.locale, {
-      dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
-    }) + " UTC";
+    time.textContent = item.dateBasis === "acquisition_date"
+      ? new Date(item.timestamp).toLocaleDateString(i18n.locale, { dateStyle: "medium", timeZone: "UTC" })
+      : new Date(item.timestamp).toLocaleString(i18n.locale, {
+        dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
+      }) + " UTC";
     heading.append(time);
     const sourceLabel = item.type === "weather"
       ? i18n.t("timeline.weather")
-      : i18n.t(item.provenance.inputMethod === "external_llm" ? "timeline.external" : "timeline.manual");
+      : item.type === "satellite_scene"
+        ? i18n.t("timeline.satellite")
+        : i18n.t(item.provenance.inputMethod === "external_llm" ? "timeline.external" : "timeline.manual");
     heading.append(el("small", "timeline-source", sourceLabel));
     card.append(heading);
     if (item.dateBasis === "recorded_at") {
@@ -361,7 +365,7 @@ function renderEnvironmentalTimeline({ fieldNotes = [], weatherObservations = []
       card.append(el("strong", "", item.title));
       card.append(el("p", "", item.description));
       card.append(el("small", "timeline-category", i18n.t(`fieldNotes.category.${item.category}`)));
-    } else {
+    } else if (item.type === "weather") {
       const key = `weather.variable.${item.title}`;
       const variable = i18n.t(key) === key ? item.title : i18n.t(key);
       const hasValue = item.value !== null && item.value !== "" && Number.isFinite(Number(item.value));
@@ -378,6 +382,23 @@ function renderEnvironmentalTimeline({ fieldNotes = [], weatherObservations = []
       }
       if (item.quality) details.push(item.quality);
       card.append(el("small", "timeline-category", details.join(" · ")));
+    } else {
+      card.append(el("strong", "", item.title));
+      card.append(el("p", "timeline-category", item.description));
+      if (item.value !== null) {
+        card.append(el("p", "timeline-value", `${new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 }).format(item.value)} ${item.unit || ""}`));
+      }
+      if (item.dateBasis === "acquisition_date") {
+        card.append(el("small", "timeline-date-note", i18n.t("timeline.acquisitionDateOnly")));
+      }
+      card.append(el("small", "timeline-date-note", i18n.t("timeline.satelliteNotPersisted")));
+      if (item.sourceUrl) {
+        const link = el("a", "timeline-source-link", i18n.t("timeline.openScene"));
+        link.href = item.sourceUrl;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        card.append(link);
+      }
     }
     nodes.timelineList.append(card);
   }
