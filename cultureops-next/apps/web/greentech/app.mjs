@@ -738,6 +738,7 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
           issue.type === "site_code_collision" ? "assistant.referenceCollision" : "assistant.referenceUnknown",
           { code: issue.code },
         )).join(" · ");
+        nodes.assistantPreview.focus();
         return;
       }
       const lines = validatedAssistantImport.sites.map((site) => {
@@ -755,6 +756,7 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
     } catch (error) {
       nodes.assistantPreview.textContent = error instanceof TypeError
         ? error.message : i18n.t("assistant.error");
+      nodes.assistantPreview.focus();
     }
   });
 
