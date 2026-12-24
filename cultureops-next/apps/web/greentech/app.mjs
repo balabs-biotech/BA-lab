@@ -691,6 +691,32 @@ async function loadNdviPreview(siteId, date, trigger) {
   }
 }
 
+function syncNavigationCurrent() {
+  const currentHash = window.location.hash || "#overview";
+  const links = document.querySelectorAll(".nav-link[href^='#']");
+  let matched = false;
+  for (const link of links) {
+    const isCurrent = link.getAttribute("href") === currentHash;
+    link.classList.toggle("active", isCurrent);
+    if (isCurrent) {
+      link.setAttribute("aria-current", "location");
+      matched = true;
+    } else {
+      link.removeAttribute("aria-current");
+    }
+  }
+  if (!matched && currentHash !== "#overview") {
+    const overview = document.querySelector(".nav-link[href='#overview']");
+    if (overview) {
+      overview.classList.add("active");
+      overview.setAttribute("aria-current", "location");
+    }
+  }
+}
+
+window.addEventListener("hashchange", syncNavigationCurrent);
+syncNavigationCurrent();
+
 if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
   nodes.message.textContent = i18n.t("browser.secureUnsupported");
   nodes.message.dataset.state = "error";
