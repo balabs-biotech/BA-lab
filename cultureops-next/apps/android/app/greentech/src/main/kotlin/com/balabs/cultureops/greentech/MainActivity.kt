@@ -259,7 +259,7 @@ class MainActivity : ProductShellActivity() {
             ) { result ->
                 when (result) {
                     is ProtectedOperationResult.Success -> {
-                        sites = result.value
+                        replaceSites(result.value)
                         sitesStatus = getString(R.string.farm_saved)
                     }
                     is ProtectedOperationResult.Failure -> sitesStatus =
@@ -341,7 +341,7 @@ class MainActivity : ProductShellActivity() {
                     ) { result ->
                         when (result) {
                             is ProtectedOperationResult.Success -> {
-                                sites = result.value
+                                replaceSites(result.value)
                                 sitesStatus = getString(R.string.coordinates_saved, site.name)
                                 coordinateEditorState.close(site.id)
                             }
@@ -438,7 +438,7 @@ class MainActivity : ProductShellActivity() {
                     ) { protectedResult ->
                         when (protectedResult) {
                             is ProtectedOperationResult.Success -> {
-                                sites = protectedResult.value
+                                replaceSites(protectedResult.value)
                                 sitesStatus = if (sites.isEmpty()) getString(R.string.sites_empty)
                                     else getString(R.string.sites_loaded, sites.size)
                             }
@@ -465,8 +465,48 @@ class MainActivity : ProductShellActivity() {
 
 
 
-    private fun selectEnvironmentalSite(site: GreenTechSite) {
-        if (!shouldSwitchGreenTechSiteContext(activeEnvironmentalSiteId, site.id)) return
+    private fun replaceSites(nextSites: List<GreenTechSite>) {
+        val previousActiveSite = sites.firstOrNull { it.id == activeEnvironmentalSiteId }
+        val nextActiveId = resolveGreenTechActiveSiteId(activeEnvironmentalSiteId, nextSites.map { it.id })
+        sites = nextSites
+        val nextActiveSite = nextSites.firstOrNull { it.id == nextActiveId }
+        if (nextActiveSite == null) {
+            if (activeEnvironmentalSiteId != null) {
+                timelineRequestVersion++
+                satelliteRequestVersion++
+                ndviRequestVersion++
+                activeEnvironmentalSiteId = null
+                weatherSelectedSiteId = null
+                satelliteSelectedSiteId = null
+                timelineLoading = false
+                satelliteLoading = false
+                ndviLoading = false
+                environmentalTimeline = emptyList()
+                weatherObservations = emptyList()
+                satelliteScenes = emptyList()
+                ndviPreview = null
+                timelineStatus = getString(R.string.timeline_empty)
+                weatherStatus = getString(R.string.choose_site_weather)
+                satelliteStatus = getString(R.string.choose_site_satellite)
+                ndviStatus = getString(R.string.choose_acquisition_ndvi)
+            }
+            return
+        }
+        val coordinatesChanged = previousActiveSite != null &&
+            (previousActiveSite.latitude != nextActiveSite.latitude ||
+                previousActiveSite.longitude != nextActiveSite.longitude)
+        if (activeEnvironmentalSiteId != nextActiveSite.id || coordinatesChanged) {
+            selectEnvironmentalSite(nextActiveSite, force = true)
+        } else {
+            weatherSelectedSiteId = nextActiveSite.id
+            satelliteSelectedSiteId = nextActiveSite.id.takeIf {
+                nextActiveSite.latitude != null && nextActiveSite.longitude != null
+            }
+        }
+    }
+
+    private fun selectEnvironmentalSite(site: GreenTechSite, force: Boolean = false) {
+        if (!force && !shouldSwitchGreenTechSiteContext(activeEnvironmentalSiteId, site.id)) return
         activeEnvironmentalSiteId = site.id
         weatherSelectedSiteId = site.id
         satelliteSelectedSiteId = site.id.takeIf { site.latitude != null && site.longitude != null }
@@ -845,7 +885,7 @@ private data class AssistantImportBatch(
                         ) { result ->
                             when (result) {
                                 is ProtectedOperationResult.Success -> {
-                                    sites = result.value.sites
+                                    replaceSites(result.value.sites)
                                     sitesStatus = getString(
                                         R.string.assistant_import_result,
                                         result.value.imported,
