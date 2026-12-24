@@ -4,6 +4,8 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.time.LocalDate
+import java.time.ZoneOffset
 import org.json.JSONArray
 import org.json.JSONObject
 import okhttp3.OkHttpClient
@@ -68,8 +70,6 @@ internal class GreenTechSiteReader(
     private val transport: GreenTechRestTransport = UrlConnectionGreenTechRestTransport(),
 ) {
     private val baseUrl = projectUrl.trimEnd('/')
-    private val httpClient = OkHttpClient()
-
     fun create(
         accessToken: String,
         organizationId: String,
@@ -304,6 +304,7 @@ internal class GreenTechSiteReader(
 }
 
 internal class UrlConnectionGreenTechRestTransport : GreenTechRestTransport {
+    private val httpClient = OkHttpClient()
     override fun get(url: String, publishableKey: String, accessToken: String): GreenTechRestResponse =
         execute("GET", url, publishableKey, accessToken, null)
 
