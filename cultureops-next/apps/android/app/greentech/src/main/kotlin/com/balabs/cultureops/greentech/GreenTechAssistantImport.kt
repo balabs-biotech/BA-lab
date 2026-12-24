@@ -26,7 +26,33 @@ internal data class GreenTechAssistantSiteDraft(
     val metadata: Map<String, Any>,
 )
 
+internal data class GreenTechAssistantReferenceIssue(val type: String, val code: String)
+
 internal object GreenTechAssistantImport {
+    fun validateReferences(
+        draft: GreenTechAssistantImportDraft,
+        existingSites: List<Pair<String, String>>,
+    ): List<GreenTechAssistantReferenceIssue> {
+        val existingByCode = existingSites.associateBy { it.first.lowercase() }
+        val incomingByCode = draft.sites.associateBy { it.code.lowercase() }
+        val issues = mutableListOf<GreenTechAssistantReferenceIssue>()
+        draft.sites.forEach { site ->
+            val existing = existingByCode[site.code.lowercase()]
+            if (existing != null && !existing.second.equals(site.name, ignoreCase = true)) {
+                issues += GreenTechAssistantReferenceIssue("site_code_collision", site.code)
+            }
+        }
+        val collisions = issues.filter { it.type == "site_code_collision" }
+            .map { it.code.lowercase() }.toSet()
+        draft.fieldNotes.forEach { note ->
+            val key = note.siteCode.lowercase()
+            if (key !in collisions && key !in incomingByCode && key !in existingByCode) {
+                issues += GreenTechAssistantReferenceIssue("unknown_site_reference", note.siteCode)
+            }
+        }
+        return issues
+    }
+
     private const val SCHEMA = "cultureops.greentech.assistant-import"
     private val siteTypes = setOf("farm", "greenhouse", "plot", "monitoring", "other")
     private val isoDatePattern = Regex("""\d{4}-\d{2}-\d{2}""")
