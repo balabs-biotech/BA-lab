@@ -16,7 +16,9 @@ for(const r of routes){
  const html=fs.readFileSync(r.file,"utf8");
  if(!html.includes(`data-domain="${r.domain}"`))throw new Error("Wrong domain: "+r.file);
  if(!/workspace-entry\.js\?v=20261201-visual-experience-2-1/.test(html))throw new Error("Shared workspace bootstrap missing or stale: "+r.file);
- if(!root.includes(`href="${r.url}"`))throw new Error("Root link missing: "+r.url);
+ if(r.domain==="agronomy"&&!root.includes(`href="greentech/"`))throw new Error("CultureOps Next GreenTech portal link missing");
+ if(r.domain==="mycology"&&!root.includes(`href="mycology/"`))throw new Error("CultureOps Next Mycology portal link missing");
+ if(r.domain==="laboratory"&&root.includes(`href="batch-tracker/laboratory/"`))throw new Error("Legacy Laboratory route must not be linked from the new portal");
 }
 if(!entry.includes('fetch("../workspace.html?v=20261130-cultureops-release-1")')||!entry.includes('await load("../tracker.js?v=20261130-cultureops-domain-scope-3")'))throw new Error("Shared workspace entry does not load the current shell and domain-scoped tracker");
 if(template.includes('class="domain-switcher"'))throw new Error("Switcher remains inside workspace");
@@ -205,22 +207,11 @@ for(const snippet of ["create table if not exists public.plant_cultures","alter 
 console.log("✓ AgriTech plant records are separate from mycology/laboratory culture lineages");
 
 
-if(!root.includes('class="kicker"')||!root.includes('document.querySelector(".kicker").textContent'))throw new Error("Landing-page language switcher references a missing translated kicker");
-if(!root.includes('<a class="skip-link" href="#main">')||!root.includes('<main id="main" tabindex="-1">'))throw new Error("Landing page skip link/main target missing");
-if(!root.includes('id="pageLanguage"')||!root.includes('value="ar"'))throw new Error("Landing-page multilingual selector missing Arabic option");
-console.log("✓ Landing page language switcher target exists; skip navigation and multilingual options are present");
-
-if(!root.includes('"Every biological culture","has its own universe."')||!root.includes('"Cada cultura biológica","tem o seu universo."')||!root.includes('"لكل زراعة","عالمها الخاص."'))throw new Error("Landing-page headline translation is missing a complete phrase");
-for(const selector of ['.section-head h2','.intro-note strong','.section-head p','.agronomy .universe-label','.myco .universe-label','.lab .universe-label','.agronomy h3','.myco h3','.lab h3'])if(!root.includes('document.querySelector("'+selector+'").textContent'))throw new Error("Landing-page translated selector missing: "+selector);
-for(const label of ["Choose your workspace","Escolha o seu espaço de trabalho","اختر مساحة العمل"])if(!root.includes('"'+label+'"'))throw new Error("Landing-page translated workspace heading missing: "+label);
-console.log("✓ English, Portuguese and Arabic landing headlines are grammatical; workspace headings are wired to translation arrays");
-
-const landingCopyMatch=root.match(/const copy = (\{[\s\S]*?\n  \});\n  const select/);
-if(!landingCopyMatch)throw new Error("Landing-page translation dictionary cannot be parsed by the audit");
-const landingCopy=vm.runInNewContext("("+landingCopyMatch[1]+")");
-for(const lang of ["fr","en","pt","ar"])if(!Array.isArray(landingCopy[lang])||landingCopy[lang].length!==20)throw new Error("Landing-page translation array must contain 20 mapped strings: "+lang);
-for(const lang of ["fr","en","pt","ar"])for(const index of [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19])if(typeof landingCopy[lang][index]!=="string"||!landingCopy[lang][index].trim())throw new Error("Landing-page translation missing: "+lang+"["+index+"]");
-console.log("✓ Landing-page translation dictionaries parse correctly and contain all 20 mapped strings for FR/EN/PT/AR");
+if(!root.includes("<title>CultureOps Next — BA Labs</title>"))throw new Error("CultureOps Next portal title missing");
+for(const route of ['href="greentech/"','href="mycology/"'])if(!root.includes(route))throw new Error("CultureOps Next portal route missing: "+route);
+if(root.includes('href="batch-tracker/green-tech/"')||root.includes('href="batch-tracker/mycology/"')||root.includes('href="batch-tracker/laboratory/"'))throw new Error("Legacy workspace route is linked from the new portal");
+for(const lang of ['value="fr"','value="en"','value="pt"','value="ar"'])if(!root.includes(lang))throw new Error("CultureOps Next portal language option missing: "+lang);
+console.log("✓ CultureOps Next portal routes, legacy-route isolation and four language options verified");
 
 const signOutStart=engine.indexOf("async function signOut()");
 const authUiStart=engine.indexOf("/* ============================================================\n   AUTH UI",signOutStart);
