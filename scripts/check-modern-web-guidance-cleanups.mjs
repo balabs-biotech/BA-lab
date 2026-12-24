@@ -12,6 +12,7 @@ const explorerTest = read("scripts/test-explorer-2d.mjs");
 const jsonImportTest = read("scripts/test-bal-json-import-ui.mjs");
 const previewIndex = read("ecosystem-preview/index.html");
 const previewExplorer = read("ecosystem-preview/explorer-2d.html");
+const legacyWorkspace = read("batch-tracker/workspace.html");
 
 for (const [file, source] of [["ecosystem/site-base.css", siteBase], ["ecosystem-preview/legacy-3d-preview.html", preview3d]]) {
   assert.match(source, /\.work-media figcaption a\{[^}]*text-decoration:underline;[^}]*text-decoration-thickness:1px;[^}]*text-underline-offset:3px/,
@@ -43,6 +44,14 @@ assert.match(explorerTest, /\{ cause: error \}/,
   "explorer browser tests must preserve original error causes");
 assert.match(jsonImportTest, /structuredClone\(value\)/,
   "JSON schema tests must use native structured cloning");
+const customProgressBars = [...legacyWorkspace.matchAll(/<div\b(?=[^>]*\brole="progressbar")[^>]*>/g)].map((match) => match[0]);
+assert.equal(customProgressBars.length, 4,
+  "the legacy custom progress bars are intentionally retained until their domain-specific CSS is migrated");
+for (const progress of customProgressBars) {
+  assert.match(progress, /aria-valuemin="0"/);
+  assert.match(progress, /aria-valuemax="100"/);
+  assert.match(progress, /aria-valuenow="\d+"/);
+}
 
 for (const [file, source] of [["ecosystem-preview/index.html", previewIndex], ["ecosystem-preview/explorer-2d.html", previewExplorer]]) {
   assert.match(source, /daisyui@5\.8\.1\/daisyui\.css[^>]+integrity="sha256-[^"]+"/,
