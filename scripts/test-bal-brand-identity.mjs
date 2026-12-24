@@ -87,6 +87,7 @@ const navOrder=['navHome','navWork','navExplore','navCatalogue','navFeatured','n
 let previous=-1;
 for(const key of navOrder){const next=nav.indexOf('data-i18n="'+key+'"');assert.ok(next>previous);previous=next;}
 assert.ok(!nav.includes('Crédits images'));
+assert.ok(html.includes('<a href="#product-catalogue" data-domain-page="products" data-i18n="navCatalogue">Catalogue</a>'), 'Footer catalogue navigation must target the product catalogue, not the universe explorer');
 const ids=[...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match=>match[1]);
 assert.equal(new Set(ids).size,ids.length,'Duplicate HTML IDs are not allowed');
 const idSet=new Set(ids);
