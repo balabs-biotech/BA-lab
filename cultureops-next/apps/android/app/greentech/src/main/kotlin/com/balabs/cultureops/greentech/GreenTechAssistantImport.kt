@@ -36,11 +36,12 @@ internal object GreenTechAssistantImport {
         val root = runCatching { JSONObject(raw) }
             .getOrElse { throw IllegalArgumentException("Le texte collé n’est pas un JSON valide.") }
         val schema = root.opt("schema") as? String
-        val versionValue = root.opt("version")
-        require(versionValue is Int || versionValue is Long) {
-            "La version du format doit être un entier JSON."
+        val versionNumber = (root.opt("version") as? Number)?.toDouble()
+        require(versionNumber != null && versionNumber.isFinite() &&
+            versionNumber % 1.0 == 0.0 && versionNumber in 1.0..2.0) {
+            "La version du format doit être un entier JSON égal à 1 ou 2."
         }
-        val version = (versionValue as Number).toInt()
+        val version = versionNumber.toInt()
         require(schema == SCHEMA && version in 1..2) {
             "Format non reconnu. Utilisez le modèle JSON GreenTech."
         }
