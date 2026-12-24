@@ -5,6 +5,7 @@
   --bal-navy:#071b36;
   --bal-blue-deep:#102b49;
   --bal-blue:#087eaa;
+  --bal-blue-light:#9cc5d9;
   --bal-cyan:#16a6c6;
   --bal-copper:#c58a3e;
   --bal-gold-light:#e1b86d;
@@ -21,7 +22,7 @@ html[data-product="cultureops-portal"]{
   --panel2:#143655;
   --ink:var(--bal-ivory);
   --muted:var(--bal-muted);
-  --soft:#7890a3;
+  --soft:#91a7b8;
   --line:var(--bal-line);
   --copper:var(--bal-copper);
   --green:var(--bal-cyan);
@@ -56,7 +57,7 @@ html[data-product="cultureops-portal"] .module:focus-visible{
 }
 html[data-product="cultureops-portal"] .module.green{--accent:var(--bal-cyan)}
 html[data-product="cultureops-portal"] .module.myco{--accent:var(--bal-copper)}
-html[data-product="cultureops-portal"] .module.lab{--accent:var(--bal-blue)}
+html[data-product="cultureops-portal"] .module.lab{--accent:var(--bal-blue-light)}
 html[data-product="cultureops-portal"] .module p{color:#c0ced9}
 html[data-product="cultureops-portal"] .action{border-color:rgba(197,138,62,.24)}
 html[data-product="cultureops-portal"] .glyph{
