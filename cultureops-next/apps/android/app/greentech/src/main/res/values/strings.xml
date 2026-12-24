@@ -164,4 +164,7 @@
     <string name="timeline_external">Déclaration préparée par un assistant externe puis confirmée</string>
     <string name="timeline_weather_source">Estimation météo NASA POWER sur grille</string>
     <string name="timeline_recorded_date">Date d’enregistrement affichée : date d’observation inconnue.</string>
+    <string name="timeline_satellite_source">Résultat du catalogue Copernicus · Sentinel-2</string>
+    <string name="timeline_satellite_not_persisted">Résultat temporaire de recherche · non enregistré dans le journal.</string>
+    <string name="timeline_open_scene">Ouvrir la scène dans Copernicus</string>
 </resources>
