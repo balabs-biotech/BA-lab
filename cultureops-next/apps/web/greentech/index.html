@@ -132,6 +132,19 @@
     .field-note-origin--manual{color:var(--ivory,#eee8d8);border-color:rgba(194,177,132,.35)}
     .field-note-origin--external{color:var(--product-accent-strong,#b7cc9d);border-color:rgba(145,173,121,.5)}
     .field-note-record p{margin:.6rem 0;white-space:pre-wrap}
+    .environmental-timeline{margin-top:1.4rem;padding-top:1.2rem;border-top:1px solid var(--line,#344044)}
+    .environmental-timeline .subpanel-heading{margin-bottom:.8rem}
+    .environmental-timeline .subpanel-heading h3{margin:0 0 .35rem;font-size:1.05rem}
+    .environmental-timeline-list{display:grid;gap:.7rem;margin-top:.8rem}
+    .timeline-entry{display:grid;gap:.35rem;padding:.9rem 1rem;border:1px solid var(--line,#344044);border-inline-start:3px solid var(--product-accent,#82976d);border-radius:.55rem;background:rgba(255,255,255,.02)}
+    .timeline-entry--weather{border-inline-start-color:var(--copper,#b58b61)}
+    .timeline-entry-heading{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;align-items:center;color:var(--muted,#a5b0ad);font-size:.78rem}
+    .timeline-source{padding:.18rem .45rem;border:1px solid var(--line,#344044);border-radius:999px}
+    .timeline-entry p{margin:.15rem 0;white-space:pre-wrap}
+    .timeline-value{font-size:1.1rem;font-variant-numeric:tabular-nums}
+    .timeline-category,.timeline-date-note{color:var(--muted,#a5b0ad);font-size:.78rem}
+    .timeline-date-note{font-style:italic}
+    @media(max-width:640px){.timeline-entry-heading{align-items:flex-start;flex-direction:column}}
     @media(max-width:640px){.field-journal form{grid-template-columns:1fr}.field-journal form label:nth-last-of-type(1){grid-column:auto}}
 
   </style>
