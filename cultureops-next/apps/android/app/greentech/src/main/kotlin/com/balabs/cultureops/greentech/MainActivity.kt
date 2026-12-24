@@ -295,7 +295,7 @@ class MainActivity : ProductShellActivity() {
             ))
             if (site.latitude != null && site.longitude != null) {
                 container.addView(nativeText(
-                    "Position : ${"%.5f".format(java.util.Locale.US, site.latitude)}, ${"%.5f".format(java.util.Locale.US, site.longitude)}",
+                    getString(R.string.site_position_label, "%.5f".format(java.util.Locale.US, site.latitude), "%.5f".format(java.util.Locale.US, site.longitude)),
                     12, MUTED, false,
                 ).apply { setPadding(0, dp(8), 0, dp(4)) })
             }
