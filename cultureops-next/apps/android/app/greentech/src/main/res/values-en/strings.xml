@@ -171,4 +171,5 @@
     <string name="timeline_satellite_not_persisted">Temporary search result · not saved to the journal.</string>
     <string name="timeline_open_scene">Open scene in Copernicus</string>
     <string name="timeline_acquisition_date_only">Acquisition date only · time not provided.</string>
+    <string name="ndvi_session_required">A verified session is required to calculate NDVI.</string>
 </resources>
