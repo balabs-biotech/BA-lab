@@ -36,7 +36,7 @@ import com.balabs.cultureops.shared.SupabaseSessionOperationRunner
 import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-import java.time.LocalDate
+import java.time.Instant\nimport java.time.LocalDate
 import java.time.ZoneOffset
 
 class MainActivity : ProductShellActivity() {
@@ -94,6 +94,9 @@ class MainActivity : ProductShellActivity() {
     private var weatherLoading = false
     private var weatherObservations: List<GreenTechWeatherObservation> = emptyList()
     private var weatherSelectedSiteId: String? = null
+    private var environmentalTimeline: List<GreenTechEnvironmentalTimelineEntry> = emptyList()
+    private var timelineStatus = ""
+    private var timelineLoading = false
     private var satelliteStatus = ""
     private var satelliteScenes: List<GreenTechSatelliteScene> = emptyList()
     private var satelliteSelectedSiteId: String? = null
@@ -970,90 +973,119 @@ private data class AssistantImportBatch(
     }
 
     private fun renderWeatherSection(container: LinearLayout) {
-        container.addView(nativeText(
-            getString(R.string.weather_heading),
-            10,
-            accentColor,
-            true,
-        ))
-        container.addView(nativeText(
-            getString(R.string.weather_provenance_hint),
-            11,
-            MUTED,
-            false,
-        ).apply { setPadding(0, dp(6), 0, dp(12)) })
-        val mappedSites = sites.filter { it.latitude != null && it.longitude != null }
-        if (mappedSites.isEmpty()) {
-            container.addView(nativeText(
-                getString(R.string.weather_no_sites),
-                13,
-                MUTED,
-                false,
-            ))
+        container.addView(nativeText(getString(R.string.weather_heading), 10, accentColor, true))
+        container.addView(nativeText(getString(R.string.weather_provenance_hint), 11, MUTED, false).apply {
+            setPadding(0, dp(6), 0, dp(12))
+        })
+        if (sites.isEmpty()) {
+            container.addView(nativeText(getString(R.string.weather_no_sites), 13, MUTED, false))
             return
         }
-        val names = mappedSites.map { "${it.name} · ${it.code}" }
         val selector = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, names)
-            val selected = mappedSites.indexOfFirst { it.id == weatherSelectedSiteId }
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, sites.map { "${it.name} · ${it.code}" })
+            val selected = sites.indexOfFirst { it.id == weatherSelectedSiteId }
             setSelection(if (selected >= 0) selected else 0)
         }
         container.addView(selector)
-        container.addView(nativeText(weatherStatus, 12, MUTED, false).apply {
-            setPadding(0, dp(12), 0, dp(10))
+        container.addView(nativeText(getString(R.string.timeline_intro), 11, MUTED, false).apply {
+            setPadding(0, dp(12), 0, dp(8))
         })
-        val loadButton = nativeButton(getString(R.string.weather_load_30)) {
-            val site = mappedSites.getOrNull(selector.selectedItemPosition) ?: return@nativeButton
+        container.addView(nativeText(timelineStatus, 12, MUTED, false))
+        container.addView(nativeButton(getString(R.string.timeline_load)) {
+            val site = sites.getOrNull(selector.selectedItemPosition) ?: return@nativeButton
             weatherSelectedSiteId = site.id
-            val end = LocalDate.now(ZoneOffset.UTC).minusDays(1)
-            val start = end.minusDays(29)
-            weatherLoading = true
-            weatherStatus = getString(R.string.weather_refreshing)
+            timelineLoading = true
+            timelineStatus = getString(R.string.timeline_loading)
+            environmentalTimeline = emptyList()
             weatherObservations = emptyList()
+            weatherStatus = if (site.latitude != null && site.longitude != null)
+                getString(R.string.weather_refreshing) else getString(R.string.timeline_weather_no_coordinates)
             showPage()
+            val endDate = LocalDate.now(ZoneOffset.UTC).minusDays(1)
+            val startDate = endDate.minusDays(29)
             sessionRunner.executeAuthenticated(
                 operation = { token ->
-                    weatherReader.load(token, site.id, start.toString(), end.toString())
+                    val organizationId = (sessionState as? SessionState.Authenticated)?.organizationId
+                        ?: throw IllegalStateException("An authorized organization is required.")
+                    val notes = runCatching { siteReader.listFieldNotes(token, organizationId, site.id) }
+                    val weather = if (site.latitude != null && site.longitude != null) {
+                        runCatching { weatherReader.load(token, site.id, startDate.toString(), endDate.toString()) }
+                    } else Result.success(emptyList())
+                    Pair(notes, weather)
                 },
             ) { result ->
-                weatherLoading = false
+                timelineLoading = false
                 when (result) {
                     is ProtectedOperationResult.Success -> {
-                        weatherObservations = result.value
-                        weatherStatus = getString(R.string.weather_summary, weatherObservations.size, start, end)
+                        val notesResult = result.value.first
+                        val weatherResult = result.value.second
+                        val notes = notesResult.getOrDefault(emptyList())
+                        val weather = weatherResult.getOrDefault(emptyList())
+                        environmentalTimeline = buildGreenTechEnvironmentalTimeline(notes, weather)
+                        weatherObservations = weather
+                        timelineStatus = if (notesResult.isFailure || weatherResult.isFailure)
+                            getString(R.string.timeline_partial)
+                        else getString(R.string.timeline_count, environmentalTimeline.size)
+                        weatherStatus = when {
+                            weatherResult.isFailure -> getString(R.string.weather_unavailable)
+                            site.latitude == null || site.longitude == null -> getString(R.string.timeline_weather_no_coordinates)
+                            else -> getString(R.string.weather_summary, weather.size, startDate, endDate)
+                        }
                     }
                     is ProtectedOperationResult.Failure -> {
+                        timelineStatus = getString(R.string.timeline_failed)
                         weatherStatus = getString(R.string.weather_unavailable)
                     }
                     ProtectedOperationResult.SessionUnavailable -> {
+                        timelineStatus = getString(R.string.weather_session_required)
                         weatherStatus = getString(R.string.weather_session_required)
                     }
                 }
                 showPage()
             }
-        }
-        loadButton.isEnabled = !weatherLoading
-        container.addView(loadButton)
-        weatherObservations.forEach { observation ->
-            val value = observation.value?.let { String.format(java.util.Locale.FRANCE, "%.2f", it) }
-                ?: "—"
-            val resolution = observation.spatialResolutionMeters?.let { getString(R.string.spatial_resolution, (it / 1000).toInt()) }.orEmpty()
-            container.addView(nativeText(
-                "${observation.variableCode}  ·  $value ${observation.unitCode}  ·  ${observation.observedAt.take(10)}$resolution",
-                12,
-                IVORY,
-                false,
-            ).apply { setPadding(0, dp(8), 0, dp(8)) })
-            container.addView(nativeText(
-                "${observation.sourceParameter}  ·  ${observation.qualityFlag}",
-                9,
-                MUTED,
-                false,
-            ))
+        }.apply { isEnabled = !timelineLoading })
+        container.addView(nativeText(weatherStatus, 11, MUTED, false).apply {
+            setPadding(0, dp(8), 0, dp(10))
+        })
+        container.addView(nativeText(getString(R.string.timeline_title), 11, accentColor, true).apply {
+            setPadding(0, dp(16), 0, dp(8))
+        })
+        if (environmentalTimeline.isEmpty()) {
+            container.addView(nativeText(getString(R.string.timeline_empty), 12, MUTED, false))
+        } else {
+            environmentalTimeline.forEach { entry ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    setBackgroundColor(Color.parseColor("#202B2B2B"))
+                }
+                val timestamp = runCatching { Instant.parse(entry.timestamp).toString().replace("T", " ").removeSuffix("Z") + " UTC" }
+                    .getOrDefault(entry.timestamp)
+                card.addView(nativeText(timestamp, 10, MUTED, true))
+                val provenance = when (entry.provenance) {
+                    GreenTechTimelineProvenance.USER_REPORT_MANUAL -> getString(R.string.timeline_manual)
+                    GreenTechTimelineProvenance.USER_REPORT_EXTERNAL_ASSISTANT -> getString(R.string.timeline_external)
+                    GreenTechTimelineProvenance.GRIDDED_ESTIMATE -> getString(R.string.timeline_weather_source)
+                }
+                card.addView(nativeText(provenance, 10, accentColor, true).apply { setPadding(0, dp(4), 0, dp(5)) })
+                card.addView(nativeText(entry.title, 13, IVORY, true))
+                if (entry.type == "field_note") {
+                    if (entry.description.isNotBlank()) card.addView(nativeText(entry.description, 12, MUTED, false))
+                    if (entry.dateBasis == "recorded_at") {
+                        card.addView(nativeText(getString(R.string.timeline_recorded_date), 10, MUTED, false))
+                    }
+                } else {
+                    val value = entry.value?.let { String.format(java.util.Locale.getDefault(), "%.2f", it) } ?: "—"
+                    val resolution = entry.spatialResolutionMeters?.let { getString(R.string.spatial_resolution, (it / 1000).toInt()) }.orEmpty()
+                    card.addView(nativeText("$value ${entry.unit.orEmpty()}$resolution", 13, IVORY, true))
+                    card.addView(nativeText("${entry.provider} · ${entry.dataset} · ${entry.quality.orEmpty()}", 10, MUTED, false))
+                }
+                container.addView(card, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = dp(8) })
+            }
         }
     }
-
-
 
     private fun sectionTitle(title: String): String = when (title) {
         "Sites" -> getString(R.string.section_sites)
