@@ -156,6 +156,8 @@ assert.match(html, /id="ndvi-output"/, "satellite workspace exposes a dedicated 
 assert.match(html, /data-ui-version="greentech-console-1"/, "the GreenTech console interface version is explicit");
 assert.match(html, /id="auth-form"/, "GreenTech exposes a dedicated sign-in form");
 assert.match(html, /id="auth-message"[^>]*role="status"/, "authentication feedback is announced accessibly");
+assert.match(html, /id="assistant-preview"[^>]*role="status"[^>]*aria-live="polite"/, "assistant import validation feedback is announced to assistive technology");
+assert.match(authApp, /nodes\.assistantPreview\.focus\(\)/, "assistant validation moves keyboard focus to its result summary");
 assert.match(html, /id="site-form"/, "authenticated users can register a site");
 assert.match(html, /id="weather-results"/, "the workspace exposes a live weather result surface");
 assert.match(html, /<section id="history"[\s\S]*?id="field-journal"/, "the environmental history section contains the site-scoped field journal");
