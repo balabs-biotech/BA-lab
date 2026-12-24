@@ -891,8 +891,15 @@ private data class AssistantImportBatch(
             val selected = mappedSites.indexOfFirst { it.id == preferred }
             setSelection(if (selected >= 0) selected else 0)
         }
+        var initialSelectionPending = true
+        val initialSelectedPosition = selector.selectedItemPosition
         selector.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                if (initialSelectionPending && position == initialSelectedPosition) {
+                    initialSelectionPending = false
+                    return
+                }
+                initialSelectionPending = false
                 val site = mappedSites.getOrNull(position) ?: return
                 if (shouldSwitchGreenTechSiteContext(activeEnvironmentalSiteId, site.id)) {
                     selectEnvironmentalSite(site)
@@ -1056,8 +1063,15 @@ private data class AssistantImportBatch(
             val selected = sites.indexOfFirst { it.id == preferred }
             setSelection(if (selected >= 0) selected else 0)
         }
+        var initialSelectionPending = true
+        val initialSelectedPosition = selector.selectedItemPosition
         selector.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                if (initialSelectionPending && position == initialSelectedPosition) {
+                    initialSelectionPending = false
+                    return
+                }
+                initialSelectionPending = false
                 val site = sites.getOrNull(position) ?: return
                 if (shouldSwitchGreenTechSiteContext(activeEnvironmentalSiteId, site.id)) {
                     selectEnvironmentalSite(site)
