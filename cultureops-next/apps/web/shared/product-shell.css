@@ -202,7 +202,8 @@ html[data-product="greentech"] .weather-toolbar label { font-size: 12px; }
   }
   html[data-product="greentech"] .side-nav > .nav-link:nth-child(n + 5) { display: none; }
   html[data-product="greentech"] .nav-mark { font-size: 10px; }
-  html[data-product="greentech"] .app-main { padding-block-end: 88px; }
+  html[data-product="greentech"] { scroll-padding-block-end: calc(88px + env(safe-area-inset-bottom)); }
+  html[data-product="greentech"] .app-main { padding-block-end: calc(88px + env(safe-area-inset-bottom)); }
   html[data-product="greentech"] .topbar {
     flex-wrap: wrap;
     min-height: 56px;
