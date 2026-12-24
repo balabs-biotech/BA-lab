@@ -513,6 +513,8 @@ async function loadEnvironmentalTimeline(locationId) {
   const satelliteScenes = currentSatelliteSiteId === locationId ? currentSatelliteScenes : [];
   renderEnvironmentalTimeline({ fieldNotes, weatherObservations, satelliteScenes });
   if (locationId === selectedSiteId && weatherResult.status === "fulfilled") {
+    nodes.weatherStatus.setAttribute("role", "status");
+    nodes.weatherStatus.setAttribute("aria-live", "polite");
     renderWeather(weatherObservations);
     const weather = weatherResult.value;
     nodes.weatherStatus.textContent = weather.refreshError
@@ -592,7 +594,7 @@ async function loadWeather(siteId) {
       nodes.weatherStatus.textContent = i18n.t("weather.refreshSummary", { count: result.observations.length, refresh: result.refresh?.cached ? i18n.t("weather.refresh.cached") : i18n.t("weather.refresh.done") });
     }
   } catch {
-    if (request !== weatherRequest) return;
+    if (request !== weatherRequest || siteId !== selectedSiteId) return;
     nodes.weatherStatus.setAttribute("role", "alert");
     nodes.weatherStatus.setAttribute("aria-live", "assertive");
     nodes.weatherStatus.textContent = i18n.t("weather.error");
