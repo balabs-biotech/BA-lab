@@ -29,6 +29,9 @@ a { color: inherit; }
 .side-nav { display: grid; gap: 4px; }
 .nav-link { display: flex; min-height: 42px; align-items: center; gap: 12px; padding: 0 10px; border: 1px solid transparent; color: #aeb7af; font-size: 11px; text-decoration: none; transition: background .16s ease, color .16s ease; }
 .nav-link:hover, .nav-link:focus-visible { color: var(--ivory); background: var(--graphite); }
+.nav-link:focus-visible { outline: 2px solid var(--product-accent-strong); outline-offset: 2px; }
+.skip-link { position: fixed; inset-block-start: 10px; inset-inline-start: 10px; z-index: 20; transform: translateY(-160%); padding: 10px 14px; border: 1px solid var(--product-accent-strong); background: var(--graphite); color: var(--ivory); font-size: 12px; text-decoration: none; }
+.skip-link:focus-visible { transform: translateY(0); outline: 2px solid var(--product-accent-strong); outline-offset: 3px; }
 .nav-link.active { border-color: rgba(145,173,121,.22); color: var(--product-accent-strong); background: rgba(145,173,121,.08); }
 .nav-mark { color: #738078; font-size: 9px; font-variant-numeric: tabular-nums; }
 .nav-link.active .nav-mark { color: var(--product-accent); }
