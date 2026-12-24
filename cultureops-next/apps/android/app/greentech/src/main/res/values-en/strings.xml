@@ -119,6 +119,8 @@
     <string name="assistant_importing">Importing sites…</string>
     <string name="assistant_import_result">%1$d site(s) imported · %2$d failed.</string>
     <string name="assistant_import_invalid">The JSON is invalid or does not match the GreenTech format.</string>
+    <string name="assistant_reference_unknown">No site found for this field note: %1$s</string>
+    <string name="assistant_reference_collision">Site code is already used by a different site: %1$s</string>
     <string name="assistant_import_review">Check names, types and coordinates before confirming.</string>
     <string name="assistant_valid">%1$d site(s) detected. Review before importing.</string>
     <string name="assistant_import_notes_result">%1$d field note(s) saved.</string>
