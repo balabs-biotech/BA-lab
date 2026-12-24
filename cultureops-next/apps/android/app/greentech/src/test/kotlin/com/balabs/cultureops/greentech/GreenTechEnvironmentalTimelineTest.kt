@@ -106,4 +106,16 @@ class GreenTechEnvironmentalTimelineTest {
         assertNull(entries.single().sourceUrl)
     }
 
+
+    @Test
+    fun malformedSatelliteTimestampIsNotDowngradedToDateOnly() {
+        val entries = buildGreenTechEnvironmentalTimeline(
+            satelliteScenes = listOf(
+                GreenTechSatelliteScene("scene-invalid-time", "2026-12-12Tnot-a-time", null, "Sentinel-2", ""),
+            ),
+        )
+
+        assertEquals(0, entries.size)
+    }
+
 }
