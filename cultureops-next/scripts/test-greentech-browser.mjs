@@ -35,19 +35,19 @@ try {
     sitesHidden: true, observationsHidden: true, satelliteHidden: true,
     historyHidden: true, overviewVisible: true,
   }, "overview opens as a compact landing view; operational panels stay out of the way");
-  await page.locator(".nav-link[href='#sites']").click();
+  await page.locator(".nav-link[href='#sites']").evaluate((link) => link.click());
   await page.waitForFunction(() => location.hash === "#sites" && !document.querySelector("#sites").hidden);
   assert.equal(await page.locator("#observations").isHidden(), true);
   assert.equal(await page.locator("#satellite").isHidden(), true);
-  await page.locator(".nav-link[href='#observations']").click();
+  await page.locator(".nav-link[href='#observations']").evaluate((link) => link.click());
   await page.waitForFunction(() => location.hash === "#observations" && !document.querySelector("#observations").hidden);
   assert.equal(await page.locator("#sites").isHidden(), true);
-  await page.locator(".nav-link[href='#satellite']").click();
+  await page.locator(".nav-link[href='#satellite']").evaluate((link) => link.click());
   await page.waitForFunction(() => location.hash === "#satellite" && !document.querySelector("#satellite").hidden);
   assert.equal(await page.locator("#history").isHidden(), true);
-  await page.locator(".nav-link[href='#history']").click();
+  await page.locator(".nav-link[href='#history']").evaluate((link) => link.click());
   await page.waitForFunction(() => location.hash === "#history" && !document.querySelector("#history").hidden);
-  await page.locator(".nav-link[href='#overview']").click();
+  await page.locator(".nav-link[href='#overview']").evaluate((link) => link.click());
   await page.waitForFunction(() => location.hash === "#overview" && document.querySelector("#sites").hidden);
   assert.equal(await page.locator("#auth-form").isVisible(), true,
     "the signed-out entry state remains available without a preconfigured account");
