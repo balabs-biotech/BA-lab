@@ -285,3 +285,14 @@ body.store-page{
 .store-footer-location{display:inline-flex;align-items:center;min-height:34px;color:#a8b8c6;font:600 10px/1.5 var(--store-mono);letter-spacing:.16em}
 .store-footer .footer-main{align-items:center}
 @media(max-width:700px){.store-hero .hero-aside{min-height:0;justify-content:flex-start}.store-hero .hero-aside>p{text-align:left;font-size:10px}.store-footer-location{font-size:9px}}
+
+/* Store reading scale: catalogue metadata and supporting copy remain legible at desktop distance. */
+.store-nav a,.footer-legal a,.footer-legal button{font-size:13px}
+.store-footer .footer-main>p{font-size:12px;line-height:1.7}
+.store-process .process-steps p{font-size:13px;line-height:1.75}
+.catalogue-status{font-size:10px;line-height:1.5}
+.product-index,.product-family,.product-code{font-size:10px;line-height:1.45}
+.product-content p{font-size:13px;line-height:1.7}
+.availability{font-size:9px;line-height:1.5}
+.search-box input{font-size:13px}
+@media(max-width:700px){.store-nav a,.footer-legal a,.footer-legal button{font-size:12px}.product-content p{font-size:13px}}
