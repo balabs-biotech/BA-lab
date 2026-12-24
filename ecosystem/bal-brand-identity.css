@@ -1265,3 +1265,23 @@ body>.chapter-rail.neural-rail .neural-node.is-active .neural-node-core{
   mix-blend-mode:normal!important;
   display:block!important;
 }
+
+/* Modern Web Guidance — keyboard clarity and touch-sized primary controls. */
+#app.balabs-ui :where(a,button,input,select,textarea,[tabindex]):focus-visible{
+  outline:3px solid var(--bal-gold,#C58A3E)!important;
+  outline-offset:3px!important;
+}
+#app.balabs-ui :where(.site-nav a,.lang,.hero-actions a,.tools button){
+  min-height:44px!important;
+}
+#app.balabs-ui .site-nav a,
+#app.balabs-ui .hero-actions a{
+  display:inline-flex!important;
+  align-items:center!important;
+}
+@media(pointer:coarse){
+  #app.balabs-ui :where(.site-nav a,.lang,.hero-actions a,.tools button){
+    min-height:48px!important;
+  }
+}
+#app.balabs-ui :where(img,svg,video,canvas){max-width:100%}
