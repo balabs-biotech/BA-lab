@@ -17,8 +17,8 @@ try {
   assert.equal(await page.title(), "CultureOps GreenTech");
   assert.equal(await page.locator('html[data-product="greentech"]').count(), 1);
   assert.match(await page.locator("#page-title").innerText(), /Observer le vivant/);
-  assert.equal(await page.locator(".side-nav > .nav-link:visible").count(), 4,
-    "desktop navigation exposes exactly four primary destinations");
+  assert.equal(await page.locator(".side-nav > .nav-link:visible").count(), 5,
+    "desktop navigation exposes all five primary destinations");
   assert.equal(await page.locator("#language-select").count(), 1);
   assert.equal(await page.locator("#language-select").inputValue(), "fr",
     "the French screenshot starts with the French locale selected");
@@ -55,12 +55,12 @@ try {
 
   await page.locator("#language-select").selectOption("en");
   await page.waitForFunction(() => document.documentElement.lang === "en");
-  assert.equal(await page.locator(".side-nav > .nav-link:visible").count(), 4);
+  assert.equal(await page.locator(".side-nav > .nav-link:visible").count(), 5);
   assert.match(await page.locator(".side-nav").innerText(), /Home/);
 
   await page.locator("#language-select").selectOption("ar");
   await page.waitForFunction(() => document.documentElement.lang === "ar" && document.documentElement.dir === "rtl");
-  assert.equal(await page.locator(".side-nav > .nav-link:visible").count(), 4);
+  assert.equal(await page.locator(".side-nav > .nav-link:visible").count(), 5);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(150);
@@ -73,8 +73,8 @@ try {
   assert.ok(mobileLayout.documentWidth <= mobileLayout.viewportWidth,
     `mobile layout must not scroll horizontally: ${JSON.stringify(mobileLayout)}`);
   assert.equal(mobileLayout.navPosition, "fixed");
-  assert.equal(await page.locator(".side-nav > .nav-link:visible").count(), 4,
-    "mobile navigation exposes exactly four primary destinations");
+  assert.equal(await page.locator(".side-nav > .nav-link:visible").count(), 5,
+    "mobile navigation exposes all five primary destinations");
   await page.screenshot({ path: `${artifacts}/greentech-mobile-ar.png`, fullPage: true });
 
   assert.deepEqual(pageErrors, [], "the GreenTech page must not raise uncaught browser exceptions");
