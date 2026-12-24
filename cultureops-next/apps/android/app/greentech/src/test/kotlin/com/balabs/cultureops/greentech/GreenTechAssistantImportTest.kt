@@ -110,6 +110,27 @@ class GreenTechAssistantImportTest {
         }
     }
 
+    @Test fun treatsEmptyCoordinateStringsAsMissingLikeWebImport() {
+        val json = """{"schema":"cultureops.greentech.assistant-import","version":1,"sites":[{"code":"S1","name":"Serre","latitude":"","longitude":""}]}"""
+        val site = GreenTechAssistantImport.parse(json).sites.single()
+        assertNull(site.latitude)
+        assertNull(site.longitude)
+    }
+
+    @Test fun treatsEmptyAreaStringAsMissingLikeWebImport() {
+        val json = """{"schema":"cultureops.greentech.assistant-import","version":1,"sites":[{"code":"S1","name":"Serre","area_ha":""}]}"""
+        val site = GreenTechAssistantImport.parse(json).sites.single()
+        assertEquals(false, site.metadata.containsKey("area_ha"))
+    }
+
+    @Test fun rejectsFieldNoteSiteCodeLongerThanWebLimit() {
+        val longCode = "S".repeat(81)
+        val json = """{"schema":"cultureops.greentech.assistant-import","version":2,"sites":[],"field_notes":[{"site_code":"$longCode","title":"Note","description":"Observation"}]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            GreenTechAssistantImport.parse(json)
+        }
+    }
+
     @Test fun promptIsAvailableInThreeLanguagesAndForbidsInventedData() {
         assert(GreenTechAssistantImport.prompt("fr").contains("N’invente jamais"))
         assert(GreenTechAssistantImport.prompt("en").contains("Never invent data"))
