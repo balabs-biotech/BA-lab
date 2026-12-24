@@ -197,6 +197,11 @@ class MainActivity : ProductShellActivity() {
         container.addView(nativeText(sitesStatus, 12, MUTED, false).apply {
             setPadding(0, dp(8), 0, dp(12))
         })
+        if (sitesStatus == getString(R.string.sites_unavailable)) {
+            container.addView(nativeButton(getString(R.string.common_retry)) {
+                loadSitesForOrganization(organizationId = (sessionState as SessionState.Authenticated).organizationId)
+            })
+        }
         container.addView(nativeButton(getString(R.string.assistant_copy_prompt)) {
             val language = resources.configuration.locales[0]?.language ?: "fr"
             val prompt = GreenTechAssistantImport.prompt(language)
@@ -387,6 +392,36 @@ class MainActivity : ProductShellActivity() {
         sessionRunner.logout(::handleSessionResult)
     }
 
+    private fun loadSitesForOrganization(organizationId: String) {
+        if ((sessionState as? SessionState.Authenticated)?.organizationId != organizationId) return
+        siteLoadStartedForOrganization = organizationId
+        sitesStatus = getString(R.string.sites_loading)
+        showPage()
+        sessionRunner.executeAuthenticated(
+            operation = { accessToken -> siteReader.list(accessToken, organizationId) },
+        ) { protectedResult ->
+            if ((sessionState as? SessionState.Authenticated)?.organizationId != organizationId ||
+                siteLoadStartedForOrganization != organizationId
+            ) return@executeAuthenticated
+            when (protectedResult) {
+                is ProtectedOperationResult.Success -> {
+                    replaceSites(protectedResult.value)
+                    sitesStatus = if (sites.isEmpty()) getString(R.string.sites_empty)
+                        else getString(R.string.sites_loaded, sites.size)
+                }
+                is ProtectedOperationResult.Failure -> {
+                    siteLoadStartedForOrganization = null
+                    sitesStatus = getString(R.string.sites_unavailable)
+                }
+                ProtectedOperationResult.SessionUnavailable -> {
+                    siteLoadStartedForOrganization = null
+                    sitesStatus = getString(R.string.sites_read_denied)
+                }
+            }
+            showPage()
+        }
+    }
+
     private fun handleSessionResult(result: SessionOperationResult) {
         when (result) {
             is SessionOperationResult.Success -> {
@@ -419,7 +454,6 @@ class MainActivity : ProductShellActivity() {
                     satelliteRequestVersion++
                     ndviRequestVersion++
                     activeEnvironmentalSiteId = null
-                    siteLoadStartedForOrganization = organizationId
                     sites = emptyList()
                     sitesStatus = getString(R.string.sites_loading)
                     weatherLoading = false
@@ -433,24 +467,7 @@ class MainActivity : ProductShellActivity() {
                     timelineLoading = false
                     environmentalTimeline = emptyList()
                     timelineStatus = getString(R.string.weather_session_required)
-                    sessionRunner.executeAuthenticated(
-                        operation = { accessToken -> siteReader.list(accessToken, organizationId) },
-                    ) { protectedResult ->
-                        when (protectedResult) {
-                            is ProtectedOperationResult.Success -> {
-                                replaceSites(protectedResult.value)
-                                sitesStatus = if (sites.isEmpty()) getString(R.string.sites_empty)
-                                    else getString(R.string.sites_loaded, sites.size)
-                            }
-                            is ProtectedOperationResult.Failure -> {
-                                sitesStatus = getString(R.string.sites_unavailable)
-                            }
-                            ProtectedOperationResult.SessionUnavailable -> {
-                                sitesStatus = getString(R.string.sites_read_denied)
-                            }
-                        }
-                        showPage()
-                    }
+                    loadSitesForOrganization(organizationId)
                 }
                 showPage()
             }
