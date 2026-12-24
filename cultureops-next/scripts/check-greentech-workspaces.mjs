@@ -194,6 +194,8 @@ assert.match(authApp, /addEventListener\("hashchange", syncNavigationCurrent\)/,
 assert.match(html, /class="skip-link"[^>]*href="#main-content"[^>]*data-i18n="a11y.skipToContent"/, "keyboard users can skip directly to the main content");
 assert.match(shellCss, /\.skip-link:focus-visible[\s\S]*?outline:/, "the skip link becomes clearly visible on keyboard focus");
 assert.match(shellCss, /\.nav-link:focus-visible[\s\S]*?outline:/, "primary navigation has a visible keyboard focus indicator");
+assert.doesNotMatch(shellCss, /\.side-nav > \.nav-link:nth-child\(n \+ 5\)\s*\{\s*display:\s*none/, "all five primary workspaces remain reachable in desktop and mobile navigation");
+assert.match(shellCss, /grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*1fr\)\)/, "mobile navigation allocates a destination for all five workspaces");
 assert.match(shellCss, /\.workspace-panel\s+(?:input|select|textarea|button):focus-visible[\s\S]*?outline:/, "workspace form controls expose a visible keyboard focus indicator");
 assert.match(shellCss, /\.auth-field input:focus-visible[\s\S]*?outline:/, "authentication fields expose a visible keyboard focus indicator");
 assert.match(html, /class="status-banner"/, "the interface clearly states that live data is not connected");
