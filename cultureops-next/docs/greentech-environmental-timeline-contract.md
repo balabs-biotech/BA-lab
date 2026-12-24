@@ -32,6 +32,7 @@ Règles :
 ## Contexte de site partagé et requêtes asynchrones
 
 - Dans le Web, les sélecteurs du journal, de la météo, de la chronologie et du catalogue satellite convergent vers le même site actif. Un changement invalide les réponses météo, chronologie, catalogue et NDVI devenues obsolètes, puis efface les résultats temporaires de l'ancien site.
+- Le contexte Web est défini par l'identité du site **et** ses coordonnées. Une modification de latitude/longitude sur le même identifiant invalide également les chargements météo et chronologie en cours, efface les résultats météo/satellite/NDVI liés aux anciennes coordonnées et relance la chronologie avec les coordonnées actualisées. Les représentations numériques équivalentes (nombre ou chaîne numérique) ne provoquent pas de réinitialisation inutile.
 - Dans Android, les sélecteurs Environnement et Satellite partagent également le même site actif. Le changement de site invalide les requêtes en attente et vide les observations, scènes et aperçus NDVI précédents.
 - Les callbacks initiaux des sélecteurs Android ne changent pas silencieusement le site actif lors de l'ouverture d'un écran.
 - Les réponses asynchrones ne peuvent mettre à jour l'interface que si leur version de requête correspond encore au contexte actif. Les changements de session invalident aussi les requêtes dépendantes de l'organisation.
