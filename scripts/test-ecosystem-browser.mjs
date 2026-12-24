@@ -103,6 +103,19 @@ try {
     }
     await page.locator('[data-lang="fr"]').first().click();
     await page.waitForFunction(() => document.documentElement.lang === 'fr' && document.querySelector('#loading')?.hidden === true, undefined, { timeout: 15000 });
+    assert.equal(await page.locator('#product-catalogue').count(), 0, 'The duplicate catalogue must not exist in the ecosystem page');
+    assert.equal(await page.locator('.site-nav [data-i18n="navCatalogue"]').count(), 0, 'Primary navigation must not duplicate the Store catalogue');
+    const storeEntry = page.locator('.site-nav a[data-bal-transition="store"]').first();
+    assert.equal(await storeEntry.getAttribute('href'), '../store/index.html', 'The dedicated Store must be the sole catalogue destination');
+    await storeEntry.click();
+    await page.locator('#balSpaceTransition').waitFor({ state: 'visible', timeout: 3000 });
+    await page.locator('#balSpaceTransition button').click();
+    await page.waitForURL('**/store/index.html', { timeout: 10000 });
+    await page.locator('a.brand-lockup[data-bal-transition="explorer"]').click();
+    await page.locator('#balSpaceTransition').waitFor({ state: 'visible', timeout: 3000 });
+    await page.locator('#balSpaceTransition button').click();
+    await page.waitForURL('**/ecosystem/', { timeout: 10000 });
+    await page.locator('#app .editorial-method').waitFor({ state: 'visible', timeout: 15000 });
     // Opening the embedded explorer can scroll the horizontal chapter track to
     // its network chapter. Reset to the first chapter before auditing the full
     // editorial sequence.
