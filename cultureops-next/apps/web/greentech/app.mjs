@@ -836,10 +836,15 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
       });
       nodes.siteForm.reset();
       await refreshSites(activeOrganizationId);
+      nodes.siteStatus.setAttribute("role", "status");
+      nodes.siteStatus.setAttribute("aria-live", "polite");
       nodes.siteStatus.textContent = i18n.t("site.saved", { name: fields.get("name") });
     } catch (error) {
+      nodes.siteStatus.setAttribute("role", "alert");
+      nodes.siteStatus.setAttribute("aria-live", "assertive");
       nodes.siteStatus.textContent = error instanceof TypeError ? error.message
         : i18n.t("site.saveError");
+      nodes.siteStatus.focus();
     } finally {
       button.disabled = false;
     }
@@ -877,13 +882,18 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
       }, "manual");
       nodes.fieldNoteForm.reset();
       nodes.fieldNoteSite.value = String(fields.get("siteId"));
+      nodes.fieldNoteStatus.setAttribute("role", "status");
+      nodes.fieldNoteStatus.setAttribute("aria-live", "polite");
       nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.saved");
       await refreshFieldNotes(nodes.fieldNoteSite.value);
       if (nodes.timelineSite.value === nodes.fieldNoteSite.value) {
         await loadEnvironmentalTimeline(nodes.fieldNoteSite.value);
       }
     } catch {
+      nodes.fieldNoteStatus.setAttribute("role", "alert");
+      nodes.fieldNoteStatus.setAttribute("aria-live", "assertive");
       nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.error");
+      nodes.fieldNoteStatus.focus();
     } finally {
       button.disabled = false;
     }
