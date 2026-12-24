@@ -50,3 +50,6 @@ body.store-page{min-width:320px}
   .store-page :where(button,a){scroll-behavior:auto}
   .store-page :where(button,a):focus-visible{transition:none}
 }
+
+/* Decorative intro is retained in source but must never block the page or its controls. */
+.store-page #biologicalIntro[hidden]{display:none!important}
