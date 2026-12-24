@@ -70,6 +70,9 @@ assert.ok(html.includes('./cookies.html') && html.includes('./privacy.html') && 
 assert.ok(privacy.includes('appel depuis le navigateur reste désactivé') && privacy.includes('transfert international'), 'Privacy policy must disclose the disabled remote catalogue and cross-border review gate');
 assert.ok(cookies.includes('appel depuis le navigateur reste désactivé'), 'Cookie policy must disclose that no remote catalogue request is active');
 assert.ok(legalPages.every(page => /<meta name="robots" content="noindex, nofollow">/.test(page)), 'Unfinished legal and privacy drafts must stay out of search indexes until formally approved');
+assert.ok(legalPages.every(page => page.includes('favicon.ico?v=2') && page.includes('app-32x32.png?v=2') && page.includes('apple-touch-icon.png?v=2')), 'Every legal page must use the official BAL browser and touch icons');
+assert.ok(legalPages.every(page => !/type="image\/svg\+xml" href="[^"]+\.png/.test(page)), 'PNG files must never be declared with an SVG MIME type');
+assert.ok(legalPages.every(page => page.includes('modern-web.css?v=1')), 'All legal pages must share the storefront accessibility and responsive refinements');
 assert.ok(css.includes('.legal-content') && css.includes('.store-hero') && css.includes('.product-card'), 'Storefront and legal page styling must be present');
 assert.ok(css.includes(':focus-visible') && css.includes('outline:2px solid #e1b86d'), 'Storefront keyboard focus must use the BAL gold accent');
 assert.ok(ecosystem.includes('href="../store/index.html"') && ecosystem.includes('navStore:"Boutique"') && ecosystem.includes('navStore:"Store"') && ecosystem.includes('navStore:"المتجر"') && ecosystem.includes('navStore:"Loja"'), 'The ecosystem navigation must link to the storefront in all four languages');
