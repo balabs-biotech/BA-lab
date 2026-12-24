@@ -70,6 +70,7 @@
     <string name="sites_empty">لا توجد مواقع مسجلة لهذه المؤسسة.</string>
     <string name="sites_loaded">تم تحميل %1$d موقعاً من Supabase.</string>
     <string name="sites_unavailable">سجل المواقع غير متاح.</string>
+    <string name="common_retry">إعادة المحاولة</string>
     <string name="sites_read_denied">الجلسة الحالية لا تسمح بقراءة المواقع.</string>
     <string name="session_check_failed">تعذّر التحقق من الجلسة الآمنة.</string>
     <string name="satellite_heading">SENTINEL-2 L2A · فهرس COPERNICUS</string>
