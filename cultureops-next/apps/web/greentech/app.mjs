@@ -40,6 +40,16 @@ const el = (tag, className, text) => {
   return node;
 };
 
+function showRetryStatus(node, message, onRetry) {
+  const retry = el("button", "status-retry", i18n.t("common.retry"));
+  retry.type = "button";
+  retry.addEventListener("click", () => {
+    retry.disabled = true;
+    onRetry();
+  });
+  node.replaceChildren(document.createTextNode(message + " "), retry);
+}
+
 let activeOrganizationId = "";
 let sites = [];
 let selectedSiteId = "";
@@ -333,8 +343,9 @@ async function refreshSites(organizationId) {
     if (request !== siteRequest || organizationId !== activeOrganizationId) return;
     renderSites(records);
   } catch {
-    if (request === siteRequest) nodes.siteStatus.textContent =
-      i18n.t("sites.loadError");
+    if (request === siteRequest && organizationId === activeOrganizationId) {
+      showRetryStatus(nodes.siteStatus, i18n.t("sites.loadError"), () => refreshSites(organizationId));
+    }
   }
 }
 
@@ -391,7 +402,7 @@ async function refreshFieldNotes(locationId) {
     nodes.fieldNoteStatus.textContent = "";
   } catch {
     if (request === fieldNoteRequest && locationId === nodes.fieldNoteSite.value && organizationId === activeOrganizationId) {
-      nodes.fieldNoteStatus.textContent = i18n.t("fieldNotes.error");
+      showRetryStatus(nodes.fieldNoteStatus, i18n.t("fieldNotes.error"), () => refreshFieldNotes(locationId));
     }
   }
 }
@@ -865,7 +876,7 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
     void loadEnvironmentalTimeline(siteId);
   });
   nodes.weatherLoad.addEventListener("click", () => {
-    if (selectedSiteId) void loadEnvironmentalTimeline(selectedSiteId);
+    if (selectedSiteId) void loadWeather(selectedSiteId);
   });
   nodes.timelineSite.addEventListener("change", () => {
     const siteId = nodes.timelineSite.value;
