@@ -256,14 +256,14 @@ assert.doesNotMatch(authApp, /service_role|sb_secret_|localStorage|sessionStorag
 const syntax = spawnSync(process.execPath, ["--check", fileURLToPath(new URL("../apps/web/greentech/app.mjs", import.meta.url))], { encoding: "utf8" });
 assert.equal(syntax.status, 0, syntax.stderr || "GreenTech app module must parse");
 assert.match(shellCss, /prefers-reduced-motion/, "the shared shell respects reduced motion");
-assert.match(shellCss, /greentech-mobile-nav/, "GreenTech mobile navigation has a dedicated four-destination layout");
+assert.match(shellCss, /grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*1fr\)\)/, "GreenTech mobile navigation has a dedicated five-destination layout");
 assert.match(shellCss, /padding-block-end:\s*calc\(88px\s*\+\s*env\(safe-area-inset-bottom\)\)/, "mobile content clears the fixed navigation and device safe area");
 assert.match(shellCss, /scroll-padding-block-end:\s*calc\(88px\s*\+\s*env\(safe-area-inset-bottom\)\)/, "anchor navigation accounts for the fixed bottom bar and device safe area");
 assert.match(html, /data-i18n="nav\.overview"/, "the first primary destination is localized");
 assert.match(html, /data-i18n="nav\.sites"/, "the farms destination is localized");
 assert.match(html, /data-i18n="nav\.weather"/, "the climate destination is localized");
 assert.match(html, /data-i18n="nav\.satellite"/, "the vegetation destination is localized");
-assert.match(shellCss, /\.nav-link:nth-child\(n\s*\+\s*5\)/, "unfinished secondary destinations are not exposed as primary navigation");
+assert.doesNotMatch(shellCss, /\.side-nav > \.nav-link:nth-child\(n \+ 5\)\s*\{\s*display:\s*none/, "the fifth primary destination is not hidden");
 console.log("GreenTech console structure and truthful disconnected-data states verified.");
 
 await import("./check-greentech-i18n.mjs");
