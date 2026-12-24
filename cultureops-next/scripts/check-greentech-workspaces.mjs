@@ -171,6 +171,8 @@ assert.match(authApp, /nodes\.satelliteStatus\.setAttribute\("role", "alert"\)[\
 assert.match(authApp, /nodes\.ndviStatus\.setAttribute\("role", "alert"\)[\s\S]*?nodes\.ndviStatus\.focus\(\)/, "NDVI preview errors are announced assertively and receive focus");
 assert.match(html, /id="weather-status"[^>]*tabindex="-1"/, "weather status can receive keyboard focus");
 assert.match(authApp, /nodes\.weatherStatus\.setAttribute\("role", "alert"\)[\s\S]*?nodes\.weatherStatus\.focus\(\)/, "weather retrieval errors are announced assertively and receive focus");
+assert.match(authApp, /catch \{[\s\S]*?if \(request !== weatherRequest \|\| siteId !== selectedSiteId\) return;/, "stale weather failures are ignored after the active site changes");
+assert.match(authApp, /if \(locationId === selectedSiteId && weatherResult\.status === "fulfilled"\) \{[\s\S]*?nodes\.weatherStatus\.setAttribute\("role", "status"\)[\s\S]*?nodes\.weatherStatus\.setAttribute\("aria-live", "polite"\)/, "timeline refresh restores the weather status announcement level");
 assert.match(html, /id="timeline-status"[^>]*tabindex="-1"/, "environmental timeline status can receive keyboard focus");
 assert.match(authApp, /nodes\.timelineStatus\.setAttribute\("role", "alert"\)[\s\S]*?nodes\.timelineStatus\.focus\(\)/, "timeline source failures are announced assertively and receive focus");
 assert.match(authApp, /nodes\.satelliteStatus\.setAttribute\("role", "status"\)[\s\S]*?nodes\.satelliteStatus\.setAttribute\("aria-live", "polite"\)/, "a new satellite search restores polite progress announcements");
