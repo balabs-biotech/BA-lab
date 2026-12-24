@@ -40,3 +40,5 @@ jobs:
         run: node cultureops-next/scripts/check-greentech-timeline.mjs
       - name: Verify site context invalidation after coordinate changes
         run: node cultureops-next/scripts/check-greentech-site-context.mjs
+      - name: Verify retry actions and recovery paths
+        run: node cultureops-next/scripts/check-greentech-retry-contract.mjs
