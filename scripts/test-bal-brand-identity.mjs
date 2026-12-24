@@ -15,7 +15,7 @@ assert.ok(html.includes('src="../brand-assets/bal-logo-dark.png?v=4"'),'Header m
 assert.ok(html.includes('class="brand-location"') && html.includes('SÉTIF · ALGÉRIE'),'Header must show the site location beside the supplied master lockup');
 assert.ok(html.includes('aria-label="BAL — Biotechnologie Appliquée, Sétif, Algérie, accueil"'),'The combined header lockup needs a descriptive accessible name');
 assert.ok(html.includes('class="foot-brand-logo"'));
-assert.ok(html.includes('bal-brand-identity.css?v=11'));
+assert.ok(html.includes('bal-brand-identity.css?v=12'));
 assert.ok(mark.includes('<svg') && mark.includes('viewBox="0 0 256 256"'));
 assert.ok(mark.includes('href="data:image/webp;base64,'));
 assert.ok(mark.includes('Symbole officiel BAL'));
