@@ -665,24 +665,23 @@ These are source-level findings backed by the current implementation and automat
 - Static regression checks were extended for the navigation hierarchy, localized labels, safe-area spacing and Android section routing.
 - No browser/device visual inspection or RTL physical-device test is claimed. No successful CI run has yet been observed for this navigation tranche.
 
-## Amazigh localization — groundwork and decision gate (2026-12-24)
+## Amazigh localization — selected direction (2026-12-24)
 
-Amazigh support is a planned fourth language family for GreenTech, but it must not be represented as one interchangeable locale. Algeria has several Amazigh varieties; the initial translation target and writing system must be explicit.
+Product decision: add **Tamazight in Latin script** as the first Amazigh localization direction for GreenTech. Keep French, English and Arabic unchanged. This is a deliberately single-script implementation choice, not a claim that Latin is the only official or universally preferred Amazigh writing system in Algeria.
 
-- The ISO/CLDR language identifier for Kabyle is `kab`; CLDR identifies its endonym as Taqbaylit. This is a suitable candidate for an initial Algerian localization, but must not be assumed without product-owner confirmation.
-- Kabyle is commonly written in the Latin alphabet in Algerian educational use; Neo-Tifinagh is also used and is increasing. Tifinagh must be treated as a writing-system choice, not as a separate language or an automatic RTL mode.
-- Unicode encodes Tifinagh in U+2D30..U+2D7F. Neo-Tifinagh is left-to-right; direction must follow the selected script rather than a broad "Amazigh" label.
-- Other Algerian varieties (including Chaoui/Tachawit, Mozabite/Tumzabt, Chenoua and Tuareg varieties) must remain addable as separate locales, without implying that Kabyle text is valid for all Amazigh speakers.
-- Do not publish a selectable locale until its complete UI catalog has been reviewed by a fluent speaker. Never fill missing Kabyle strings with French or machine-generated text while presenting the locale as complete.
+- Algerian public-sector precedent is polygraphic: the APS Tamazight service was launched in Arabic, Tifinagh and Latin scripts. A Tamazight translation of the Constitution was also published in Latin characters. The public-sector precedent therefore supports Tamazight publication, but does not establish one exclusive national script.
+- For this product's first pass, use Latin script and left-to-right layout. Do not add Tifinagh or Arabic-script Tamazight as separate languages; they are writing-system variants, not separate language identities.
+- Do not label Kabyle as interchangeable with all Amazigh varieties. The first translation catalog must be explicitly reviewed as Tamazight/Kabyle wording appropriate to the intended Algerian audience. Other varieties (including Chaoui/Tachawit, Mozabite/Tumzabt, Chenoua and Tuareg varieties) remain possible future locale catalogs.
+- The language selector must not expose an incomplete locale as if it were translated. Until a fluent-speaker-reviewed catalog exists, keep the current FR/EN/AR selector unchanged; the selected Tamazight direction is recorded here as the implementation target, not as a shipped translation.
+- Preserve the existing external-LLM JSON workflow and all source/provenance safeguards in every future locale.
 
-Implementation sequence once the product owner confirms the first variety/script:
-1. Add explicit locale identifiers (for example `kab-Latn` and, if reviewed, `kab-Tfng`) to Web and Android locale configuration.
-2. Add complete reviewed Web and Android catalogs with key-parity checks; preserve the existing external-LLM JSON workflow and its prompts.
-3. Test language persistence, correct `lang` metadata, script-aware direction, Unicode glyph rendering and mixed-script content.
-4. Verify the Tifinagh font fallback and layout on actual Android devices and mobile browsers.
+Implementation sequence:
+1. Prepare a dedicated Tamazight/Kabyle Latin catalog, with the intended variety and terminology reviewed by a fluent speaker.
+2. Add the locale to Web and Android only when catalog key parity is complete; set correct language metadata and LTR direction.
+3. Test persistence, Unicode rendering, mixed-script content and fallback behavior.
+4. Verify the resulting UI on Android and mobile browsers before marking the locale complete.
 
 Reference material:
+- Algerian public-sector APS service in three scripts and the Latin-script Constitution translation: Radio Algérienne reports on the [APS Tamazight launch](https://radioalgerie.dz/news/fr/article/20150502/39019.html) and [Constitution translation](https://radioalgerie.dz/news/fr/article/20160729/84853.html).
 - UK Government, *Algeria Toponymic Factfile* (2026), section on Amazigh languages and Algerian orthographies: https://assets.publishing.service.gov.uk/media/69b1739195b7465160349650/Algeria_Toponymic_Factfile.pdf
 - Unicode CLDR, Kabyle locale summary: https://www.unicode.org/cldr/charts/50/summary/kab.html
-- Unicode Technical Note #59, *Representing Tifinagh in Unicode* (2024): https://www.unicode.org/notes/tn59/utn59_Tfng-2.pdf
-- INALCO, *The tifinagh / Berber alphabet: history and current status*: https://inalco.fr/en/tifinagh/berber-alphabet-history-and-current-status
