@@ -22,16 +22,16 @@ for (const product of products) {
   assert.match(html, /href="icon\.svg"/);
   assert.match(html, /<main[ >]/);
   assert.match(html, /lang="fr"/);
-  assert.match(html, /href="\\.\\.\\/shared\\/product-shell\\.css\\?v=2"/,
+  assert.match(html, /href="\.\.\/shared\/product-shell\.css\?v=2"/,
     `shared shell stylesheet must be cache-busted for ${product.id}`);
-  assert.match(html, /href="\\.\\.\\/shared\\/bal-brand-identity\\.css\\?v=2"/,
+  assert.match(html, /href="\.\.\/shared\/bal-brand-identity\.css\?v=2"/,
     `official BA Labs identity stylesheet must be loaded for ${product.id}`);
   assert.match(html, /brand-lockup[^>]+width="1024" height="369"/,
     `official BA Labs lockup must reserve its intrinsic ratio for ${product.id}`);
-  assert.doesNotMatch(html, /\\sstyle\\s*=/i, `inline style attributes are not allowed in ${product.id}`);
+  assert.doesNotMatch(html, /\sstyle\s*=/i, `inline style attributes are not allowed in ${product.id}`);
   assert.match(html, /class="skip-link"[^>]*href="#(?:main|main-content)"/,
     `keyboard users must be able to skip to main content in ${product.id}`);
-  const pageIds = new Set([...html.matchAll(/\\bid="([^"]+)"/g)].map((match) => match[1]));
+  const pageIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
   const missingAnchors = [...html.matchAll(/href="#([^"]+)"/g)].map((match) => match[1]).filter((id) => !pageIds.has(id));
   assert.deepEqual([...new Set(missingAnchors)], [], `all in-page links must resolve in ${product.id}`);
   identities.add(product.id);
