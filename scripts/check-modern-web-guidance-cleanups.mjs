@@ -45,7 +45,7 @@ assert.match(jsonImportTest, /structuredClone\(value\)/,
   "JSON schema tests must use native structured cloning");
 
 for (const [file, source] of [["ecosystem-preview/index.html", previewIndex], ["ecosystem-preview/explorer-2d.html", previewExplorer]]) {
-  assert.match(source, /daisyui@5\.8\.1\/daisyui\.css[^>]+integrity="sha384-[^"]+"/,
+  assert.match(source, /daisyui@5\.8\.1\/daisyui\.css[^>]+integrity="sha256-[^"]+"/,
     `${file} must pin DaisyUI with Subresource Integrity`);
   assert.match(source, /crossorigin="anonymous"/,
     `${file} must use anonymous CORS for SRI verification`);
