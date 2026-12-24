@@ -38,6 +38,22 @@ assert.match(brandCss, /--bal-blue-light:\s*#9cc5d9/i,
   "the shared brand must provide a readable blue accent for small text");
 assert.match(brandCss, /--workspace-accent:\s*var\(--bal-blue-light\)/,
   "Laboratory must use the contrast-safe blue accent");
+const brandColor = (token) => brandCss.match(new RegExp(`${token}:\\\\s*(#[0-9a-f]{6})`, "i"))?.[1];
+const luminance = (hex) => {
+  const channels = [1, 3, 5].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255);
+  const linear = channels.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+};
+const contrast = (foreground, background) => {
+  const [lighter, darker] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+};
+const blueLight = brandColor("--bal-blue-light");
+const navy = brandColor("--bal-navy");
+const deepBlue = brandColor("--bal-blue-deep");
+assert.ok(blueLight && navy && deepBlue, "brand contrast tokens must be valid six-digit hex colors");
+assert.ok(contrast(blueLight, navy) >= 4.5 && contrast(blueLight, deepBlue) >= 4.5,
+  "Laboratory blue text must meet WCAG AA normal-text contrast on both dark surfaces");
 
 const greenTechHtmlPath = new URL("web/greentech/index.html", root);
 const greenTechCssPath = new URL("web/greentech/greentech.css", root);
