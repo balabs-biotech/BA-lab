@@ -339,6 +339,8 @@ assert.match(html, /data-i18n="guide.title"/, "beginner onboarding is translatio
 assert.match(authApp, /createGreenTechI18n\(\)/, "the application initializes the multilingual interface");
 assert.match(authApp, /new Option\(i18n\.t\("satellite\.chooseSite"\), ""\)/, "satellite site placeholder is localized at render time");
 assert.doesNotMatch(authApp, /new Option\("Choisir un site géoréférencé"/, "satellite site placeholder contains no hardcoded French text");
+assert.match(authApp, /new Option\(i18n\.t\("satellite\.noSites"\), ""\)/, "empty satellite site state is localized at render time");
+assert.doesNotMatch(authApp, /new Option\("Aucun site disponible"/, "empty satellite site state contains no hardcoded French text");
 for (const [locale, source] of [["French", i18nModule], ["English", i18nModule], ["Arabic", i18nModule]]) {
   assert.match(source, /"satellite\.chooseSite"/, `${locale} web catalogue includes the satellite site placeholder`);
 }
