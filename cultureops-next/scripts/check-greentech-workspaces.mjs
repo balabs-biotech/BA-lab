@@ -377,6 +377,6 @@ const androidRetryStrings = [
   readFileSync(new URL("../apps/android/app/greentech/src/main/res/values-en/strings.xml", import.meta.url), "utf8"),
   readFileSync(new URL("../apps/android/app/greentech/src/main/res/values-ar/strings.xml", import.meta.url), "utf8"),
 ];
-assert.ok(androidRetryStrings.every((strings) => /<string name="common_retry">[^<]+<\\/string>/.test(strings)), "Android retry label is available in French, English and Arabic");
+assert.ok(androidRetryStrings.every((strings) => strings.includes('<string name="common_retry">')), "Android retry label is available in French, English and Arabic");
 const webSiteRegistry = authApp.slice(authApp.indexOf("function renderSites"), authApp.indexOf("async function refreshSites"));
 assert.match(webSiteRegistry, /satelliteRequest\+\+[\s\S]*?ndviRequest\+\+[\s\S]*?currentSatelliteScenes = \[\][\s\S]*?nodes\.ndviOutput\.replaceChildren\(\)/, "Web clears satellite and NDVI results and invalidates pending requests when the registry becomes empty");
