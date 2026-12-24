@@ -152,6 +152,7 @@
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#main-content" data-i18n="a11y.skipToContent">Aller au contenu principal</a>
   <div class="app-frame">
     <aside class="sidebar" aria-label="Navigation GreenTech">
       <a class="brand" href="#overview" aria-label="CultureOps GreenTech, accueil">
@@ -182,7 +183,7 @@
         <div class="topbar-right"><label class="language-picker"><span data-i18n="language.label">Langue</span><select id="language-select" data-i18n-aria="language.selectAriaLabel" aria-label="Choisir la langue"><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select></label><span class="environment-label">ENVIRONNEMENT</span><span id="connection-state" class="connection-state"><i></i> Connexion requise</span></div>
       </header>
 
-      <main class="workspace">
+      <main id="main-content" class="workspace" tabindex="-1">
         <section id="overview" class="overview" aria-labelledby="page-title">
           <div class="overview-copy">
             <div class="eyebrow"><span class="eyebrow-line"></span> SYSTÈMES ENVIRONNEMENTAUX <span class="eyebrow-code">GT / 001</span></div>
