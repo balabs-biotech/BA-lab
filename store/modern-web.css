@@ -1,0 +1,52 @@
+
+/* Modern web refinement — accessible controls, resilient mobile layout and BAL tokens. */
+:root{
+  color-scheme:dark;
+  --store-focus:#e1b86d;
+  --store-action:#16a6c6;
+}
+html{scroll-padding-top:calc(76px + 1rem);text-size-adjust:100%;-webkit-text-size-adjust:100%}
+body.store-page{min-width:320px}
+.store-page :where(img,svg,video,canvas){max-width:100%}
+.store-page :where(button,select,input,textarea){accent-color:var(--store-copper)}
+.store-page :where(a,button,input,select,textarea,[tabindex]):focus-visible{
+  outline:3px solid var(--store-focus);
+  outline-offset:3px;
+  box-shadow:none;
+}
+.store-page :where(button,.cart-trigger,.filter-button,.icon-button,.primary-button,.text-button,.intro-skip){
+  min-height:44px;
+}
+.store-page :where(input,select,textarea){min-height:44px}
+.store-page :where(section[id],article[id],main[id]){scroll-margin-top:calc(76px + 1rem)}
+.store-page .order-form[hidden]{display:none!important}
+.store-page .form-status{max-width:60ch;line-height:1.65}
+.store-page .integration-note{max-width:65ch;line-height:1.65}
+.store-page .request-description{max-width:66ch;line-height:1.7}
+.store-page .store-nav a{display:inline-flex;align-items:center;min-height:44px}
+.store-page .store-footer a,.store-page .footer-legal button{min-height:44px;display:inline-flex;align-items:center}
+.store-page :where(a,button){-webkit-tap-highlight-color:rgba(197,138,62,.18)}
+@media(max-width:760px){
+  .store-header{height:auto;min-height:68px;flex-wrap:wrap;gap:8px 14px;padding:10px 16px}
+  .store-nav{order:3;width:100%;margin:0;gap:8px 18px;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin}
+  .store-nav a{white-space:nowrap}
+  .header-actions{margin-inline-start:auto}
+  .store-hero{min-height:unset;grid-template-columns:minmax(0,1fr);gap:34px;padding:clamp(56px,12vw,88px) 22px 76px}
+  .hero-aside{width:min(72vw,320px);justify-self:center}
+  .hero-index{bottom:18px}
+}
+@media(max-width:420px){
+  .brand-lockup{min-width:0;gap:8px}
+  .brand-name{font-size:12px!important;letter-spacing:.11em!important}
+  .brand-name small{font-size:7px!important;letter-spacing:.025em!important}
+  .cart-trigger{padding:8px 10px}
+  .store-nav{gap:6px 14px}
+  .store-nav a{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){
+  .store-page .orbit,.store-page .orbit-two,.store-page .hero-grain,
+  .store-page .intro-network,.store-page .intro-spore-halo,
+  .store-page .intro-hypha{animation:none!important}
+  .store-page :where(button,a){scroll-behavior:auto}
+  .store-page :where(button,a):focus-visible{transition:none}
+}
