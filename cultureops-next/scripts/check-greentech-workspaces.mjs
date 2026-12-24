@@ -25,6 +25,8 @@ const androidGreenTechActivity = readFileSync(new URL("../apps/android/app/green
 const androidGreenTechSiteTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechSiteReaderTest.kt", import.meta.url), "utf8");
 const androidFieldNoteFilters = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechFieldNoteFilters.kt", import.meta.url), "utf8");
 const androidFieldNoteFilterTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechFieldNoteFilterTest.kt", import.meta.url), "utf8");
+const androidTimeline = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechEnvironmentalTimeline.kt", import.meta.url), "utf8");
+const androidTimelineTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechEnvironmentalTimelineTest.kt", import.meta.url), "utf8");
 const androidAssistantImport = readFileSync(new URL("../apps/android/app/greentech/src/main/kotlin/com/balabs/cultureops/greentech/GreenTechAssistantImport.kt", import.meta.url), "utf8");
 const androidAssistantImportTests = readFileSync(new URL("../apps/android/app/greentech/src/test/kotlin/com/balabs/cultureops/greentech/GreenTechAssistantImportTest.kt", import.meta.url), "utf8");
 
@@ -284,3 +286,17 @@ assert.match(environmentalTimeline, /observed \|\| recorded/, "undated field not
 assert.match(environmentalTimeline, /if \(!observed\) continue/, "provider observations without an observation timestamp are not assigned invented dates");
 assert.match(environmentalTimelineTests, /external_llm/, "timeline tests cover external-assistant provenance");
 assert.match(environmentalTimelineTests, /gridded_estimate/, "timeline tests cover external weather provenance");
+assert.match(androidGreenTechActivity, /buildGreenTechEnvironmentalTimeline\(notes, weather\)/, "Android environment screen renders a combined field and weather timeline");
+assert.match(androidGreenTechActivity, /runCatching \{ siteReader\.listFieldNotes/, "Android loads field notes independently from weather estimates");
+assert.match(androidGreenTechActivity, /timeline_partial/, "Android reports partial source failures without discarding the available source");
+assert.match(androidTimeline, /USER_REPORT_MANUAL/, "Android timeline retains manual user-report provenance");
+assert.match(androidTimeline, /USER_REPORT_EXTERNAL_ASSISTANT/, "Android timeline retains confirmed external-assistant provenance");
+assert.match(androidTimeline, /GRIDDED_ESTIMATE/, "Android timeline retains gridded-estimate provenance");
+assert.match(androidTimeline, /note\.createdAt/, "Android timeline uses recording time only as an explicit fallback");
+assert.match(androidTimelineTests, /mergesFieldReportsAndGridEstimatesNewestFirstWithoutLosingProvenance/, "Android tests mixed-source chronological ordering");
+assert.match(androidTimelineTests, /fieldNoteWithoutObservationDateUsesCreatedAtAndMarksDateBasis/, "Android tests recording-date fallback");
+assert.match(androidTimelineTests, /invalidOrMissingProviderTimestampsAreExcludedAndWeatherNotesRemainHumanReports/, "Android tests invalid timestamps and human weather reports");
+for (const [locale, source] of [["French", androidStringsFr], ["English", androidStringsEn], ["Arabic", androidStringsAr]]) {
+  assert.match(source, /name="timeline_title"/, `${locale} Android timeline title is localized`);
+  assert.match(source, /name="timeline_weather_source"/, `${locale} Android weather provenance is localized`);
+}
