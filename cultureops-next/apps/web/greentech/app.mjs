@@ -720,25 +720,22 @@ async function loadNdviPreview(siteId, date, trigger) {
 }
 
 function syncNavigationCurrent() {
-  const currentHash = window.location.hash || "#overview";
   const links = document.querySelectorAll(".nav-link[href^='#']");
-  let matched = false;
+  const panels = ["sites", "observations", "satellite", "history"];
+  const requestedHash = window.location.hash || "#overview";
+  const matched = [...links].some((link) => link.getAttribute("href") === requestedHash);
+  const currentHash = matched ? requestedHash : "#overview";
+
   for (const link of links) {
     const isCurrent = link.getAttribute("href") === currentHash;
     link.classList.toggle("active", isCurrent);
-    if (isCurrent) {
-      link.setAttribute("aria-current", "location");
-      matched = true;
-    } else {
-      link.removeAttribute("aria-current");
-    }
+    if (isCurrent) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
   }
-  if (!matched && currentHash !== "#overview") {
-    const overview = document.querySelector(".nav-link[href='#overview']");
-    if (overview) {
-      overview.classList.add("active");
-      overview.setAttribute("aria-current", "location");
-    }
+
+  for (const id of panels) {
+    const panel = document.getElementById(id);
+    if (panel) panel.hidden = currentHash !== `#${id}`;
   }
 }
 
