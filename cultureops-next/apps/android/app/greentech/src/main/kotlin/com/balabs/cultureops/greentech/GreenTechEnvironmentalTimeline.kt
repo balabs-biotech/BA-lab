@@ -5,6 +5,16 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.net.URI
 
+internal fun isTrustedCopernicusBrowserUrl(value: String): Boolean =
+    runCatching {
+        URI(value).let {
+            it.scheme == "https" &&
+                it.host == "browser.dataspace.copernicus.eu" &&
+                it.userInfo == null &&
+                (it.port == -1 || it.port == 443)
+        }
+    }.getOrDefault(false)
+
 internal enum class GreenTechTimelineProvenance {
     USER_REPORT_MANUAL,
     USER_REPORT_EXTERNAL_ASSISTANT,
@@ -101,9 +111,7 @@ internal fun buildGreenTechEnvironmentalTimeline(
             provider = "Copernicus Data Space",
             dataset = "Sentinel-2",
             provenance = GreenTechTimelineProvenance.SATELLITE_CATALOGUE_RESULT,
-            sourceUrl = scene.browserUrl.takeIf { value ->
-                runCatching { URI(value).let { it.scheme == "https" && it.host == "browser.dataspace.copernicus.eu" } }.getOrDefault(false)
-            },
+            sourceUrl = scene.browserUrl.takeIf(::isTrustedCopernicusBrowserUrl),
         )
     }
 
