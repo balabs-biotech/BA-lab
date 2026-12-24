@@ -8,12 +8,12 @@ const designLabHtml = readFileSync('ecosystem/design-lab/index.html', 'utf8');
 const livingSystemsHtml = readFileSync('ecosystem/design-lab/living-systems/index.html', 'utf8');
 for (const [name, page] of [['design directions', designDirectionHtml], ['design lab', designLabHtml], ['living systems', livingSystemsHtml]]) {
   assert.match(page, /<meta name="robots" content="noindex, nofollow">/, name + ' remains an isolated non-indexed design study');
-  const images = page.match(/<img\\b[^>]*>/gi) || [];
+  const images = page.match(/<img\b[^>]*>/gi) || [];
   assert.ok(images.length > 0, name + ' must retain its design imagery');
   for (const image of images) {
-    assert.match(image, /\\balt="[^"]+"/i, name + ' images must have descriptive alternative text');
-    assert.match(image, /\\bwidth="\\d+"/i, name + ' images must declare intrinsic width');
-    assert.match(image, /\\bheight="\\d+"/i, name + ' images must declare intrinsic height');
+    assert.match(image, /\balt="[^"]+"/i, name + ' images must have descriptive alternative text');
+    assert.match(image, /\bwidth="\d+"/i, name + ' images must declare intrinsic width');
+    assert.match(image, /\bheight="\d+"/i, name + ' images must declare intrinsic height');
   }
 }
 assert.ok(designLabHtml.includes('loading="lazy"') && livingSystemsHtml.includes('loading="lazy"'), 'Non-critical prototype imagery must be lazy-loaded');
