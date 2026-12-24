@@ -1,0 +1,35 @@
+name: CultureOps GreenTech Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [cultureops-next/rust-first]
+    paths:
+      - "cultureops-next/apps/android/**"
+      - "cultureops-next/docs/greentech-environmental-timeline-contract.md"
+      - ".github/workflows/cultureops-greentech-android.yml"
+  pull_request:
+    paths:
+      - "cultureops-next/apps/android/**"
+      - ".github/workflows/cultureops-greentech-android.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  greentech-android-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - uses: android-actions/setup-android@v3
+      - name: Install the GreenTech Android SDK platform
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Run GreenTech Android unit tests
+        run: gradle -p cultureops-next/apps/android :app:greentech:testDebugUnitTest
