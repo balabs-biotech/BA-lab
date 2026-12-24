@@ -306,6 +306,7 @@ assert.match(androidTimelineTests, /satelliteCatalogueResultsKeepAcquisitionMeta
 assert.match(androidTimelineTests, /satelliteDateOnlyAcquisitionIsPlacedAtUtcStartOfDayWithoutInventingTime/, "Android tests date-only acquisitions without inventing a time");
 assert.match(androidTimelineTests, /malformedSatelliteTimestampIsNotDowngradedToDateOnly/, "Android rejects malformed timestamps instead of treating their date prefix as an acquisition date");
 assert.match(androidGreenTechActivity, /timeline_satellite_not_persisted/, "Android tells users catalogue scenes are temporary search results");
+assert.match(androidGreenTechActivity, /timeline_acquisition_date_only/, "Android never displays a fabricated midnight time for date-only satellite acquisitions");
 assert.match(androidTimeline, /browser\.dataspace\.copernicus\.eu/, "Android retains only the allowlisted Copernicus scene URL");
 assert.match(environmentalTimeline, /satellite_catalogue_result/, "Web timeline keeps Sentinel-2 catalogue results distinct");
 assert.match(environmentalTimeline, /catalogue_result_not_persisted/, "Web timeline labels satellite results as non-persisted");
