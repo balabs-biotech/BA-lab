@@ -284,8 +284,7 @@ function renderSites(records) {
       } catch (error) {
         feedback.setAttribute("role", "alert");
         feedback.setAttribute("aria-live", "assertive");
-        feedback.textContent = error instanceof TypeError ? error.message
-          : i18n.t("coordinates.error");
+        feedback.textContent = i18n.t("coordinates.error");
         feedback.focus();
       } finally {
         saveCoordinates.disabled = false;
@@ -677,9 +676,7 @@ async function loadSatelliteScenes() {
     if (request !== satelliteRequest) return;
     nodes.satelliteStatus.setAttribute("role", "alert");
     nodes.satelliteStatus.setAttribute("aria-live", "assertive");
-    nodes.satelliteStatus.textContent = error instanceof TypeError
-      ? error.message
-      : i18n.t("satellite.error");
+    nodes.satelliteStatus.textContent = i18n.t("satellite.error");
     nodes.satelliteStatus.focus();
   } finally {
     if (request === satelliteRequest) nodes.satelliteSearch.disabled = !nodes.satelliteSite.value;
@@ -819,8 +816,7 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
       );
       nodes.assistantImport.disabled = !activeOrganizationId;
     } catch (error) {
-      nodes.assistantPreview.textContent = error instanceof TypeError
-        ? error.message : i18n.t("assistant.error");
+      nodes.assistantPreview.textContent = i18n.t("assistant.error");
       nodes.assistantPreview.focus();
     }
   });
@@ -907,8 +903,7 @@ if (!window.crypto?.subtle || !nodes.form || !nodes.message || !window.fetch) {
     } catch (error) {
       nodes.siteStatus.setAttribute("role", "alert");
       nodes.siteStatus.setAttribute("aria-live", "assertive");
-      nodes.siteStatus.textContent = error instanceof TypeError ? error.message
-        : i18n.t("site.saveError");
+      nodes.siteStatus.textContent = i18n.t("site.saveError");
       nodes.siteStatus.focus();
     } finally {
       button.disabled = false;
