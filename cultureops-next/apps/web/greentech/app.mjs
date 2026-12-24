@@ -164,6 +164,14 @@ function renderAuth(state) {
   const authMessageKeys = { initializing: "auth.checking", checking: "auth.checking", signing_in: "auth.signingIn", signing_out: "auth.signingOut", signed_out: "auth.signedOut", authenticated: "auth.authenticated", error: "auth.error" };
   nodes.message.textContent = i18n.t(authMessageKeys[state.status] || "auth.error");
   nodes.message.dataset.state = state.status;
+  if (state.status === "error") {
+    nodes.message.setAttribute("role", "alert");
+    nodes.message.setAttribute("aria-live", "assertive");
+    nodes.message.focus();
+  } else {
+    nodes.message.setAttribute("role", "status");
+    nodes.message.setAttribute("aria-live", "polite");
+  }
   nodes.form.hidden = state.status === "authenticated";
   nodes.identity.hidden = state.status !== "authenticated";
   nodes.account.textContent = state.status === "authenticated"
