@@ -131,6 +131,8 @@ assert.ok(retiredChapterPalette.every(token=>!chapterRepair.toLowerCase().includ
   'Chapter repair styles must use the current BAL navy/cyan/gold palette at source');
 assert.ok(!html.includes('#91a79a')&&!html.includes('#a9b8aa88')&&!html.includes('#9aafa266'),
   'Inline explorer surfaces must not retain retired green-gray tokens');
+assert.ok(!/#c18a54|#101a1ad9|#aebbb1/i.test(html),
+  'Inline explorer must use BAL gold, navy and mineral-blue text tokens');
 assert.ok(mineralIdentity.includes('Final mineral-palette normalization'));
 assert.ok(mineralIdentity.includes('#app.balabs-ui .experience-controls'));
 assert.ok(mineralIdentity.includes('.universe-rail button[aria-current="location"]'));
