@@ -278,3 +278,10 @@ body.store-page{
 @media(max-width:700px){
   .store-hero{background:linear-gradient(120deg,#071b36,#102b49)!important}
 }
+
+/* Editorial coherence: the header is the single brand lockup on the Store page. */
+.store-hero .hero-aside{display:flex;align-items:flex-end;justify-content:flex-end;min-height:180px;padding:0;background:transparent}
+.store-hero .hero-aside>p{margin:0;padding:0 0 10px;border-bottom:1px solid #c58a3e66;color:#c3cfda;font:600 11px/1.9 var(--store-mono);letter-spacing:.16em;text-align:right}
+.store-footer-location{display:inline-flex;align-items:center;min-height:34px;color:#a8b8c6;font:600 10px/1.5 var(--store-mono);letter-spacing:.16em}
+.store-footer .footer-main{align-items:center}
+@media(max-width:700px){.store-hero .hero-aside{min-height:0;justify-content:flex-start}.store-hero .hero-aside>p{text-align:left;font-size:10px}.store-footer-location{font-size:9px}}
