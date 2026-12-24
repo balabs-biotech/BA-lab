@@ -4,6 +4,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const html=read('../ecosystem/index.html');
 const storeHtml=read('../store/index.html');
 const storeCss=read('../store/store.css');
+const transitionCss=read('../ecosystem/space-transition.css');
 const engine3d=read('../ecosystem/engine-v2.js');
 const css=read('../ecosystem/bal-brand-identity.css');
 const suppliedMaster = new URL('../brand-assets/bal-logo-dark.png', import.meta.url);
@@ -78,8 +79,9 @@ assert.ok(storeHtml.includes('bal-logo-dark.png?v=6'),'Store header must use the
 assert.ok(!storeHtml.includes('store-hero-logo'),'Store hero must not repeat the brand logo');
 assert.ok(!storeHtml.includes('store-brand-logo--footer'),'Store footer must not repeat the header logo');
 assert.ok(storeHtml.includes('store-footer-location'),'Store footer must use a restrained location signature');
-assert.ok(storeHtml.includes('store.css?v=20261224-3'),'Store brand refinements must use the refreshed stylesheet');
-assert.ok(storeCss.includes('.store-brand-logo{') && storeCss.includes('background:transparent'),'Store logo must not be placed on an ivory tile');
+assert.ok(storeHtml.includes('store.css?v=20261224-4'),'Store brand refinements must use the refreshed stylesheet');
+assert.ok(storeCss.includes('.store-brand-logo{') && storeCss.includes('background:transparent'),'Store header logo must not be placed on an ivory tile');
+assert.ok(transitionCss.includes('background:#071b36;') && transitionCss.includes('width:min(58vw,700px)'),'BAL transition must share the ecosystem navy surface and use a restrained scale');
 assert.ok(storeCss.includes('width:min(100%,300px)'),'Store hero logo must remain visually restrained');
 assert.ok(!engine3d.includes('webgl-intro-orb') && !engine3d.includes('webgl-intro-card') && !engine3d.includes('<b>BA</b>'),'The 3D explorer must not recreate the retired BA monogram inside a sphere');
 assert.ok(engine3d.includes('opened=true;nav.hidden=false;'),'The 3D explorer must enter directly into the living network');
@@ -136,7 +138,7 @@ assert.ok(explorer.includes('minimum 44px targets for explorer controls') && exp
 assert.ok(explorer.includes('BAL — Biotechnologie Appliquée'));
 assert.ok(explorer.includes('space-transition.js?v=2'),'Standalone 2D explorer must support BAL arrival transitions');
 assert.ok(explorer.includes('data-bal-transition="explorer"'),'Standalone 2D explorer return link must use BAL transition');
-assert.ok(explorer.includes('space-transition.css?v=2'),'Standalone 2D explorer must load transition styling');
+assert.ok(explorer.includes('space-transition.css?v=4'),'Standalone 2D explorer must load transition styling');
 assert.ok(css.includes('--bg:var(--bal-navy)'));
 assert.ok(css.includes('--lime:var(--bal-gold-light)'));
 assert.ok(explorer.includes('../brand-assets/bal-mark.png?v=1'));
