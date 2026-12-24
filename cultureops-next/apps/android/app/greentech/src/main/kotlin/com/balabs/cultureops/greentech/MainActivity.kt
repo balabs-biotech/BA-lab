@@ -199,7 +199,7 @@ class MainActivity : ProductShellActivity() {
         })
         if (sitesStatus == getString(R.string.sites_unavailable)) {
             container.addView(nativeButton(getString(R.string.common_retry)) {
-                loadSitesForOrganization(organizationId = (sessionState as SessionState.Authenticated).organizationId)
+                loadSitesForOrganization(organizationId)
             })
         }
         container.addView(nativeButton(getString(R.string.assistant_copy_prompt)) {
