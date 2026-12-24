@@ -3,10 +3,13 @@
  const main=document.getElementById('main-content'),app=document.getElementById('app');
  if(!main||!app||main.dataset.chaptersReady)return;
  const groups=[
-  {id:'home',label:{fr:'À la une',en:'Featured',ar:'في الواجهة',pt:'Em destaque'},sections:['a-la-une','accueil']},
-  {id:'research',label:{fr:'Explorations',en:'Explorations',ar:'الاستكشاف',pt:'Exploração'},sections:['chantiers'],extras:['.field-atlas']},
-  {id:'network',label:{fr:'Univers',en:'Universe',ar:'العوالم',pt:'Universo'},sections:['universe','universes'],extras:['.universe-bridge']},
-  {id:'about',label:{fr:'BA Labs',en:'About BA Labs',ar:'حول BA Labs',pt:'Sobre BA Labs'},sections:['a-propos','demarche','value-principles']}
+  {id:'home',label:{fr:'Accueil',en:'Home',ar:'الرئيسية',pt:'Início'},sections:['accueil']},
+  {id:'research',label:{fr:'Chantiers',en:'Research',ar:'المشاريع',pt:'Projetos'},sections:['chantiers'],extras:['.field-atlas']},
+  {id:'network',label:{fr:'Explorer',en:'Explore',ar:'استكشف',pt:'Explorar'},sections:['universe','universes'],extras:['.universe-bridge']},
+  {id:'featured',label:{fr:'À la une',en:'Featured',ar:'في الواجهة',pt:'Em destaque'},sections:['a-la-une']},
+  {id:'about',label:{fr:'À propos',en:'About',ar:'من نحن',pt:'Sobre'},sections:['a-propos','value-principles']},
+  {id:'method',label:{fr:'Méthode',en:'Method',ar:'المنهجية',pt:'Método'},sections:['demarche']},
+  {id:'store',label:{fr:'Boutique',en:'Store',ar:'المتجر',pt:'Loja'},sections:['store-bridge']}
  ];
  const directSections=[...main.querySelectorAll(':scope > section')];
  const sections=new Map(directSections.filter(s=>s.id).map(s=>[s.id,s]));
@@ -30,8 +33,8 @@
  prev.type=next.type='button';prev.innerHTML='←';next.innerHTML='→';prev.setAttribute('aria-label','Espace précédent');next.setAttribute('aria-label','Espace suivant');count.className='experience-count';count.setAttribute('aria-live','polite');count.setAttribute('aria-atomic','true');controls.append(prev,count,next);main.append(controls);
  const rail=document.createElement('div');rail.className='chapter-rail neural-rail';rail.setAttribute('role','navigation');rail.setAttribute('aria-label','Navigation neuronale des chapitres');
  const svgNS='http://www.w3.org/2000/svg';
- const somaPoints=[{x:40,y:62},{x:46,y:218},{x:34,y:374},{x:44,y:530}];
- const axonPath='M40 62 C17 125 63 171 46 218 S18 327 34 374 S62 467 44 530';
+ const somaPoints=[{x:40,y:38},{x:47,y:125},{x:34,y:212},{x:45,y:299},{x:36,y:386},{x:48,y:473},{x:40,y:560}];
+ const axonPath='M40 38 C18 70 62 94 47 125 S18 180 34 212 S62 267 45 299 S18 354 36 386 S64 441 48 473 S18 528 40 560';
  // One carefully drawn master hypha is reused at every navigation colony.
  // Geometry lives in assets/mycelium-unit.svg so every instance stays identical,
  // crisp and easy to refine without hand-tuning dozens of generated branches.
@@ -39,7 +42,7 @@
  const myelin=somaPoints.slice(0,-1).map((p,i)=>{const q=somaPoints[i+1],x=(p.x+q.x)/2,y=(p.y+q.y)/2;return '<path d="M'+(x-4)+' '+(y-6)+'q6 6 8 12"/>';}).join('');
  rail.innerHTML='<svg class="neural-network" viewBox="0 0 80 600" preserveAspectRatio="none" aria-hidden="true"><path id="neural-axon" class="axon-base" d="'+axonPath+'"/><path class="axon-progress" d="'+axonPath+'"/><g class="myelin">'+myelin+'</g>'+colonyMotifs+'<circle class="neural-pulse" r="2.5"><animateMotion dur="9s" repeatCount="indefinite"><mpath href="#neural-axon"/></animateMotion></circle></svg>';
  const railNodes=document.createElement('div');railNodes.className='neural-hitareas';
- groups.forEach((g,i)=>{const b=document.createElement('button');b.type='button';b.className='neural-node';b.dataset.index=String(i);b.setAttribute('aria-controls','chapter-'+g.id);b.setAttribute('aria-label',(g.label.fr||g.id)+' — '+(i+1));b.style.setProperty('--node-y',[12,37.3,62.7,88][i]+'%');b.style.setProperty('--node-x',[46.7,57.9,37.9,55][i]+'%');b.innerHTML='<span class="neural-node-core"></span>';b.addEventListener('click',()=>go(i));railNodes.append(b)});
+ groups.forEach((g,i)=>{const b=document.createElement('button');b.type='button';b.className='neural-node';b.dataset.index=String(i);b.setAttribute('aria-controls','chapter-'+g.id);b.setAttribute('aria-label',(g.label.fr||g.id)+' — '+(i+1));b.style.setProperty('--node-y',[6.3,20.8,35.3,49.8,64.3,78.8,93.3][i]+'%');b.style.setProperty('--node-x',[50,58.8,42.5,56.3,45,60,50][i]+'%');b.innerHTML='<span class="neural-node-core"></span>';b.addEventListener('click',()=>go(i));railNodes.append(b)});
  rail.append(railNodes);document.body.append(rail);
  // Scroll-led editorial typography: reveal only key section headings, not body copy.
  if('IntersectionObserver' in window){
