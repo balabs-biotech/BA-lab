@@ -52,4 +52,40 @@ class GreenTechEnvironmentalTimelineTest {
 
         assertEquals(0, entries.size)
     }
+
+    @Test
+    fun satelliteCatalogueResultsKeepAcquisitionMetadataAndRemainExplicitlyEphemeral() {
+        val entries = buildGreenTechEnvironmentalTimeline(
+            satelliteScenes = listOf(
+                GreenTechSatelliteScene(
+                    id = "S2A_MSIL2A_20261212T103021",
+                    acquiredAt = "2026-12-12T10:30:21Z",
+                    cloudCoverPercent = 12.5,
+                    platform = "Sentinel-2A",
+                    browserUrl = "https://browser.dataspace.copernicus.eu/?id=scene",
+                ),
+            ),
+        )
+
+        assertEquals(1, entries.size)
+        assertEquals("satellite_scene", entries.single().type)
+        assertEquals("2026-12-12T10:30:21Z", entries.single().timestamp)
+        assertEquals(GreenTechTimelineProvenance.SATELLITE_CATALOGUE_RESULT, entries.single().provenance)
+        assertEquals(12.5, entries.single().value!!, 0.00001)
+        assertEquals("https://browser.dataspace.copernicus.eu/?id=scene", entries.single().sourceUrl)
+        assertEquals("catalogue_result_not_persisted", entries.single().quality)
+    }
+
+    @Test
+    fun satelliteDateOnlyAcquisitionIsPlacedAtUtcStartOfDayWithoutInventingTime() {
+        val entries = buildGreenTechEnvironmentalTimeline(
+            satelliteScenes = listOf(
+                GreenTechSatelliteScene("scene-1", "2026-12-12", null, "Sentinel-2", ""),
+            ),
+        )
+
+        assertEquals("2026-12-12T00:00:00Z", entries.single().timestamp)
+        assertEquals("acquisition_date", entries.single().dateBasis)
+    }
+
 }
