@@ -172,4 +172,5 @@
     <string name="timeline_open_scene">فتح المشهد في كوبرنيكوس</string>
     <string name="timeline_acquisition_date_only">تاريخ الالتقاط فقط · الوقت غير متوفر.</string>
     <string name="ndvi_session_required">يلزم تسجيل دخول موثّق لحساب مؤشر NDVI.</string>
+    <string name="site_position_label">الموقع: %1$s، %2$s</string>
 </resources>
