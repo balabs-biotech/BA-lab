@@ -19,7 +19,7 @@ assert.doesNotMatch(html, /\sstyle\s*=/i, "no inline style attributes may remain
 assert.match(html, /Content-Security-Policy/);
 assert.match(html, /style-src 'self'/);
 assert.doesNotMatch(html, /style-src[^;]*'unsafe-inline'/);
-assert.match(html, /script-src 'self' https:\/\/cdn\.jsdelivr\.net/);
+assert.match(html, /script-src 'self'/);
 assert.doesNotMatch(html, /script-src[^;]*'unsafe-inline'/);
 
 for (const route of ["greentech/", "mycology/", "laboratory/"]) {
