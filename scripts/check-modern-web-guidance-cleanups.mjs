@@ -29,7 +29,7 @@ assert.doesNotMatch(tracker, /\.innerHTML\s*=\s*""\s*;/s,
   "empty DOM resets must use replaceChildren instead of the HTML parser");
 assert.match(tracker, /event\.isComposing\s*\|\|\s*event\.keyCode\s*===\s*229/,
   "password Enter handling must not interrupt IME composition");
-assert.match(environmental, /\[\.\.\(byVariable\.get\(key\)\|\|\[\]\)\]\.toSorted\(\)/,
+assert.match(environmental, /\[\.\.\.\(byVariable\.get\(key\)\|\|\[\]\)\]\.toSorted\(\)/,
   "date coverage must use a non-mutating sorted copy");
 assert.match(environmental, /data\.scenes\.toSorted\(/,
   "satellite ranking must use a non-mutating sorted copy");
