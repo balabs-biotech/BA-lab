@@ -640,3 +640,19 @@ The technical layer remains accessible for advanced users, but it must not be re
 - [ ] Live browser/device inspection and user task testing — requires a real authenticated browser/device session; intentionally not claimed complete.
 
 **Research phase complete.** The next phase is interface design, beginning with the GreenTech shell and the core farm/site workflow. Do not begin code implementation until the user explicitly advances to that phase.
+
+### Implementation delta — 2026-12-24
+
+The Iteration 5 comparison above is a historical baseline, not a statement of the current branch state. A source-level recheck of the current GreenTech implementation confirms subsequent work:
+
+- Android now has a native site-creation form, with name/type and optional coordinates; it writes through the organization-scoped `GreenTechSiteReader.create` method.
+- Android now has a per-site coordinate editor. It starts collapsed, requires a complete valid latitude/longitude pair, and persists coordinates with `coordinate_source = user_confirmed`.
+- Android and Web both support the external general-purpose LLM → versioned JSON → validation → human review → explicit import workflow, including field notes.
+- Android now has FR/EN/AR string resource catalogues, RTL manifest support and per-app locale declarations. The three Android string-key sets are checked for parity by the workspace contract script.
+- The assistant-import reference validation now rejects unknown note site codes and conflicting site-code reuse before confirmation, and rechecks Android references against the server register before writing.
+- Assistant reference errors are localized in FR/EN/AR on both platforms.
+- A source scan of the current Web `index.html` found no literal backslash-`n` sequences in the file. This removes the specific source-level anomaly recorded in Iteration 5; it does **not** establish computed CSS correctness or replace browser inspection.
+- OSINT/Veille and sensor destinations remain incomplete/placeholder capabilities. They must not be presented as operational until their data workflows exist.
+
+These are source-level findings backed by the current implementation and automated checks. They do not imply live authenticated provider verification, visual browser acceptance, TalkBack testing, or real-device RTL validation. Those gates remain open.
+
