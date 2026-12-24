@@ -151,8 +151,8 @@
     <string name="field_notes_filter_manual">Direct entry</string>
     <string name="field_notes_filter_external">External assistant</string>
     <string name="field_notes_filtered_empty">No observations match these filters.</string>
-    <string name="timeline_intro">A site-based timeline combining field reports and weather estimates while keeping their sources distinct.</string>
-    <string name="timeline_load">Load the last 30 days of timeline</string>
+    <string name="timeline_intro">Available field notes and weather estimates from the last 30 days, with their sources kept distinct.</string>
+    <string name="timeline_load">Load available timeline</string>
     <string name="timeline_loading">Loading available field reports and estimates…</string>
     <string name="timeline_title">Environmental timeline</string>
     <string name="timeline_empty">No dated items are available for this site.</string>
