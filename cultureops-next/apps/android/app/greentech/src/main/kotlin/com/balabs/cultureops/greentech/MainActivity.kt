@@ -199,10 +199,12 @@ class MainActivity : ProductShellActivity() {
         container.addView(nativeText(sitesStatus, 12, MUTED, false).apply {
             setPadding(0, dp(8), 0, dp(12))
         })
-        if (sitesStatus == getString(R.string.sites_unavailable) && organizationId != null) {
-            container.addView(nativeButton(getString(R.string.common_retry)) {
-                loadSitesForOrganization(organizationId)
-            })
+        if (sitesStatus == getString(R.string.sites_unavailable)) {
+            organizationId?.let { authenticatedOrganizationId ->
+                container.addView(nativeButton(getString(R.string.common_retry)) {
+                    loadSitesForOrganization(authenticatedOrganizationId)
+                })
+            }
         }
         container.addView(nativeButton(getString(R.string.assistant_copy_prompt)) {
             val language = resources.configuration.locales[0]?.language ?: "fr"
