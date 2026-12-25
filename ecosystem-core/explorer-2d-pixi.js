@@ -1,4 +1,5 @@
 import { Application, Container, Graphics, Text, TextStyle } from "pixi.js";
+import { hierarchyRevealAlpha } from "./explorer-2d-reveal.js";
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const PALETTE={bio:0x79a991,myco:0xb18fc2,soil:0xc19b73,lab:0x80aeb8,products:0xc88773,iot:0x7eaaa3,work:0xaa9cbb,evidence:0xb5b58d};
@@ -11,6 +12,8 @@ export async function createPixiRenderer(canvas, options = {}){
   generation: generation => Math.max(.45, generation === 1 ? 1.5 : generation === 2 ? 1.15 : .85)
  };
  const maxOverviewEdgeDepth = Number.isFinite(options.maxOverviewEdgeDepth) ? options.maxOverviewEdgeDepth : Infinity;
+ const hierarchyRevealScales = Array.isArray(options.hierarchyRevealScales) ? options.hierarchyRevealScales : null;
+ const hierarchyRevealFadeSpan = Number.isFinite(options.hierarchyRevealFadeSpan) ? clamp(options.hierarchyRevealFadeSpan, .08, .5) : .24;
  const overviewRevealScale = Number.isFinite(options.overviewRevealScale) ? clamp(options.overviewRevealScale, 1.05, 1.6) : 1.3;
  const maxOverviewCrossEdgeScale = Number.isFinite(options.maxOverviewCrossEdgeScale) ? options.maxOverviewCrossEdgeScale : Infinity;
  const minOverviewEdgeAlpha = Number.isFinite(options.minOverviewEdgeAlpha) ? clamp(options.minOverviewEdgeAlpha, 0, 1) : 0;
@@ -67,7 +70,7 @@ export async function createPixiRenderer(canvas, options = {}){
    if(scale<overviewRevealScale&&!showOverviewLocalAnastomoses&&e.localAnastomosis)continue;
    if(scale<overviewRevealScale&&!showOverviewAnastomoses&&e.anastomosis)continue;
    if(e.cross&&!e.hubLink&&!e.localAnastomosis&&!e.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected?.id!==e.a.id&&selected?.id!==e.b.id)continue;
-   const depth=Math.max(e.a.level,e.b.level),alpha=e.anastomosis?Math.max(alphaFor(depth),minAnastomosisAlpha):Math.max(alphaFor(depth),minOverviewEdgeAlpha);if(alpha<.015)continue;
+   const depth=Math.max(e.a.level,e.b.level),stagedAlpha=hierarchyRevealScales&&!e.cross?hierarchyRevealAlpha(scale,depth,hierarchyRevealScales,hierarchyRevealFadeSpan):null,alpha=stagedAlpha===null?(e.anastomosis?Math.max(alphaFor(depth),minAnastomosisAlpha):Math.max(alphaFor(depth),minOverviewEdgeAlpha)):stagedAlpha;if(alpha<.015)continue;
    if(scale<overviewRevealScale&&depth>maxOverviewEdgeDepth&&!e.anastomosis)continue;
    visibleEdgeDepths.add(depth);
    const a=point(e.a),b=point(e.b),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
@@ -124,7 +127,7 @@ export async function createPixiRenderer(canvas, options = {}){
    if(!reduced&&!e.cross&&alpha>.2){const particleCount=depth<=2&&len>150?3:depth<=2&&len>72?2:1;for(let particle=0;particle<particleCount;particle++){const phase=time*.00012+(seed%100)*.013+particle/particleCount,q=(phase*(depth===1?.7:.48))%1,u=1-q,x=u*u*a.x+2*u*q*cx+q*q*b.x,y=u*u*a.y+2*u*q*cy+q*q*b.y;filaments.circle(x,y,Math.max(.8,1.2*scale**.15)).fill({color:0xdce5d9,alpha:particleCount===1?.82:.68});}}
   }
   for(const n of nodes){
-   const alpha=alphaFor(n.level);if(alpha<.015)continue;
+   const stagedNodeAlpha=hierarchyRevealScales?hierarchyRevealAlpha(scale,n.level,hierarchyRevealScales,hierarchyRevealFadeSpan):null,alpha=stagedNodeAlpha===null?alphaFor(n.level):stagedNodeAlpha;if(alpha<.015)continue;
    const r=Math.max(1.1,n.r*nodeRadiusScale),color=PALETTE[n.colorKey||n.rootId]||0xd1d0c5,seed=hash(n.id),lobes=n.level===0?11:n.level===1?7:5;
    if(n.level<=1&&nodeHaloScale>0)junctions.circle(n.x,n.y,r*nodeHaloScale).fill({color,alpha:alpha*.07});
    const polygon=[];for(let k=0;k<lobes;k++){const a=k/lobes*Math.PI*2,v=.78+(((seed>>>((k%4)*5))&31)/31)*.42;polygon.push(n.x+Math.cos(a)*r*v,n.y+Math.sin(a)*r*v);}
