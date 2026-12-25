@@ -219,9 +219,9 @@ html body[data-domain="mycology"]{
   --workspace-accent-border:rgba(197,138,62,.48)!important;
 }
 html body[data-domain="laboratory"]{
-  --workspace-accent:var(--bal-blue)!important;
-  --workspace-accent-soft:rgba(8,126,170,.14)!important;
-  --workspace-accent-border:rgba(8,126,170,.52)!important;
+  --workspace-accent:var(--bal-blue-light)!important;
+  --workspace-accent-soft:rgba(156,197,217,.14)!important;
+  --workspace-accent-border:rgba(156,197,217,.52)!important;
 }
 html body[data-domain]{
   background:
