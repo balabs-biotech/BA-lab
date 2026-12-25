@@ -19,8 +19,8 @@ const PUBLIC_LINE_WIDTHS = {
   generation: (generation) => Math.max(0.45, generation === 1 ? 1.5 : generation === 2 ? 1.15 : 0.85)
 };
 
-// The public site uses the shared biological renderer with its own taxonomy,
-// filament hierarchy and overview-depth settings.
+// The public site inherits the Academy renderer’s native hierarchy visibility.
+// Only the public palette, anchor scale and cross-universe context rules differ.
 export function createPixiRenderer(canvas) {
   return createSharedPixiRenderer(canvas, {
     palette: PUBLIC_PALETTE,
