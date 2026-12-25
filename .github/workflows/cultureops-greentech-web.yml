@@ -1,4 +1,5 @@
 name: CultureOps GreenTech Web
+# Validate the same feature branch on push as well as pull-request events.
 
 on:
   push:
