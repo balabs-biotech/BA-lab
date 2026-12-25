@@ -86,10 +86,10 @@ jobs:
             grep -Eq 'href="../shared/product-shell.css([?]v=2)?"' site/laboratory/index.html
           fi
           grep -q 'href="icon.svg"' site/laboratory/index.html
-          grep -Eq 'href="../shared/bal-brand-identity.css[?]v=(1|2)"' site/mycology/index.html
+          grep -Eq 'href="../shared/bal-brand-identity.css[?]v=(1|2|3)"' site/mycology/index.html
           grep -q 'href="laboratory/"' site/index.html
           if grep -q 'class="brand-lockup"' site/laboratory/index.html; then
-            grep -Eq 'href="../shared/bal-brand-identity.css[?]v=(1|2)"' site/laboratory/index.html
+            grep -Eq 'href="../shared/bal-brand-identity.css[?]v=(1|2|3)"' site/laboratory/index.html
             grep -q 'brand-lockup.*width="1024" height="369"' site/laboratory/index.html
           fi
           ! grep -q 'batch-tracker/' site/mycology/index.html
