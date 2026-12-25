@@ -6569,9 +6569,7 @@ function updateOverview() {
   meterSpecs.forEach(({ id, value, limit, note, track }) => {
     const count = Math.max(0, Number(value) || 0);
     const percent = Math.min(100, Math.round((count / limit) * 100));
-    const fill = document.getElementById(id);
-    if (fill) fill.style.width = percent + "%";
-    if (track) track.setAttribute("aria-valuenow", String(Math.min(count, limit)));
+    if (track) track.value = Math.min(count, limit);
     const noteElement = document.getElementById(note);
     if (noteElement) noteElement.textContent = count + " chargé(s) · limite technique " + limit;
   });
@@ -6677,9 +6675,6 @@ function setupUiEnhancements() {
   const progressLabel =
     document.getElementById("stageProgressLabel");
 
-  const progressBar =
-    document.getElementById("stageProgressBar");
-
   const progressTrack =
     document.getElementById("stageProgressTrack");
 
@@ -6710,13 +6705,7 @@ function setupUiEnhancements() {
         ? `${done} étape(s) terminée(s) sur ${items.length}`
         : "";
 
-    progressBar.style.width =
-      `${percent}%`;
-
-    progressTrack.setAttribute(
-      "aria-valuenow",
-      String(percent)
-    );
+    progressTrack.value = percent;
   };
 
   new MutationObserver(updateProgress)
