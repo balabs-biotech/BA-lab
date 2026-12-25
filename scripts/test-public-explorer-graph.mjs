@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createPublicMycologyNetwork } from "../ecosystem/explorer-2d-graph.js";
-import { hierarchyRevealAlpha, edgeBelongsToSelectedUniverse } from "../ecosystem-core/explorer-2d-reveal.js";
+import { hierarchyRevealAlpha, edgeBelongsToSelectedUniverse, buildSelectedLineage, edgeConnectsSelectedLineage } from "../ecosystem-core/explorer-2d-reveal.js";
 
 const languages=["fr","en","ar","pt"];
 const universeIds=["microbiology","plants","ecology","bioprocesses","biomaterials","instrumentation","digital","physical"];
@@ -18,6 +18,13 @@ const contextualEdge={a:{rootId:"microbiology"},b:{rootId:"plants"}};
 assert.equal(edgeBelongsToSelectedUniverse(contextualEdge,null),false,"Cross-universe links must stay hidden in the overview");
 assert.equal(edgeBelongsToSelectedUniverse(contextualEdge,{id:"microbiology",level:0}),true,"Selecting a universe must expose links touching that territory");
 assert.equal(edgeBelongsToSelectedUniverse(contextualEdge,{id:"myco-resources",level:1}),false,"Selecting an individual page must not expose the global cross-universe mesh");
+const lineageNodes=[{id:"root",parent:null},{id:"branch",parent:"root"},{id:"leaf",parent:"branch"},{id:"sibling",parent:"branch"}];
+const lineageById=new Map(lineageNodes.map(node=>[node.id,node]));
+const leafLineage=new Set(["root","branch","leaf"]);
+assert.deepEqual([...buildSelectedLineage(lineageById.get("leaf"),lineageById)],["leaf","branch","root"],"Selecting a leaf must retain its exact ancestor chain");
+assert.equal(edgeConnectsSelectedLineage({a:{id:"branch"},b:{id:"leaf"}},leafLineage),true,"The selected leaf must keep its parent filament visible even before its zoom threshold");
+assert.equal(edgeConnectsSelectedLineage({a:{id:"branch"},b:{id:"sibling"}},leafLineage),false,"A selected leaf must not force unrelated sibling filaments into view");
+
 
 
 
