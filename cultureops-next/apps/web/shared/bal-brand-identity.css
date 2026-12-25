@@ -181,6 +181,10 @@ html[data-product="mycology"] .eyebrow{color:var(--bal-gold-light)!important}
 html[data-product="mycology"] .action.primary{
   color:var(--bal-navy)!important;background:linear-gradient(135deg,var(--bal-gold-light),var(--bal-copper))!important;
 }
+@media(max-width:720px){
+  html[data-product="mycology"] .brand{flex-direction:row;align-items:center;gap:12px}
+  html[data-product="mycology"] .brand img.brand-lockup{width:clamp(136px,48vw,176px);max-height:56px}
+}
 
 /* Laboratory — cool blue accent, with the same BA Labs navy and copper foundation. */
 html[data-product="laboratory"]{
