@@ -32,6 +32,7 @@ assert.doesNotMatch(html, /https?:\/\/[^"'\s]+\.(?:png|jpe?g|webp|avif)/i,
   "portal images must be served locally");
 assert.match(html, /title-prefix/);
 assert.match(html, /title-accent/);
+assert.match(html, /id="lab-status">Ouvrir l’espace<\\/span>/, "Laboratory portal CTA must not contain an escaped apostrophe");
 
 const css = readFileSync(cssPath, "utf8");
 assert.match(css, /min-height:\s*100vh;[\s\S]*min-height:\s*100dvh/);
