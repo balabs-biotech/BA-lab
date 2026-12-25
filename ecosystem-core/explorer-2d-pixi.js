@@ -58,7 +58,7 @@ export async function createPixiRenderer(canvas, options = {}){
  let cameraScale=1;
  function render({nodes,edges,selected,hovered=null,scale,offset,width,height,reduced,lang="fr",time=performance.now()}){
   cameraScale=scale;
-  if(hierarchyRevealScaleMultipliers&&!hierarchyRevealScales){
+  if(hierarchyRevealScaleMultipliers&&!hierarchyRevealScales&&nodes.length>=9){
    if(hierarchyRevealBaselineScale===null)hierarchyRevealBaselineScale=scale;
    hierarchyRevealScales=hierarchyRevealScaleMultipliers.map((multiplier,index)=>index===0?0:hierarchyRevealBaselineScale*multiplier);
   }
