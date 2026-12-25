@@ -52,14 +52,14 @@ assert.match(explorerTest, /\{ cause: error \}/,
   "explorer browser tests must preserve original error causes");
 assert.match(jsonImportTest, /structuredClone\(value\)/,
   "JSON schema tests must use native structured cloning");
-const nativeProgressBars = [...legacyWorkspace.matchAll(/<progress\\b[^>]*>/g)].map((match) => match[0]);
+const nativeProgressBars = [...legacyWorkspace.matchAll(/<progress\b[^>]*>/g)].map((match) => match[0]);
 assert.equal(nativeProgressBars.length, 4,
   "all four determinate progress indicators must use native HTML progress elements");
-assert.doesNotMatch(legacyWorkspace, /<div\\b(?=[^>]*\\brole="progressbar")/,
+assert.doesNotMatch(legacyWorkspace, /<div\b(?=[^>]*\brole="progressbar")/,
   "the workspace must not retain custom progressbar roles");
 for (const progress of nativeProgressBars) {
-  assert.match(progress, /\\bmax="\\d+"/);
-  assert.match(progress, /\\bvalue="\\d+"/);
+  assert.match(progress, /\bmax="\\d+"/);
+  assert.match(progress, /\bvalue="\\d+"/);
 }
 assert.match(legacyWorkspace, /<progress[^>]+id="overviewCultureMeter"[^>]+aria-label=/);
 assert.match(legacyWorkspace, /<progress[^>]+id="overviewBatchMeter"[^>]+aria-label=/);
