@@ -161,8 +161,9 @@ assert.ok(explorer.includes('explorer-2d.js?v=bal-identity-visibility-'));
 assert.ok(engine.includes('explorer-2d-pixi.js?v=bal-identity-visibility-'));
 assert.ok(engine.includes('explorer-2d-graph.js?v=bal-identity-visibility-'));
 assert.ok(adapter.includes('overviewRevealScale: 1.18'));
-assert.ok(adapter.includes('hierarchyRevealScales: [0, 1.18, 1.62, 2.2, 2.95, 3.9, 5.1, 6.6, 8.2]'));
-assert.ok(adapter.includes('hierarchyRevealFadeSpan: 0.24'));
+assert.ok(adapter.includes('maxOverviewEdgeDepth: 1'),'The public overview must retain the first generation of the existing Notion hierarchy');
+assert.ok(adapter.includes('verifiedEdgeAlpha: 0.88'),'Verified Notion links must remain visible in the public overview');
+
 assert.ok(shared.includes('options.overviewRevealScale'));
 assert.ok(shared.includes('scale<overviewRevealScale'));
 
