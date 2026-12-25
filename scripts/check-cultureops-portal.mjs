@@ -11,7 +11,7 @@ assert.ok(existsSync(cssPath), "the portal must use an external, cacheable style
 assert.ok(existsSync(scriptPath), "the portal behavior must live in an external module");
 assert.match(html, /data-product="cultureops-portal"/);
 assert.match(html, /href="cultureops-portal\.css(?:\?[^"]*)?"/);
-assert.match(html, /href="shared\/bal-brand-identity\.css\?v=2"/, "portal must load the current BA Labs identity stylesheet");
+assert.match(html, /href="shared\/bal-brand-identity\.css\?v=3"/, "portal must load the current BA Labs identity stylesheet");
 assert.match(html, /<script type="module" src="cultureops-portal\.mjs"><\/script>/);
 assert.doesNotMatch(html, /<style(?:\s|>)/i, "no inline stylesheet may remain");
 assert.doesNotMatch(html, /<script\b(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/i,
