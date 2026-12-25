@@ -6562,11 +6562,11 @@ function updateOverview() {
 
   // These meters show the share of the current fetch limit used, not database completeness.
   const meterSpecs = [
-    { id: "overviewCultureMeter", value: cultureCount.textContent, limit: 100, note: "overviewCultureNote", track: cultureCount.closest(".overview-metric")?.querySelector(".overview-meter") },
-    { id: "overviewBatchMeter", value: batchCount.textContent, limit: 30, note: "overviewBatchNote", track: batchCount.closest(".overview-metric")?.querySelector(".overview-meter") },
-    { id: "overviewObservationMeter", value: observationCount.textContent, limit: 8, note: "overviewObservationNote", track: observationCount.closest(".overview-metric")?.querySelector(".overview-meter") }
+    { value: cultureCount.textContent, limit: 100, note: "overviewCultureNote", track: cultureCount.closest(".overview-metric")?.querySelector(".overview-meter") },
+    { value: batchCount.textContent, limit: 30, note: "overviewBatchNote", track: batchCount.closest(".overview-metric")?.querySelector(".overview-meter") },
+    { value: observationCount.textContent, limit: 8, note: "overviewObservationNote", track: observationCount.closest(".overview-metric")?.querySelector(".overview-meter") }
   ];
-  meterSpecs.forEach(({ id, value, limit, note, track }) => {
+  meterSpecs.forEach(({ value, limit, note, track }) => {
     const count = Math.max(0, Number(value) || 0);
     const percent = Math.min(100, Math.round((count / limit) * 100));
     if (track) track.value = Math.min(count, limit);
