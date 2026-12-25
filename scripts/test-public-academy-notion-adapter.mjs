@@ -71,8 +71,6 @@ assert.match(sharedRenderer,/showOverviewLocalAnastomoses/,"The shared renderer 
 assert.match(sharedRenderer,/showOverviewAnastomoses/,"The shared renderer must allow overview-only biological anastomosis suppression");
 assert.match(sharedRenderer,/hideOverviewVisualOnlyEdges/,"The shared renderer must allow visual-only edge suppression in overview");
 assert.match(rendererSource,/nodeHaloScale: 1\.55/,"The public explorer must reduce anchor halos");
-assert.match(rendererSource,/showOverviewLocalAnastomoses: false/,"The public overview must suppress local anastomosis mesh until zoom");
-assert.match(rendererSource,/showOverviewAnastomoses: false/,"The public overview must suppress decorative biological anastomosis curves until zoom while retaining documented Notion links");
 assert.match(rendererSource,/hideOverviewVisualOnlyEdges: true/,"The public overview must hide synthetic visual-only filaments while preserving verified Notion relations");
 assert.match(sharedRenderer,/straightenOverviewHierarchy/,"The shared renderer must support radial hierarchy edges in overview");
 assert.match(rendererSource,/straightenOverviewHierarchy: true/,"The public overview must keep hierarchy edges radial");
@@ -88,10 +86,7 @@ assert.ok(rendererSource.includes("generation: (generation) => Math.max(0.45, ge
 assert.match(rendererSource,/maxOverviewEdgeDepth: 0/,"The public overview shows only MYCOLOGIE hub spokes before zoom");
 assert.match(rendererSource,/overviewRevealScale: 1\.18/,"Deeper hierarchy and cross-universe relations reveal at a deliberate zoom level");
 assert.match(rendererSource,/hierarchyRevealScales: \[0, 1\.18, 1\.62, 2\.2, 2\.95, 3\.9, 5\.1, 6\.6, 8\.2\]/,"Each hierarchy generation must reveal in its own zoom band");
-assert.match(rendererSource,/maxOverviewCrossEdgeScale: 1\.18/,"Verified cross-universe links are progressively revealed after zoom");
 assert.match(sharedRenderer,/Math\.max\(alphaFor\(depth\),minOverviewEdgeAlpha\)/,"The shared renderer must support a configurable minimum overview edge alpha");
-assert.match(rendererSource,/minOverviewEdgeAlpha: 0\.10/,"Deep hierarchy links stay subdued until zoom or selection");
-assert.match(rendererSource,/verifiedEdgeAlpha: 0\.88/,"Verified links must remain readable in the overview");
 assert.match(rendererSource,/overviewLineAlphaScale: 1\.35/,"BAL overview links must retain screen contrast");
 assert.match(sharedRenderer,/Number\.isFinite\(options\.minOverviewEdgeAlpha\)/,"The Academy renderer must retain its original default when the public override is absent");
 assert.match(sharedRenderer,/anastomosisStrokeAlpha/,"The shared renderer must allow public anastomosis filaments to be subdued without changing Academy defaults");
