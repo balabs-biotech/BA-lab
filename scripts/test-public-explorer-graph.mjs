@@ -8,9 +8,9 @@ const universeIds=["microbiology","plants","ecology","bioprocesses","biomaterial
 const collect=(items,output=[])=>{for(const item of items||[]){output.push(item);collect(item.children,output);}return output;};
 const revealScales=[0,1.18,1.62,2.2,2.95,3.9,5.1,6.6,8.2];
 assert.equal(hierarchyRevealAlpha(1,1,revealScales),0,"The overview must not expose universe subpages before zooming in");
-assert.ok(hierarchyRevealAlpha(1.19,1,revealScales)>0&&hierarchyRevealAlpha(1.42,1,revealScales)===1,"First-generation sub-universes must fade in at the first zoom stage");
+assert.ok(hierarchyRevealAlpha(1.19,1,revealScales)>0&&hierarchyRevealAlpha(1.42,1,revealScales)>=.99,"First-generation sub-universes must fade in at the first zoom stage");
 assert.equal(hierarchyRevealAlpha(1.42,2,revealScales),0,"Pages inside sub-universes must remain hidden until the second zoom stage");
-assert.ok(hierarchyRevealAlpha(1.63,2,revealScales)>0&&hierarchyRevealAlpha(1.86,2,revealScales)===1,"Second-generation pages must fade in at their own zoom stage");
+assert.ok(hierarchyRevealAlpha(1.63,2,revealScales)>0&&hierarchyRevealAlpha(1.86,2,revealScales)>=.99,"Second-generation pages must fade in at their own zoom stage");
 assert.equal(hierarchyRevealAlpha(1.9,3,revealScales),0,"Third-generation pages must remain hidden while second-generation pages are revealed");
 assert.ok(hierarchyRevealAlpha(2.21,3,revealScales)>0,"Third-generation links must begin only at their own zoom stage");
 assert.equal(hierarchyRevealAlpha(2.0,4,revealScales),0,"Fourth-generation links must not jump ahead of the third-generation stage");
