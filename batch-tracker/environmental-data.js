@@ -473,7 +473,7 @@
       const thead=node("thead");thead.append(head);table.append(thead);
       const tbody=node("tbody");
       Object.entries(labels).forEach(([key,label])=>{
-        const dates=[...(byVariable.get(key)||[])].sort();
+        const dates=[...(byVariable.get(key)||[])].toSorted();
         const count=dates.length;
         const last=dates.length?dates[dates.length-1]:"—";
         const percent=expected>0?Math.round(count/expected*100):0;
@@ -593,7 +593,7 @@
         if(!data?.ok){satelliteMapStatus.textContent="Catalogue satellite indisponible.";return;}
         satelliteResults.append(node("p",{},data.scenes_found+" scène(s) trouvée(s) via "+catalogueSource+", couverture nuageuse maximale de 60 %."));
         if(!data.scenes?.length){satelliteMapStatus.textContent="Aucune image exploitable sur la période récente.";return;}
-        const rankedScenes=[...data.scenes].sort((a,b)=>{
+        const rankedScenes=data.scenes.toSorted((a,b)=>{
           const cloudA=Number.isFinite(a.cloud_cover_percent)?a.cloud_cover_percent:101;
           const cloudB=Number.isFinite(b.cloud_cover_percent)?b.cloud_cover_percent:101;
           const dateA=Date.parse(a.acquired_at||"")||0;

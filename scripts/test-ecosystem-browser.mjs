@@ -88,9 +88,9 @@ try {
     await page.waitForFunction(() => document.querySelector('#loading')?.hidden === true, undefined, { timeout: 30000 });
     await page.locator('#field').waitFor({ state: 'visible' });
     const navFont = await page.locator('.site-nav a').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
-    const bodyFont = await page.locator('#app .editorial-work .work-card>p').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    const bodyFont = await page.locator('#chantiers .work-card>p:not(.work-topics)').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
     assert.ok(navFont >= 12, 'Primary navigation labels must remain readable on desktop and mobile');
-    assert.ok(bodyFont >= 15, 'Research descriptions must not fall below readable body text size');
+    assert.ok(bodyFont >= 16, 'Research descriptions must use the 16px readable body text scale');
     await page.waitForFunction(() => document.querySelector('#field')?.dataset.renderer === 'pixijs-webgl', undefined, { timeout: 20000 });
     assert.equal(await page.locator('#field').getAttribute('data-universe-count'), '8');
     await page.locator('#indexToggle').click();

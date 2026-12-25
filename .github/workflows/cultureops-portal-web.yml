@@ -1,0 +1,64 @@
+name: CultureOps Portal Web Quality
+
+on:
+  pull_request:
+    paths:
+      - "index.html"
+      - "cultureops-portal.css"
+      - "cultureops-portal.mjs"
+      - "shared/bal-brand-identity.css"
+      - "brand-assets/**"
+      - "scripts/check-cultureops-portal.mjs"
+      - "scripts/test-cultureops-portal.mjs"
+      - ".github/workflows/cultureops-portal-web.yml"
+  push:
+    branches: ["main"]
+    paths:
+      - "index.html"
+      - "cultureops-portal.css"
+      - "cultureops-portal.mjs"
+      - "shared/bal-brand-identity.css"
+      - "brand-assets/**"
+      - "scripts/check-cultureops-portal.mjs"
+      - "scripts/test-cultureops-portal.mjs"
+      - ".github/workflows/cultureops-portal-web.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cultureops-portal-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portal-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Parse the portal module
+        run: node --check cultureops-portal.mjs
+      - name: Verify portal markup, CSP, locale bindings and design tokens
+        run: node scripts/check-cultureops-portal.mjs
+      - name: Install Playwright
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Serve the portal
+        run: |
+          python3 -m http.server 8788 --directory . > /tmp/cultureops-portal-http.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8788/ > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/cultureops-portal-http.log
+          exit 1
+      - name: Test portal locales, RTL, touch, keyboard and motion preferences
+        run: node scripts/test-cultureops-portal.mjs
+        env:
+          CULTUREOPS_PORTAL_URL: http://127.0.0.1:8788/

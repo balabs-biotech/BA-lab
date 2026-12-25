@@ -5,6 +5,7 @@
   --bal-navy:#071b36;
   --bal-blue-deep:#102b49;
   --bal-blue:#087eaa;
+  --bal-blue-light:#9cc5d9;
   --bal-cyan:#16a6c6;
   --bal-copper:#c58a3e;
   --bal-gold-light:#e1b86d;
@@ -16,59 +17,63 @@
 
 /* CultureOps Next portal */
 html[data-product="cultureops-portal"]{
-  --bg:var(--bal-navy)!important;
-  --panel:var(--bal-blue-deep)!important;
-  --panel2:#143655!important;
-  --ink:var(--bal-ivory)!important;
-  --muted:var(--bal-muted)!important;
-  --soft:#7890a3!important;
-  --line:var(--bal-line)!important;
-  --copper:var(--bal-copper)!important;
-  --green:var(--bal-cyan)!important;
-  --blue:var(--bal-blue)!important;
+  --bg:var(--bal-navy);
+  --panel:var(--bal-blue-deep);
+  --panel2:#143655;
+  --ink:var(--bal-ivory);
+  --muted:var(--bal-muted);
+  --soft:#91a7b8;
+  --line:var(--bal-line);
+  --copper:var(--bal-copper);
+  --green:var(--bal-cyan);
+  --blue:var(--bal-blue);
 }
 html[data-product="cultureops-portal"] body{
-  color:var(--bal-ivory)!important;
+  color:var(--bal-ivory);
   background:
     radial-gradient(ellipse at 8% 0%,rgba(8,126,170,.19),transparent 38%),
     radial-gradient(ellipse at 90% 12%,rgba(197,138,62,.11),transparent 32%),
-    linear-gradient(145deg,#071b36 0%,#0b2440 55%,#102b49 100%)!important;
+    linear-gradient(145deg,#071b36 0%,#0b2440 55%,#102b49 100%);
 }
-html[data-product="cultureops-portal"] .brand{gap:13px!important;letter-spacing:.08em!important}
+html[data-product="cultureops-portal"] .brand{gap:13px;letter-spacing:.08em}
 html[data-product="cultureops-portal"] .brand-logo{
   display:block;width:clamp(145px,18vw,190px);height:auto;max-height:58px;
   object-fit:contain;object-position:left center;
 }
-html[data-product="cultureops-portal"] .brand .slash{color:var(--bal-copper)!important}
-html[data-product="cultureops-portal"] .brand small{color:var(--bal-gold-light)!important}
-html[data-product="cultureops-portal"] header{border-color:var(--bal-line)!important}
-html[data-product="cultureops-portal"] .eyebrow{color:var(--bal-gold-light)!important}
-html[data-product="cultureops-portal"] .eyebrow:before{background:var(--bal-copper)!important}
-html[data-product="cultureops-portal"] h1 em{color:var(--bal-gold-light)!important}
+html[data-product="cultureops-portal"] .brand .slash{color:var(--bal-copper)}
+html[data-product="cultureops-portal"] .brand small{color:var(--bal-gold-light)}
+html[data-product="cultureops-portal"] header{border-color:var(--bal-line)}
+html[data-product="cultureops-portal"] .eyebrow{color:var(--bal-gold-light)}
+html[data-product="cultureops-portal"] .eyebrow:before{background:var(--bal-copper)}
+html[data-product="cultureops-portal"] h1 em{color:var(--bal-gold-light)}
 html[data-product="cultureops-portal"] .module{
-  background:linear-gradient(145deg,rgba(16,43,73,.96),rgba(7,27,54,.98) 72%)!important;
-  border-color:rgba(197,138,62,.28)!important;
+  background:linear-gradient(145deg,rgba(16,43,73,.96),rgba(7,27,54,.98) 72%);
+  border-color:rgba(197,138,62,.28);
 }
 html[data-product="cultureops-portal"] .module:hover,
 html[data-product="cultureops-portal"] .module:focus-visible{
-  background:linear-gradient(145deg,rgba(20,58,86,.98),rgba(7,27,54,.99) 72%)!important;
-  border-color:color-mix(in srgb,var(--accent) 70%,transparent)!important;
+  background:linear-gradient(145deg,rgba(20,58,86,.98),rgba(7,27,54,.99) 72%);
+  border-color:color-mix(in srgb,var(--accent) 70%,transparent);
 }
-html[data-product="cultureops-portal"] .module.green{--accent:var(--bal-cyan)!important}
-html[data-product="cultureops-portal"] .module.myco{--accent:var(--bal-copper)!important}
-html[data-product="cultureops-portal"] .module.lab{--accent:var(--bal-blue)!important}
-html[data-product="cultureops-portal"] .module p{color:#c0ced9!important}
-html[data-product="cultureops-portal"] .action{border-color:rgba(197,138,62,.24)!important}
+html[data-product="cultureops-portal"] .module.green{--accent:var(--bal-cyan)}
+html[data-product="cultureops-portal"] .module.myco{--accent:var(--bal-copper)}
+html[data-product="cultureops-portal"] .module.lab{--accent:var(--bal-blue-light)}
+html[data-product="cultureops-portal"] .module p{color:#c0ced9}
+html[data-product="cultureops-portal"] .action{border-color:rgba(197,138,62,.24)}
 html[data-product="cultureops-portal"] .glyph{
-  border-color:color-mix(in srgb,var(--accent) 42%,transparent)!important;
-  background:color-mix(in srgb,var(--accent) 9%,transparent)!important;
+  border-color:color-mix(in srgb,var(--accent) 42%,transparent);
+  background:color-mix(in srgb,var(--accent) 9%,transparent);
 }
-html[data-product="cultureops-portal"] footer{border-color:var(--bal-line)!important}
-html[data-product="cultureops-portal"] footer strong{color:var(--bal-ivory)!important}
+html[data-product="cultureops-portal"] footer{border-color:var(--bal-line)}
+html[data-product="cultureops-portal"] footer strong{color:var(--bal-ivory)}
 @media(max-width:760px){
   html[data-product="cultureops-portal"] .brand-logo{width:clamp(132px,42vw,168px);max-height:50px}
 }
 
+html[data-product="cultureops-portal"] :is(a, button, select):focus-visible {
+  outline: 2px solid var(--bal-gold-light);
+  outline-offset: 4px;
+}
 /* GreenTech — shared shell with petroleum/cyan rather than the retired sage-green UI. */
 html[data-product="greentech"]{
   --ink:var(--bal-navy)!important;
@@ -214,9 +219,9 @@ html body[data-domain="mycology"]{
   --workspace-accent-border:rgba(197,138,62,.48)!important;
 }
 html body[data-domain="laboratory"]{
-  --workspace-accent:var(--bal-blue)!important;
-  --workspace-accent-soft:rgba(8,126,170,.14)!important;
-  --workspace-accent-border:rgba(8,126,170,.52)!important;
+  --workspace-accent:var(--bal-blue-light)!important;
+  --workspace-accent-soft:rgba(156,197,217,.14)!important;
+  --workspace-accent-border:rgba(156,197,217,.52)!important;
 }
 html body[data-domain]{
   background:

@@ -47,7 +47,7 @@ const inheritedGreenTokens=['#8fa79a','#a6b9a4','#9aafa2','#9aab9c','#b8c4b8','#
 const retiredWarmTokens=['#53665d','#314e54','#14272e','#263b3b','#1a343b','#36535a','#203a40','#3a5659','#d58d61','#c18b67','#d6a087','#e0a16b','#99563f','#9ba69d'];
 assert.ok(legacyStyles.every(sheet=>retiredWarmTokens.every(token=>!sheet.toLowerCase().includes(token))),
   'Loaded site stylesheets must not retain retired green-gray and terracotta accents');
-assert.ok(html.includes('./site-base.css?v=10') && html.includes('./site-overrides.css?v=14'),
+assert.ok(html.includes('./site-base.css?v=11') && html.includes('./site-overrides.css?v=14'),
   'Palette-cleaned stylesheets must use refreshed cache versions');
 assert.ok(legacyStyles.every(sheet=>inheritedGreenTokens.every(token=>!sheet.toLowerCase().includes(token))),
   'Loaded site stylesheets must not retain the retired green-gray palette');
