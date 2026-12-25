@@ -153,7 +153,7 @@
 
 
 /* Browser-regression guard: research cards are direct children of #chantiers. */
-#app.balabs-ui > main > #chantiers.editorial-work .work-card>p:not(.work-topics){
+#app.balabs-ui #chantiers.editorial-work .work-card>p:not(.work-topics){
   font-size:16px!important;
   line-height:1.7!important;
 }
