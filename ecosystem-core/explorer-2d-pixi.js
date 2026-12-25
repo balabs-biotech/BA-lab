@@ -56,10 +56,10 @@ export async function createPixiRenderer(canvas, options = {}){
  function resize(width,height){lastWidth=width;lastHeight=height;app.renderer.resize(width,height);}
  const alphaFor=level=>{const thresholds=[0,.10,.16,.24,.4,.7,1.1],t=thresholds[Math.min(level,thresholds.length-1)];return level===0?1:clamp((cameraScale-t*.72)/(t*.42),0,1);};
  let cameraScale=1;
- function render({nodes,edges,selected,hovered=null,scale,offset,width,height,reduced,lang="fr",time=performance.now()}){
+ function render({nodes,edges,selected,hovered=null,scale,overviewScale=scale,offset,width,height,reduced,lang="fr",time=performance.now()}){
   cameraScale=scale;
   if(hierarchyRevealScaleMultipliers&&!hierarchyRevealScales&&nodes.length>=9){
-   if(hierarchyRevealBaselineScale===null&&Array.isArray(nodes)&&nodes.length>=9&&!selected)hierarchyRevealBaselineScale=scale;
+   if(hierarchyRevealBaselineScale===null&&Array.isArray(nodes)&&nodes.length>=9&&!selected)hierarchyRevealBaselineScale=overviewScale;
    hierarchyRevealScales=hierarchyRevealScaleMultipliers.map((multiplier,index)=>index===0?0:hierarchyRevealBaselineScale*multiplier);
   }
   canvas.dataset.hierarchyRevealScales=hierarchyRevealScales?JSON.stringify(hierarchyRevealScales):"[]";
