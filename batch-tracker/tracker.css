@@ -21991,7 +21991,7 @@ body[data-domain] :is(input,select,textarea,button,a):focus-visible { outline-co
   body[data-domain] #authStatus { margin:0 !important; padding:8px 10px !important; font-size:11px !important; line-height:1.35 !important; }
 }
 @media(max-width:380px) {
-  body[data-domain] #authCard { padding:12px !important; }
+  body[data-domain] #authCard { padding:10px !important; }
   body[data-domain] #authCard .auth-actions { grid-template-columns:1fr 1fr !important; gap:6px !important; }
   body[data-domain] #authCard .auth-actions button { font-size:12px !important; }
 }
