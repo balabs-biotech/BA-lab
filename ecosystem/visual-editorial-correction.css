@@ -150,3 +150,6 @@
  -webkit-mask-image:radial-gradient(ellipse 72% 68% at 50% 50%,#000 52%,rgba(0,0,0,.92) 72%,transparent 100%);
  mask-image:radial-gradient(ellipse 72% 68% at 50% 50%,#000 52%,rgba(0,0,0,.92) 72%,transparent 100%);
 }
+
+/* Keep research body copy readable after all legacy chapter-specific rules. */
+#app.balabs-ui>main .experience-page .editorial-work .work-card>p:not(.work-topics){font-size:16px!important;line-height:1.7!important}
