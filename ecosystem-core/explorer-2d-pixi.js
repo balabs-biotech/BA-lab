@@ -159,7 +159,7 @@ export async function createPixiRenderer(canvas, options = {}){
    const alpha=alphaFor(n.level);if(alpha<.015)continue;
    const sx=width/2+offset.x+n.x*scale,sy=height/2+offset.y+n.y*scale;
    if(sx < -80 || sx > width+80 || sy < 45 || sy > height+45)continue;
-   const threshold=n.level===0?0:n.level===1?.6:n.level===2?overviewRevealScale:n.level===3?2.55:4.3;
+   const threshold=hierarchyRevealScales?hierarchyRevealScales[Math.min(n.level,hierarchyRevealScales.length-1)]:(n.level===0?0:n.level===1?.6:n.level===2?overviewRevealScale:n.level===3?2.55:4.3);
    const isHubSubpage=highlightHubSubpages&&n.rootId==="mycology-center"&&n.level===1;
    const show=n.level===0||(isHubSubpage&&scale>=.68)||(alpha>.5&&scale>threshold)||lineage.has(n.id);
    if(show)candidates.push({n,alpha,priority:selected?.id===n.id?0:lineage.has(n.id)?1:n.level===0?2:isHubSubpage?2.5:3,distance:selected?Math.hypot(n.x-selected.x,n.y-selected.y):Math.hypot(n.x,n.y)});
