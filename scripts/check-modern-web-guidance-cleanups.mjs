@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(path, "utf8");
+const ecosystemHtml = read("ecosystem/index.html");
 const siteBase = read("ecosystem/site-base.css");
 const preview3d = read("ecosystem-preview/legacy-3d-preview.html");
 const editorial = read("ecosystem/editorial-refinement.css");
@@ -25,6 +26,9 @@ assert.match(editorial, /@supports \(animation-delay: calc\(sibling-index\(\) \*
   "field-image stagger must use sibling-index when supported");
 assert.match(editorial, /@supports not \(animation-delay: calc\(sibling-index\(\) \* 1s\)\)/,
   "field-image stagger must retain a fallback for browsers without sibling-index");
+assert.match(ecosystemHtml, /site-base\.css\?v=11/, "updated base stylesheet must have a fresh cache key");
+assert.match(ecosystemHtml, /editorial-refinement\.css\?v=39/, "updated editorial animation stylesheet must have a fresh cache key");
+assert.match(ecosystemHtml, /visual-editorial-correction\.css\?v=4/, "the research-card readability correction must keep its cache key");
 
 assert.doesNotMatch(tracker, /\.innerHTML\s*=\s*""\s*;/s,
   "empty DOM resets must use replaceChildren instead of the HTML parser");
