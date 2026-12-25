@@ -1,10 +1,19 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createPublicMycologyNetwork } from "../ecosystem/explorer-2d-graph.js";
+import { hierarchyRevealAlpha } from "../ecosystem-core/explorer-2d-reveal.js";
 
 const languages=["fr","en","ar","pt"];
 const universeIds=["microbiology","plants","ecology","bioprocesses","biomaterials","instrumentation","digital","physical"];
 const collect=(items,output=[])=>{for(const item of items||[]){output.push(item);collect(item.children,output);}return output;};
+const revealScales=[0,0,1.18,1.62,2.2,2.95,3.9,5.1,6.6];
+assert.equal(hierarchyRevealAlpha(1,1,revealScales),1,"First-generation universe pages must remain connected in the overview");
+assert.equal(hierarchyRevealAlpha(1.05,2,revealScales),0,"Second-generation pages must not appear before their zoom stage");
+assert.ok(hierarchyRevealAlpha(1.18,2,revealScales)>0&&hierarchyRevealAlpha(1.42,2,revealScales)===1,"Second-generation links must fade in as one distinct stage");
+assert.equal(hierarchyRevealAlpha(1.42,3,revealScales),0,"Third-generation links must remain hidden while second-generation links finish appearing");
+assert.ok(hierarchyRevealAlpha(1.62,3,revealScales)>0,"Third-generation links must begin only at their own zoom stage");
+assert.equal(hierarchyRevealAlpha(2.2,4,revealScales)>0,false,"Fourth-generation links must not jump ahead of the third-generation stage");
+
 
 for(const lang of languages){
  const manifest=JSON.parse(readFileSync(new URL(`../ecosystem/notion-tree.${lang}.json`,import.meta.url),"utf8"));
