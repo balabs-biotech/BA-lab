@@ -109,7 +109,7 @@ for(const lang of languages){
  while(queue.length){const id=queue.shift();if(connected.has(id))continue;connected.add(id);queue.push(...interterritoryAdjacency.get(id));}
  assert.equal(connected.size,8,"Eight ring bridges must connect all eight peripheral universes");
 
- assert.ok(graph.edges.filter(edge=>edge.cross&&!edge.verified&&!edge.interterritory).every(edge=>edge.localAnastomosis&&edge.a.rootId===edge.b.rootId),"Local anastomoses must remain inside their own Notion universe");
+ assert.ok(graph.edges.filter(edge=>edge.cross&&!edge.verified&&!edge.interterritory&&!edge.hubLink).every(edge=>edge.localAnastomosis&&edge.a.rootId===edge.b.rootId),"Local anastomoses must remain inside their own Notion universe; primary hub cords are a separate structural class");
  assert.equal(graph.stats.nodeCount,graph.nodes.length);
  assert.equal(graph.stats.edgeCount,graph.edges.length);
  const repeat=createPublicMycologyNetwork(manifest.domains,manifest.mycology);
