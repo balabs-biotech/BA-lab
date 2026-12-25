@@ -60,11 +60,11 @@ for (const progress of customProgressBars) {
 }
 
 
-assert.match(tracker, /track\\.setAttribute\\("aria-valuenow", String\\(Math\\.min\\(count, limit\\)\\)\\)/,
+assert.ok(tracker.includes('track.setAttribute("aria-valuenow", String(Math.min(count, limit)))'),
   "overview meters must expose the live loaded count, capped at the fetch limit, to assistive technology");
-assert.match(tracker, /progressTrack\\.setAttribute\\([\\s\\S]*?"aria-valuenow"[\\s\\S]*?String\\(percent\\)/,
+assert.ok(tracker.includes('      "aria-valuenow",\n      String(percent)'),
   "batch-stage progress must expose its current completion percentage");
-assert.match(tracker, /new MutationObserver\\(updateProgress\\)[\\s\\S]*?observe\\(stageList, \\{ childList: true \\}\\)/,
+assert.ok(tracker.includes("new MutationObserver(updateProgress)\\n    .observe(stageList, { childList: true })"),
   "batch-stage progress must refresh when its stage list is rebuilt");
 assert.match(legacyWorkspace, /id="stageProgressTrack" role="progressbar" aria-labelledby="stageProgressLabel"/,
   "batch-stage progress must have a programmatic label");
