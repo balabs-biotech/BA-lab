@@ -1,4 +1,4 @@
-    :root { --product-accent: #16a6c6; --product-accent-strong: #b0c891; --product-copper: #c58a3e; }
+    html[data-product="greentech"] { --product-accent: #16a6c6; --product-accent-strong: #8bd9e8; --product-copper: #c58a3e; }
 
 
     .assistant-import { display:grid; gap:12px; margin:18px 0; padding:16px; border:1px solid rgba(22,166,198,.3); background:rgba(8,15,17,.42); }
@@ -265,4 +265,42 @@ html[data-product="greentech"] .scene-actions :is(a, button) {
   min-height: 48px;
   align-items: center;
   font-size: 1rem;
+}
+
+
+/* First-use hierarchy: keep sign-in visible before explanatory material on compact screens. */
+@media (max-width: 1099px) {
+  html[data-product="greentech"] #main-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "overview"
+      "auth"
+      "guide"
+      "status"
+      "metrics"
+      "sites"
+      "observations"
+      "satellite"
+      "history"
+      "future"
+      "footer";
+    align-items: start;
+    row-gap: 14px;
+  }
+  html[data-product="greentech"] #main-content > .overview { grid-area: overview; }
+  html[data-product="greentech"] #main-content > .auth-panel { grid-area: auth; margin: 0; }
+  html[data-product="greentech"] #main-content > .plain-guide { grid-area: guide; margin: 0; }
+  html[data-product="greentech"] #main-content > .status-banner { grid-area: status; margin: 0; }
+  html[data-product="greentech"] #main-content > .metrics-section { grid-area: metrics; }
+  html[data-product="greentech"] #main-content > #sites { grid-area: sites; }
+  html[data-product="greentech"] #main-content > #observations { grid-area: observations; }
+  html[data-product="greentech"] #main-content > #satellite { grid-area: satellite; }
+  html[data-product="greentech"] #main-content > #history { grid-area: history; }
+  html[data-product="greentech"] #main-content > .future-workspaces { grid-area: future; }
+  html[data-product="greentech"] #main-content > .footer { grid-area: footer; }
+  html[data-product="greentech"] #main-content > .overview {
+    min-height: 0;
+    padding-block: clamp(28px, 7vw, 48px);
+  }
 }
