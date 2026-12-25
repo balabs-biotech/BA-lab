@@ -11,6 +11,7 @@ on:
       - "ecosystem/**"
       - "ecosystem-preview/**"
       - "batch-tracker/**"
+      - "store/**"
       - "scripts/test-*.mjs"
       - "scripts/verify-modern-web-guidance-report.mjs"
       - "scripts/check-modern-web-guidance-cleanups.mjs"
