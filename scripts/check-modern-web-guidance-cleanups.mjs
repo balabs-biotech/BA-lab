@@ -29,7 +29,7 @@ assert.match(editorial, /@supports not \(animation-delay: calc\(sibling-index\(\
   "field-image stagger must retain a fallback for browsers without sibling-index");
 assert.match(ecosystemHtml, /site-base\.css\?v=11/, "updated base stylesheet must have a fresh cache key");
 assert.match(ecosystemHtml, /editorial-refinement\.css\?v=39/, "updated editorial animation stylesheet must have a fresh cache key");
-assert.match(ecosystemHtml, /visual-editorial-correction\.css\?v=6/, "the research-card readability correction must keep its cache key");
+assert.match(ecosystemHtml, /visual-editorial-correction\.css\?v=7/, "the research-card readability correction must keep its cache key");
 assert.match(portalHtml, /bal-brand-identity\.css\?v=3/, "the portal must invalidate the combined brand stylesheet after app identity updates");
 
 assert.doesNotMatch(tracker, /\.innerHTML\s*=\s*""\s*;/s,
