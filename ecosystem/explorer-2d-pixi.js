@@ -25,6 +25,10 @@ export function createPixiRenderer(canvas) {
   return createSharedPixiRenderer(canvas, {
     palette: PUBLIC_PALETTE,
     lineWidths: PUBLIC_LINE_WIDTHS,
+    maxOverviewEdgeDepth: 0,
+    overviewRevealScale: 1.18,
+    hierarchyRevealScales: [0, 1.18, 1.62, 2.2, 2.95, 3.9, 5.1, 6.6, 8.2],
+    hierarchyRevealFadeSpan: 0.24,
     maxOverviewCrossEdgeScale: 1.18,
     nodeRadiusScale: 0.78,
     nodeHaloScale: 1.55,
