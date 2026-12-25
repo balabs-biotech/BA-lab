@@ -11,10 +11,12 @@ const tracker = read("batch-tracker/tracker.js");
 const environmental = read("batch-tracker/environmental-data.js");
 const activityTimeline = read("batch-tracker/mycology-activity-timeline.js");
 const explorerTest = read("scripts/test-explorer-2d.mjs");
+const greenTechHtml = read("batch-tracker/green-tech/index.html");
 const jsonImportTest = read("scripts/test-bal-json-import-ui.mjs");
 const previewIndex = read("ecosystem-preview/index.html");
 const previewExplorer = read("ecosystem-preview/explorer-2d.html");
 const legacyWorkspace = read("batch-tracker/workspace.html");
+assert.doesNotMatch(greenTechHtml, /\\\\n/, "GreenTech document must not contain literal escaped newline text between head elements");
 
 for (const [file, source] of [["ecosystem/site-base.css", siteBase], ["ecosystem-preview/legacy-3d-preview.html", preview3d]]) {
   assert.match(source, /\.work-media figcaption a\{[^}]*text-decoration:underline;[^}]*text-decoration-thickness:1px;[^}]*text-underline-offset:3px/,
