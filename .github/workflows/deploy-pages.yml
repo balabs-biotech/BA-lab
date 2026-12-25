@@ -73,7 +73,7 @@ jobs:
           test -s site/brand-assets/bal-logo-dark.png
           test -s site/brand-assets/favicon.ico
           grep -Eq 'href="../shared/product-shell.css([?]v=2)?"' site/greentech/index.html
-          grep -Eq 'href="../shared/bal-brand-identity.css[?]v=(1|2)"' site/greentech/index.html
+          grep -Eq 'href="../shared/bal-brand-identity.css[?]v=(1|2|3)"' site/greentech/index.html
           grep -q 'src="app.mjs"' site/greentech/index.html
           if grep -q 'product-overview.css?v=1' site/mycology/index.html; then
             test -s site/shared/product-overview.css
