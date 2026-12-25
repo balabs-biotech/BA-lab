@@ -7,12 +7,13 @@ const languages=["fr","en","ar","pt"];
 const universeIds=["microbiology","plants","ecology","bioprocesses","biomaterials","instrumentation","digital","physical"];
 const collect=(items,output=[])=>{for(const item of items||[]){output.push(item);collect(item.children,output);}return output;};
 const revealScales=[0,0,1.18,1.62,2.2,2.95,3.9,5.1,6.6];
-assert.equal(hierarchyRevealAlpha(1,1,revealScales),1,"First-generation universe pages must remain connected in the overview");
-assert.equal(hierarchyRevealAlpha(1.05,2,revealScales),0,"Second-generation pages must not appear before their zoom stage");
-assert.ok(hierarchyRevealAlpha(1.18,2,revealScales)>0&&hierarchyRevealAlpha(1.42,2,revealScales)===1,"Second-generation links must fade in as one distinct stage");
-assert.equal(hierarchyRevealAlpha(1.42,3,revealScales),0,"Third-generation links must remain hidden while second-generation links finish appearing");
-assert.ok(hierarchyRevealAlpha(1.62,3,revealScales)>0,"Third-generation links must begin only at their own zoom stage");
-assert.equal(hierarchyRevealAlpha(1.8,4,revealScales),0,"Fourth-generation links must not jump ahead of the third-generation stage");
+assert.equal(hierarchyRevealAlpha(1,1,revealScales),0,"The overview must not expose universe subpages before zooming in");
+assert.ok(hierarchyRevealAlpha(1.18,1,revealScales)>0&&hierarchyRevealAlpha(1.42,1,revealScales)===1,"First-generation sub-universes must fade in at the first zoom stage");
+assert.equal(hierarchyRevealAlpha(1.42,2,revealScales),0,"Pages inside sub-universes must remain hidden until the second zoom stage");
+assert.ok(hierarchyRevealAlpha(1.62,2,revealScales)>0&&hierarchyRevealAlpha(1.86,2,revealScales)===1,"Second-generation pages must fade in at their own zoom stage");
+assert.equal(hierarchyRevealAlpha(1.9,3,revealScales),0,"Third-generation pages must remain hidden while second-generation pages are revealed");
+assert.ok(hierarchyRevealAlpha(2.2,3,revealScales)>0,"Third-generation links must begin only at their own zoom stage");
+assert.equal(hierarchyRevealAlpha(2.0,4,revealScales),0,"Fourth-generation links must not jump ahead of the third-generation stage");
 
 
 for(const lang of languages){
