@@ -4,7 +4,6 @@ pub use cultureops_kernel::{
     ApplicationContext, ApplicationContextError, OrganizationId, RequestId, UserId,
 };
 
-
 /// A command or query paired with the verified context of the request that
 /// submitted it. This envelope is transport-neutral and performs no I/O.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -39,7 +38,6 @@ pub trait ApplicationHandler<C> {
 
     fn handle(&self, request: ApplicationRequest<C>) -> Result<Self::Output, Self::Error>;
 }
-
 
 #[cfg(test)]
 mod request_tests {

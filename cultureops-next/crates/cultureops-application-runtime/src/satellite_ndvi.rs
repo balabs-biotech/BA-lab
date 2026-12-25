@@ -657,7 +657,6 @@ where
     Ok(trend)
 }
 
-
 /// One downloaded four-layer AppEEARS acquisition with its independent MCD43A2 evidence.
 pub struct AuthenticatedAppeearsModisAcquisition<'a> {
     /// ISO date from the AppEEARS bundle filename (YYYY-MM-DD).
@@ -1025,7 +1024,6 @@ where
     write.commit().map_err(ModisNdviRuntimeError::Storage)?;
     Ok(result)
 }
-
 
 #[cfg(test)]
 mod tests {
