@@ -902,7 +902,7 @@
   margin:0 0 9px;font-size:clamp(19px,2vw,25px);line-height:1.15;
 }
 #app.balabs-ui > main .work-card>p:not(.work-topics){
-  font-size:13px;line-height:1.75;
+  font-size:16px;line-height:1.7;
 }
 #app.balabs-ui > main .work-card .work-topics{
   margin-top:auto;padding-top:14px;font:600 9px/1.6 ui-monospace,monospace;
