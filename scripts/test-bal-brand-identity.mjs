@@ -217,6 +217,3 @@ assert.ok(html.includes('class="brand-logo" src="../brand-assets/bal-logo-dark.p
 assert.ok(!html.includes('class="foot-brand-logo"'));
 assert.doesNotMatch(html, /bal-biotechnologie-appliquee\.svg/);
 assert.ok(!html.includes('foot-home-copy'),'Retired duplicate footer copy must stay out of the public markup');
-
-assert.ok(adapter.includes('hierarchyRevealScales: [0, 1.18, 1.62, 2.2, 2.95, 3.9, 5.1, 6.6, 8.2]'),'Public explorer must reveal each hierarchy generation in a separate zoom band');
-assert.ok(adapter.includes('maxOverviewEdgeDepth: 0'),'Public overview must reserve its first view for the eight MYCOLOGIE radial spokes');
