@@ -27,6 +27,8 @@ export function createPixiRenderer(canvas) {
     lineWidths: PUBLIC_LINE_WIDTHS,
     maxOverviewEdgeDepth: 1,
     overviewRevealScale: 1.18,
+    hierarchyRevealScales: [0, 0, 1.18, 1.62, 2.2, 2.95, 3.9, 5.1, 6.6],
+    hierarchyRevealFadeSpan: 0.24,
     maxOverviewCrossEdgeScale: 1.18,
     minOverviewEdgeAlpha: 0.10,
     verifiedEdgeAlpha: 0.88,
