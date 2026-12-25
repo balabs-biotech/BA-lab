@@ -66,6 +66,9 @@ assert.match(productOverviewCss, /\.workspace-grid\s*\{/,
   "the overview stylesheet must provide the static workspace grid layout");
 assert.match(productOverviewCss, /\.workspace-item\s*\{/,
   "the overview stylesheet must provide the static information-card layout");
+assert.match(productOverviewCss, /@media \(max-width: 680px\)/, "overview shell must have a mobile layout");
+assert.match(productOverviewCss, /@media \(prefers-reduced-motion: reduce\)/, "overview shell must respect reduced-motion preferences");
+assert.match(productOverviewCss, /font-size: 16px;/, "overview card copy must remain readable");
 assert.match(brandCss, /--workspace-accent:\s*var\(--bal-blue-light\)/,
   "Laboratory must use the contrast-safe blue accent");
 assert.match(brandCss, /html\[data-product="laboratory"\][\s\S]*?--product-accent:var\(--bal-blue-light\)/,
