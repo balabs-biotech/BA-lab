@@ -18,6 +18,8 @@ on:
       - "scripts/check-cultureops-portal.mjs"
       - "scripts/test-cultureops-portal.mjs"
       - ".github/workflows/modern-web-guidance.yml"
+      - ".github/workflows/deploy-pages.yml"
+      - ".github/workflows/deploy-greentech-pages.yml"
 
 permissions:
   contents: read
