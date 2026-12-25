@@ -8,7 +8,9 @@ on:
       - ".github/workflows/cultureops-rust.yml"
   workflow_dispatch:
   push:
-    branches: ["cultureops-next/**"]
+    branches:
+      - "cultureops-next/**"
+      - "modernize/**"
     paths:
       - "cultureops-next/**"
       - ".github/workflows/cultureops-rust-format.yml"
