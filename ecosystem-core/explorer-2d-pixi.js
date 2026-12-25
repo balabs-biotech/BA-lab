@@ -12,7 +12,9 @@ export async function createPixiRenderer(canvas, options = {}){
   generation: generation => Math.max(.45, generation === 1 ? 1.5 : generation === 2 ? 1.15 : .85)
  };
  const maxOverviewEdgeDepth = Number.isFinite(options.maxOverviewEdgeDepth) ? options.maxOverviewEdgeDepth : Infinity;
- const hierarchyRevealScales = Array.isArray(options.hierarchyRevealScales) ? options.hierarchyRevealScales : null;
+ const hierarchyRevealScaleMultipliers = Array.isArray(options.hierarchyRevealScaleMultipliers) ? options.hierarchyRevealScaleMultipliers : null;
+ let hierarchyRevealScales = Array.isArray(options.hierarchyRevealScales) ? options.hierarchyRevealScales : null;
+ let hierarchyRevealBaselineScale = null;
  const hierarchyRevealFadeSpan = Number.isFinite(options.hierarchyRevealFadeSpan) ? clamp(options.hierarchyRevealFadeSpan, .08, .5) : .24;
  const overviewRevealScale = Number.isFinite(options.overviewRevealScale) ? clamp(options.overviewRevealScale, 1.05, 1.6) : 1.3;
  const maxOverviewCrossEdgeScale = Number.isFinite(options.maxOverviewCrossEdgeScale) ? options.maxOverviewCrossEdgeScale : Infinity;
@@ -56,6 +58,10 @@ export async function createPixiRenderer(canvas, options = {}){
  let cameraScale=1;
  function render({nodes,edges,selected,hovered=null,scale,offset,width,height,reduced,lang="fr",time=performance.now()}){
   cameraScale=scale;
+  if(hierarchyRevealScaleMultipliers&&!hierarchyRevealScales){
+   if(hierarchyRevealBaselineScale===null)hierarchyRevealBaselineScale=scale;
+   hierarchyRevealScales=hierarchyRevealScaleMultipliers.map((multiplier,index)=>index===0?0:hierarchyRevealBaselineScale*multiplier);
+  }
   field.clear().rect(0,0,width,height).fill({color:theme.background});
   field.circle(width*.5,height*.48,Math.max(width,height)*.78).fill({color:theme.fieldGlow,alpha:.35});
   for(let i=0;i<110;i++){const x=(i*137.51)%width,y=(i*83.71)%height;field.circle(x,y,i%9===0?1.1:.6).fill({color:i%7===0?theme.accent:theme.stars,alpha:i%5===0?.16:.055});}
