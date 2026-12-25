@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createPublicMycologyNetwork } from "../ecosystem/explorer-2d-graph.js";
-import { hierarchyRevealAlpha } from "../ecosystem-core/explorer-2d-reveal.js";
+import { hierarchyRevealAlpha, edgeBelongsToSelectedUniverse } from "../ecosystem-core/explorer-2d-reveal.js";
 
 const languages=["fr","en","ar","pt"];
 const universeIds=["microbiology","plants","ecology","bioprocesses","biomaterials","instrumentation","digital","physical"];
@@ -14,6 +14,11 @@ assert.ok(hierarchyRevealAlpha(1.62,2,revealScales)>0&&hierarchyRevealAlpha(1.86
 assert.equal(hierarchyRevealAlpha(1.9,3,revealScales),0,"Third-generation pages must remain hidden while second-generation pages are revealed");
 assert.ok(hierarchyRevealAlpha(2.2,3,revealScales)>0,"Third-generation links must begin only at their own zoom stage");
 assert.equal(hierarchyRevealAlpha(2.0,4,revealScales),0,"Fourth-generation links must not jump ahead of the third-generation stage");
+const contextualEdge={a:{rootId:"microbiology"},b:{rootId:"plants"}};
+assert.equal(edgeBelongsToSelectedUniverse(contextualEdge,null),false,"Cross-universe links must stay hidden in the overview");
+assert.equal(edgeBelongsToSelectedUniverse(contextualEdge,{id:"microbiology",level:0}),true,"Selecting a universe must expose links touching that territory");
+assert.equal(edgeBelongsToSelectedUniverse(contextualEdge,{id:"myco-resources",level:1}),false,"Selecting an individual page must not expose the global cross-universe mesh");
+
 
 
 for(const lang of languages){
