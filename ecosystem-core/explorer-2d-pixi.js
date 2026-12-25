@@ -1,5 +1,5 @@
 import { Application, Container, Graphics, Text, TextStyle } from "pixi.js";
-import { hierarchyRevealAlpha } from "./explorer-2d-reveal.js";
+import { hierarchyRevealAlpha, edgeBelongsToSelectedUniverse } from "./explorer-2d-reveal.js";
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const PALETTE={bio:0x79a991,myco:0xb18fc2,soil:0xc19b73,lab:0x80aeb8,products:0xc88773,iot:0x7eaaa3,work:0xaa9cbb,evidence:0xb5b58d};
@@ -66,11 +66,17 @@ export async function createPixiRenderer(canvas, options = {}){
   const bezierPoint=(a,c,b,t)=>{const u=1-t;return{x:u*u*a.x+2*u*t*c.x+t*t*b.x,y:u*u*a.y+2*u*t*c.y+t*t*b.y};};
   const visibleEdgeDepths=new Set();
   for(const e of edges){
-   if(scale<overviewRevealScale&&hideOverviewVisualOnlyEdges&&e.visualOnly)continue;
-   if(scale<overviewRevealScale&&!showOverviewLocalAnastomoses&&e.localAnastomosis)continue;
-   if(scale<overviewRevealScale&&!showOverviewAnastomoses&&e.anastomosis)continue;
-   if(e.cross&&!e.hubLink&&!e.localAnastomosis&&!e.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected?.id!==e.a.id&&selected?.id!==e.b.id)continue;
-   const depth=Math.max(e.a.level,e.b.level),stagedAlpha=hierarchyRevealScales&&!e.cross?hierarchyRevealAlpha(scale,depth,hierarchyRevealScales,hierarchyRevealFadeSpan):null,alpha=stagedAlpha===null?(e.anastomosis?Math.max(alphaFor(depth),minAnastomosisAlpha):Math.max(alphaFor(depth),minOverviewEdgeAlpha)):stagedAlpha;if(alpha<.015)continue;
+   const depth=Math.max(e.a.level,e.b.level);
+   if(hierarchyRevealScales){
+    if(e.cross&&!e.hubLink&&!edgeBelongsToSelectedUniverse(e,selected?.level===0?selected:null))continue;
+    if(scale<overviewRevealScale&&hideOverviewVisualOnlyEdges&&e.visualOnly)continue;
+   }else{
+    if(scale<overviewRevealScale&&hideOverviewVisualOnlyEdges&&e.visualOnly)continue;
+    if(scale<overviewRevealScale&&!showOverviewLocalAnastomoses&&e.localAnastomosis)continue;
+    if(scale<overviewRevealScale&&!showOverviewAnastomoses&&e.anastomosis)continue;
+    if(e.cross&&!e.hubLink&&!e.localAnastomosis&&!e.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected?.id!==e.a.id&&selected?.id!==e.b.id)continue;
+   }
+   const stagedAlpha=hierarchyRevealScales&&!e.hubLink?hierarchyRevealAlpha(scale,depth,hierarchyRevealScales,hierarchyRevealFadeSpan):null,alpha=stagedAlpha===null?(e.anastomosis?Math.max(alphaFor(depth),minAnastomosisAlpha):Math.max(alphaFor(depth),minOverviewEdgeAlpha)):stagedAlpha;if(alpha<.015)continue;
    if(scale<overviewRevealScale&&depth>maxOverviewEdgeDepth&&!e.anastomosis)continue;
    visibleEdgeDepths.add(depth);
    const a=point(e.a),b=point(e.b),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
