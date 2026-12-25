@@ -59,7 +59,7 @@ export async function createPixiRenderer(canvas, options = {}){
  function render({nodes,edges,selected,hovered=null,scale,offset,width,height,reduced,lang="fr",time=performance.now()}){
   cameraScale=scale;
   if(hierarchyRevealScaleMultipliers&&!hierarchyRevealScales&&nodes.length>=9){
-   if(hierarchyRevealBaselineScale===null)hierarchyRevealBaselineScale=scale;
+   if(hierarchyRevealBaselineScale===null&&Array.isArray(nodes)&&nodes.length>=9&&!selected)hierarchyRevealBaselineScale=scale;
    hierarchyRevealScales=hierarchyRevealScaleMultipliers.map((multiplier,index)=>index===0?0:hierarchyRevealBaselineScale*multiplier);
   }
   canvas.dataset.hierarchyRevealScales=hierarchyRevealScales?JSON.stringify(hierarchyRevealScales):"[]";
