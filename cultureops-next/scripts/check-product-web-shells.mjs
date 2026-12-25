@@ -19,7 +19,7 @@ for (const product of products) {
   assert.ok(html.includes(`<title>${product.title}</title>`), `wrong title for ${product.id}`);
   assert.ok(html.includes(`data-product="${product.id}"`), `wrong product identity for ${product.id}`);
   assert.ok(html.includes(`data-domain="${product.domain}"`), `wrong domain for ${product.id}`);
-  assert.match(html, /href="icon\.svg"/);
+  assert.match(html, /href="\.\.\/brand-assets\/favicon\.ico\?v=3"/, `${product.id} must load the shared BA Labs favicon`);
   assert.match(html, /<main[ >]/);
   assert.match(html, /lang="fr"/);
   if (product.id === "greentech") {
