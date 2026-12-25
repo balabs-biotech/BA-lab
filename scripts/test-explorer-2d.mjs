@@ -132,10 +132,10 @@ try {
         return scale >= range.minimum && scale < range.maximum;
       }, { minimum, maximum }, { timeout: 12000 });
     };
-    await zoomIntoBand(1.18, 1.62);
+    await zoomIntoBand(1.20, 1.62);
     const firstZoomDepths = JSON.parse(await page.locator('#field').getAttribute('data-visible-edge-depths') || '[]');
     assert.deepEqual(firstZoomDepths, [0, 1], 'The first zoom stage must connect each universe only to its direct sub-universes');
-    await zoomIntoBand(1.62, 2.2);
+    await zoomIntoBand(1.64, 2.2);
     const secondZoomDepths = JSON.parse(await page.locator('#field').getAttribute('data-visible-edge-depths') || '[]');
     assert.deepEqual(secondZoomDepths, [0, 1, 2], 'The second zoom stage must add pages inside sub-universes without exposing deeper generations');
     const zoomDebug = await page.locator('#field').evaluate(el => ({ scale:el.dataset.scale,targetScale:el.dataset.targetScale,width:el.dataset.viewportWidth,height:el.dataset.viewportHeight,candidates:el.dataset.labelCandidateCount,live:el.dataset.labelLiveCount,roots:el.dataset.rootCandidateCount,visible:JSON.parse(el.dataset.visibleNodeIds||'[]').length,labels:JSON.parse(el.dataset.visibleNodeIds||'[]').slice(0,20) }));
