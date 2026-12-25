@@ -31,7 +31,7 @@ for (const product of products) {
     assert.doesNotMatch(html, /product-shell\.css/,
       `${product.id} must not download unused GreenTech workspace CSS`);
   }
-  assert.match(html, /href="\.\.\/shared\/bal-brand-identity\.css\?v=2"/,
+  assert.match(html, /href="\.\.\/shared\/bal-brand-identity\.css\?v=3"/,
     `official BA Labs identity stylesheet must be loaded for ${product.id}`);
   assert.match(html, /brand-lockup[^>]+width="1024" height="369"/,
     `official BA Labs lockup must reserve its intrinsic ratio for ${product.id}`);
