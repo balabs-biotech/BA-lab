@@ -8,3 +8,11 @@ export function hierarchyRevealAlpha(scale, depth, thresholds, fadeSpan = 0.24) 
   const start = Math.max(0, threshold - fadeSpan * 0.5);
   return Math.max(0, Math.min(1, (scale - start) / fadeSpan));
 }
+
+
+// Cross-territory and synthetic filaments are contextual: only a selected
+// universe root may expose links touching that territory.
+export function edgeBelongsToSelectedUniverse(edge, selected) {
+  if (!edge || !selected || selected.level !== 0 || typeof selected.id !== "string") return false;
+  return edge.a?.rootId === selected.id || edge.b?.rootId === selected.id;
+}
