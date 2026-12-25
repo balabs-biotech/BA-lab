@@ -52,20 +52,24 @@ assert.match(explorerTest, /\{ cause: error \}/,
   "explorer browser tests must preserve original error causes");
 assert.match(jsonImportTest, /structuredClone\(value\)/,
   "JSON schema tests must use native structured cloning");
-const customProgressBars = [...legacyWorkspace.matchAll(/<div\b(?=[^>]*\brole="progressbar")[^>]*>/g)].map((match) => match[0]);
-assert.equal(customProgressBars.length, 4,
-  "the legacy custom progress bars are intentionally retained until their domain-specific CSS is migrated");
-for (const progress of customProgressBars) {
-  assert.match(progress, /aria-valuemin="0"/);
-  assert.match(progress, /aria-valuemax="\d+"/);
-  assert.match(progress, /aria-valuenow="\d+"/);
+const nativeProgressBars = [...legacyWorkspace.matchAll(/<progress\\b[^>]*>/g)].map((match) => match[0]);
+assert.equal(nativeProgressBars.length, 4,
+  "all four determinate progress indicators must use native HTML progress elements");
+assert.doesNotMatch(legacyWorkspace, /<div\\b(?=[^>]*\\brole="progressbar")/,
+  "the workspace must not retain custom progressbar roles");
+for (const progress of nativeProgressBars) {
+  assert.match(progress, /\\bmax="\\d+"/);
+  assert.match(progress, /\\bvalue="\\d+"/);
 }
+assert.match(legacyWorkspace, /<progress[^>]+id="overviewCultureMeter"[^>]+aria-label=/);
+assert.match(legacyWorkspace, /<progress[^>]+id="overviewBatchMeter"[^>]+aria-label=/);
+assert.match(legacyWorkspace, /<progress[^>]+id="overviewObservationMeter"[^>]+aria-label=/);
+assert.match(legacyWorkspace, /<progress[^>]+id="stageProgressTrack"[^>]+aria-labelledby="stageProgressLabel"/);
 
-
-assert.ok(tracker.includes('track.setAttribute("aria-valuenow", String(Math.min(count, limit)))'),
-  "overview meters must expose the live loaded count, capped at the fetch limit, to assistive technology");
-assert.ok(tracker.includes('      "aria-valuenow",\n      String(percent)'),
-  "batch-stage progress must expose its current completion percentage");
+assert.ok(tracker.includes("track.value = Math.min(count, limit)"),
+  "overview meters must expose the live loaded count through the native progress value");
+assert.ok(tracker.includes("progressTrack.value = percent"),
+  "batch-stage progress must expose its current completion percentage through the native progress value");
 assert.ok(tracker.includes("new MutationObserver(updateProgress)") && tracker.includes(".observe(stageList, { childList: true })"),
   "batch-stage progress must refresh when its stage list is rebuilt");
 assert.match(legacyWorkspace, /id="stageProgressTrack" role="progressbar" aria-labelledby="stageProgressLabel"/,
