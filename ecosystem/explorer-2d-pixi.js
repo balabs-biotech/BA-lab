@@ -21,6 +21,7 @@ const PUBLIC_LINE_WIDTHS = {
 
 // The public site inherits the Academy renderer’s native hierarchy visibility.
 // Only the public palette, anchor scale and cross-universe context rules differ.
+// The Academy's level-based alpha curve controls the progressive zoom reveal.
 export function createPixiRenderer(canvas) {
   return createSharedPixiRenderer(canvas, {
     palette: PUBLIC_PALETTE,
