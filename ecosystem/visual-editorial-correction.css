@@ -152,4 +152,4 @@
 }
 
 /* Keep research body copy readable after all legacy chapter-specific rules. */
-#app.balabs-ui>main .experience-page .editorial-work .work-card>p:not(.work-topics){font-size:16px!important;line-height:1.7!important}
+#app.balabs-ui>main>#chantiers .work-card>p:not(.work-topics){font-size:16px!important;line-height:1.7!important}
