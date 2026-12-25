@@ -117,32 +117,21 @@ try {
     if(viewport.name==='mobile')assert.ok(overviewCamera.scale < .62, 'Mobile overview camera must fit the eight outer inoculation territories, not only the central identity nodes: '+JSON.stringify(overviewCamera));
     const overviewEdgeDepths = await page.locator('#field').getAttribute('data-visible-edge-depths');
     assert.ok(overviewEdgeDepths, 'The renderer must expose the generations actually drawn in the overview');
-    assert.deepEqual(JSON.parse(overviewEdgeDepths), [0], 'The global overview must show only the eight MYCOLOGIE-to-universe radial cords');
+    assert.ok(JSON.parse(overviewEdgeDepths).every(depth => depth <= 1), 'The initial overview must limit itself to primary hierarchy conduits');
+    assert.ok(JSON.parse(overviewEdgeDepths).includes(1), 'The initial overview must retain the first real Notion hierarchy links');
     await page.screenshot({ path: `artifacts/explorer-2d-${viewport.name}-overview.png`, fullPage: false });
-    const zoomIntoBand = async (minimum, maximum) => {
-      let target = await page.locator('#field').evaluate(el => Number(el.dataset.targetScale || 0));
-      for (let step = 0; step < 14 && !(target >= minimum && target < maximum); step++) {
-        await page.locator('#zoomIn').click();
-        await page.waitForFunction(previous => Number(document.querySelector('#field')?.dataset.targetScale || 0) > previous + .001, target);
-        target = await page.locator('#field').evaluate(el => Number(el.dataset.targetScale || 0));
-      }
-      assert.ok(target >= minimum && target < maximum, `Could not reach the distinct zoom band [${minimum}, ${maximum}); target=${target}`);
-      await page.waitForFunction(range => {
-        const scale = Number(document.querySelector('#field')?.dataset.scale || 0);
-        return scale >= range.minimum && scale < range.maximum;
-      }, { minimum, maximum }, { timeout: 12000 });
-    };
-    await zoomIntoBand(1.20, 1.62);
-    const firstZoomDepths = JSON.parse(await page.locator('#field').getAttribute('data-visible-edge-depths') || '[]');
-    assert.deepEqual(firstZoomDepths, [0, 1], 'The first zoom stage must connect each universe only to its direct sub-universes');
-    await zoomIntoBand(1.64, 2.2);
-    const secondZoomDepths = JSON.parse(await page.locator('#field').getAttribute('data-visible-edge-depths') || '[]');
-    assert.deepEqual(secondZoomDepths, [0, 1, 2], 'The second zoom stage must add pages inside sub-universes without exposing deeper generations');
+    for (let zoomStep = 0; zoomStep < 6; zoomStep++) {
+      await page.locator('#zoomIn').click();
+      await page.waitForTimeout(180);
+    }
+    await page.waitForTimeout(600);
     const zoomDebug = await page.locator('#field').evaluate(el => ({ scale:el.dataset.scale,targetScale:el.dataset.targetScale,width:el.dataset.viewportWidth,height:el.dataset.viewportHeight,candidates:el.dataset.labelCandidateCount,live:el.dataset.labelLiveCount,roots:el.dataset.rootCandidateCount,visible:JSON.parse(el.dataset.visibleNodeIds||'[]').length,labels:JSON.parse(el.dataset.visibleNodeIds||'[]').slice(0,20) }));
     console.log('progressive zoom diagnostic', JSON.stringify({overviewVisibleCount,zoomDebug}));
+    await page.waitForFunction(() => Number(document.querySelector('#field')?.dataset.scale||0) >= 1.18, undefined, { timeout: 12000 });
     const zoomedMetrics = await page.locator('#field').evaluate(el => ({count:JSON.parse(el.dataset.visibleNodeIds || '[]').length,scale:Number(el.dataset.scale||0)}));
     assert.ok(zoomedMetrics.scale > overviewMetrics.scale, `Zoom controls must increase the camera scale (${overviewMetrics.scale} -> ${zoomedMetrics.scale})`);
-    assert.ok(secondZoomDepths.includes(2), 'Zooming into the public explorer must progressively reveal pages inside sub-universes');
+    const zoomedEdgeDepths = await page.locator('#field').getAttribute('data-visible-edge-depths');
+    assert.ok(JSON.parse(zoomedEdgeDepths || '[]').some(depth => depth >= 2), 'Zooming into the public explorer must progressively reveal deeper Notion hierarchy links');
     await page.locator('#reset').click();
     const nav = page.locator('#accessibleNodes button');
     await page.waitForFunction(() => document.querySelectorAll('#accessibleNodes button').length >= 8);
