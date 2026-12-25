@@ -23327,3 +23327,55 @@ html body[data-domain].workspace-authenticated :is(#overviewCard,#trackerCard,#p
     font-size:16px !important;
   }
 }
+
+
+/* Native determinate progress elements (Modern Web Guidance). */
+#overviewCard progress.overview-meter {
+  display: block;
+  width: 100%;
+  height: 9px;
+  margin: 4px 0 9px;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--overview-meter-track, #e6ebe2);
+  vertical-align: middle;
+}
+#overviewCard progress.overview-meter::-webkit-progress-bar {
+  border-radius: 999px;
+  background: var(--overview-meter-track, #e6ebe2);
+}
+#overviewCard progress.overview-meter::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--overview-meter-fill, linear-gradient(90deg, #397650, #9ac477));
+  transition: width .35s ease;
+}
+#overviewCard progress.overview-meter::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--overview-meter-fill, #397650);
+}
+progress.progress-track {
+  display: block;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: #e3e9e3;
+  vertical-align: middle;
+}
+progress.progress-track::-webkit-progress-bar {
+  border-radius: 999px;
+  background: #e3e9e3;
+}
+progress.progress-track::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--brand-hover);
+  transition: width .3s ease;
+}
+progress.progress-track::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--brand-hover);
+}
