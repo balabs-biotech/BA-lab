@@ -19,27 +19,19 @@ const PUBLIC_LINE_WIDTHS = {
   generation: (generation) => Math.max(0.45, generation === 1 ? 1.5 : generation === 2 ? 1.15 : 0.85)
 };
 
-// The public site uses the shared biological renderer with its own taxonomy,
-// filament hierarchy and overview-depth settings.
+// The public site inherits the Academy renderer’s native hierarchy visibility.
+// Only the public palette, anchor scale and cross-universe context rules differ.
+// The Academy's level-based alpha curve controls the progressive zoom reveal.
 export function createPixiRenderer(canvas) {
   return createSharedPixiRenderer(canvas, {
     palette: PUBLIC_PALETTE,
     lineWidths: PUBLIC_LINE_WIDTHS,
-    maxOverviewEdgeDepth: 0,
-    overviewRevealScale: 1.18,
-    maxOverviewCrossEdgeScale: 1.18,
-    minOverviewEdgeAlpha: 0.10,
-    hierarchyRevealScales: [0, 1.18, 1.62, 2.2, 2.95, 3.9, 5.1, 6.6, 8.2],
+    hierarchyRevealScaleMultipliers: [0, 1.18, 1.48, 1.9, 2.45, 3.1, 4, 5, 6.2],
     hierarchyRevealFadeSpan: 0.24,
-    overviewLineAlphaScale: 1.35,
-    anastomosisStrokeAlpha: 0.14,
-    minAnastomosisAlpha: 0.06,
-    showOverviewLocalAnastomoses: false,
-    showOverviewAnastomoses: false,
+    maxOverviewCrossEdgeScale: 1.18,
     nodeRadiusScale: 0.78,
     nodeHaloScale: 1.55,
     hideOverviewVisualOnlyEdges: true,
-    showOverviewSecondaryTendrils: false,
     straightenOverviewHierarchy: true,
     routeRootRelationsAlongRing: false,
     routeCrossRelationsAlongRing: false,

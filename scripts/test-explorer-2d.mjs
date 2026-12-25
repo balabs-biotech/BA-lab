@@ -119,7 +119,10 @@ try {
     assert.ok(overviewEdgeDepths, 'The renderer must expose the generations actually drawn in the overview');
     assert.deepEqual(JSON.parse(overviewEdgeDepths), [0], 'The global overview must show only the eight MYCOLOGIE-to-universe radial cords');
     await page.screenshot({ path: `artifacts/explorer-2d-${viewport.name}-overview.png`, fullPage: false });
-    const zoomIntoBand = async (minimum, maximum) => {
+    const revealBaselineScale = overviewCamera.scale;
+    const zoomIntoBand = async (minimumMultiplier, maximumMultiplier) => {
+      const minimum = revealBaselineScale * minimumMultiplier;
+      const maximum = revealBaselineScale * maximumMultiplier;
       let target = await page.locator('#field').evaluate(el => Number(el.dataset.targetScale || 0));
       for (let step = 0; step < 14 && !(target >= minimum && target < maximum); step++) {
         await page.locator('#zoomIn').click();
@@ -132,10 +135,10 @@ try {
         return scale >= range.minimum && scale < range.maximum;
       }, { minimum, maximum }, { timeout: 12000 });
     };
-    await zoomIntoBand(1.20, 1.62);
+    await zoomIntoBand(1.18, 1.48);
     const firstZoomDepths = JSON.parse(await page.locator('#field').getAttribute('data-visible-edge-depths') || '[]');
-    assert.deepEqual(firstZoomDepths, [0, 1], 'The first zoom stage must connect each universe only to its direct sub-universes');
-    await zoomIntoBand(1.64, 2.2);
+    assert.deepEqual(firstZoomDepths, [0, 1], 'The first zoom stage must connect each universe only to its direct sub-universes; diagnostic='+JSON.stringify(await page.locator('#field').evaluate(el=>({scale:el.dataset.scale,targetScale:el.dataset.targetScale,baseline:el.dataset.hierarchyRevealBaselineScale,thresholds:el.dataset.hierarchyRevealScales}))) );
+    await zoomIntoBand(1.48, 1.9);
     const secondZoomDepths = JSON.parse(await page.locator('#field').getAttribute('data-visible-edge-depths') || '[]');
     assert.deepEqual(secondZoomDepths, [0, 1, 2], 'The second zoom stage must add pages inside sub-universes without exposing deeper generations');
     const zoomDebug = await page.locator('#field').evaluate(el => ({ scale:el.dataset.scale,targetScale:el.dataset.targetScale,width:el.dataset.viewportWidth,height:el.dataset.viewportHeight,candidates:el.dataset.labelCandidateCount,live:el.dataset.labelLiveCount,roots:el.dataset.rootCandidateCount,visible:JSON.parse(el.dataset.visibleNodeIds||'[]').length,labels:JSON.parse(el.dataset.visibleNodeIds||'[]').slice(0,20) }));
