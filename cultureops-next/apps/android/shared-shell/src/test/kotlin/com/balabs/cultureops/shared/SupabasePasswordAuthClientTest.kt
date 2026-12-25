@@ -2,6 +2,7 @@ package com.balabs.cultureops.shared
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.json.JSONObject
 import org.junit.Test
 
 class SupabasePasswordAuthClientTest {
@@ -21,10 +22,9 @@ class SupabasePasswordAuthClientTest {
             transport.url,
         )
         assertEquals("publishable-key", transport.apiKey)
-        assertEquals(
-            """{"email":"field@example.test","password":"correct-horse"}""",
-            transport.body,
-        )
+        val requestBody = JSONObject(requireNotNull(transport.body))
+        assertEquals("field@example.test", requestBody.getString("email"))
+        assertEquals("correct-horse", requestBody.getString("password"))
     }
 
     @Test

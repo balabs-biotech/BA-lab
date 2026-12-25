@@ -1,9 +1,11 @@
 name: CultureOps GreenTech Web
+# Validate the same feature branch on push as well as pull-request events.
 
 on:
   push:
     branches:
       - cultureops-next/rust-first
+      - "modernize/**"
     paths:
       - "cultureops-next/apps/web/greentech/**"
       - "cultureops-next/apps/web/shared/product-shell.css"

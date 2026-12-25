@@ -1,0 +1,59 @@
+name: Modern Web Guidance Scan
+
+on:
+  push:
+    branches: ["modernize/**"]
+    paths:
+      - "index.html"
+      - "cultureops-portal.css"
+      - "cultureops-portal.mjs"
+      - "shared/**"
+      - "brand-assets/**"
+      - "cultureops-next/apps/web/**"
+      - "cultureops-next/scripts/check-*.mjs"
+      - "scripts/check-cultureops-portal.mjs"
+      - "scripts/test-cultureops-portal.mjs"
+      - ".github/workflows/modern-web-guidance.yml"
+  pull_request:
+    paths:
+      - "index.html"
+      - "cultureops-portal.css"
+      - "cultureops-portal.mjs"
+      - "shared/**"
+      - "brand-assets/**"
+      - "cultureops-next/apps/web/**"
+      - "cultureops-next/scripts/check-*.mjs"
+      - "scripts/check-cultureops-portal.mjs"
+      - "scripts/test-cultureops-portal.mjs"
+      - ".github/workflows/modern-web-guidance.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  legacy-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run Modern Web Guidance legacy scan
+        id: scan
+        continue-on-error: true
+        run: |
+          set +e
+          npx -y modern-web-guidance@latest legacy-scan . --json > modern-web-guidance-report.json 2>&1
+          status=$?
+          echo "Modern Web Guidance exit code: $status"
+          head -c 20000 modern-web-guidance-report.json || true
+          exit "$status"
+      - name: Upload Modern Web Guidance report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: modern-web-guidance-report
+          path: modern-web-guidance-report.json
+          if-no-files-found: warn
+          retention-days: 7

@@ -3,7 +3,7 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, "modernize/**"]
   pull_request:
 
 # CI only checks repository contents; do not grant write permissions by default.

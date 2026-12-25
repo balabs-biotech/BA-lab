@@ -239,6 +239,9 @@ function renderSites(records) {
     actions.append(choose, coordinateToggle);
     const coordinateForm = document.createElement("form");
     coordinateForm.className = "coordinate-form";
+    coordinateForm.method = "post";
+    coordinateForm.action = "./";
+    coordinateForm.setAttribute("aria-label", i18n.t("site.confirmCoordinates"));
     coordinateForm.hidden = true;
     const latitudeLabel = el("label", "", i18n.t("site.latitude"));
     const latitudeInput = document.createElement("input");

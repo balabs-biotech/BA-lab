@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const html = readFileSync(new URL("../apps/web/greentech/index.html", import.meta.url), "utf8");
 const shellCss = readFileSync(new URL("../apps/web/shared/product-shell.css", import.meta.url), "utf8");
+const greenTechCss = readFileSync(new URL("../apps/web/greentech/greentech.css", import.meta.url), "utf8");
 const authApp = readFileSync(new URL("../apps/web/greentech/app.mjs", import.meta.url), "utf8");
 const authModule = readFileSync(new URL("../apps/web/greentech/auth.mjs", import.meta.url), "utf8");
 const dataAdapter = readFileSync(new URL("../apps/web/greentech/data.mjs", import.meta.url), "utf8");
@@ -189,7 +190,7 @@ assert.match(html, /class="app-frame"/, "GreenTech uses the new instrument-conso
 assert.match(html, /aria-label="Navigation GreenTech"/, "GreenTech navigation is explicitly labelled");
 assert.match(authApp, /function syncNavigationCurrent\([\s\S]*?setAttribute\("aria-current", "page"\)/, "the current navigation destination is exposed semantically");
 assert.match(authApp, /for \(const id of panels\)[\s\S]*?panel\.hidden = currentHash !== `#\$\{id\}`/, "only the selected primary workspace is visible at a time");
-assert.match(html, /\.workspace-panel\[hidden\]\s*\{\s*display:\s*none !important/, "hidden workspaces do not retain vertical layout space");
+assert.match(greenTechCss, /\.workspace-panel\[hidden\]\s*\{\s*display:\s*none !important/, "hidden workspaces do not retain vertical layout space");
 assert.match(authApp, /addEventListener\("hashchange", syncNavigationCurrent\)/, "navigation current state follows in-page hash changes");
 assert.match(html, /class="skip-link"[^>]*href="#main-content"[^>]*data-i18n="a11y.skipToContent"/, "keyboard users can skip directly to the main content");
 assert.match(shellCss, /\.skip-link:focus-visible[\s\S]*?outline:/, "the skip link becomes clearly visible on keyboard focus");
@@ -234,7 +235,7 @@ assert.match(authApp, /fieldNotes\.originExternal/, "field journal identifies im
 assert.match(authApp, /fieldNotes\.originManual/, "field journal identifies manually declared observations");
 assert.match(authApp, /document\.createElement\("time"\)/, "field journal dates use semantic time elements");
 assert.match(authApp, /field-note-origin--manual|field-note-origin--external/, "field journal visually distinguishes manual and external assistant provenance");
-assert.match(html, /\.field-note-origin--manual[\s\S]*?\.field-note-origin--external/, "field journal styles provenance states separately");
+assert.match(greenTechCss, /\.field-note-origin--manual[\s\S]*?\.field-note-origin--external/, "field journal styles provenance states separately");
 assert.match(authApp, /createGreenTechData\(client/, "the authenticated UI composes the Supabase data adapter");
 assert.match(dataAdapter, /from\("locations"\)/, "site register reads the canonical locations table");
 assert.match(dataAdapter, /from\("environmental_observations"\)/, "weather reads persisted environmental observations");

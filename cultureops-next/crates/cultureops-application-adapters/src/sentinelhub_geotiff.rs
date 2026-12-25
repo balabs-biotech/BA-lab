@@ -137,7 +137,11 @@ pub fn summarize_sentinelhub_ndvi_geotiff(
             }
         }
     }
-    let mean = (valid_pixels > 0).then(|| sum / valid_pixels as f64);
+    let mean = if valid_pixels > 0 {
+        Some(sum / valid_pixels as f64)
+    } else {
+        None
+    };
     Ok(SentinelHubNdviStatistics {
         metadata,
         valid_pixels,
@@ -304,5 +308,26 @@ mod tests {
             inspect_sentinelhub_ndvi_geotiff(br#"{"error":"not a TIFF"}"#),
             Err(SentinelHubGeoTiffError::InvalidTiff(_))
         ));
+    }
+    #[test]
+    fn summarizes_all_nodata_raster_without_dividing_by_zero() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("all-nodata.ndvi.tif");
+        let data = Array2::from_elem((2, 2), f32::NAN);
+        GeoTiffBuilder::new(2, 2)
+            .epsg(32631)
+            .pixel_scale(10.0, 10.0)
+            .origin(500_000.0, 4_500_000.0)
+            .write_2d(&path, data.view())
+            .unwrap();
+        let bytes = std::fs::read(path).unwrap();
+
+        let statistics = summarize_sentinelhub_ndvi_geotiff(&bytes, 2).unwrap();
+
+        assert_eq!(statistics.valid_pixels, 0);
+        assert_eq!(statistics.no_data_pixels, 4);
+        assert_eq!(statistics.minimum, None);
+        assert_eq!(statistics.maximum, None);
+        assert_eq!(statistics.mean, None);
     }
 }
