@@ -83,6 +83,7 @@ assert.match(rendererSource,/verified: 1.2/);
 assert.match(rendererSource,/cross: 1.05/,"Cross-universe filaments must remain legible at overview scale");
 assert.ok(rendererSource.includes("generation: (generation) => Math.max(0.45, generation === 1 ? 1.5 : generation === 2 ? 1.15 : 0.85)"));
 assert.doesNotMatch(rendererSource,/maxOverviewEdgeDepth:/,"The public overview must not suppress the first generations of Notion hierarchy");
+assert.doesNotMatch(rendererSource,/hierarchyRevealScales:/,"The public hierarchy must use the Academy’s native gradual level opacity");
 assert.match(sharedRenderer,/Math\.max\(alphaFor\(depth\),minOverviewEdgeAlpha\)/,"The shared renderer must support a configurable minimum overview edge alpha");
 assert.match(sharedRenderer,/Number\.isFinite\(options\.minOverviewEdgeAlpha\)/,"The Academy renderer must retain its original default when the public override is absent");
 assert.match(sharedRenderer,/anastomosisStrokeAlpha/,"The shared renderer must allow public anastomosis filaments to be subdued without changing Academy defaults");
