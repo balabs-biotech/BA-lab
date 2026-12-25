@@ -46,6 +46,12 @@ jobs:
           test -s site/shared/bal-brand-identity.css
           # Keep the portal-specific brand layer and append the shared CultureOps product identities.
           cat cultureops-source/cultureops-next/apps/web/shared/bal-brand-identity.css >> site/shared/bal-brand-identity.css
+          grep -q 'html[data-product="cultureops-portal"]' site/shared/bal-brand-identity.css
+          grep -q 'html[data-product="greentech"]' site/shared/bal-brand-identity.css
+          grep -q 'html[data-product="mycology"]' site/shared/bal-brand-identity.css
+          if grep -q 'class="brand-lockup"' site/laboratory/index.html; then
+            grep -q 'html[data-product="laboratory"]' site/shared/bal-brand-identity.css
+          fi
 
           # The BA Labs public website lives in /ecosystem, not at the repository root.
           test -s site/ecosystem/index.html
