@@ -34,6 +34,12 @@ for (const product of products) {
   const pageIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
   const missingAnchors = [...html.matchAll(/href="#([^"]+)"/g)].map((match) => match[1]).filter((id) => !pageIds.has(id));
   assert.deepEqual([...new Set(missingAnchors)], [], `all in-page links must resolve in ${product.id}`);
+  if (product.id === "mycology" || product.id === "laboratory") {
+    assert.equal((html.match(/<a class="workspace-item"/g) ?? []).length, 0,
+      `${product.id} information cards must not be dead self-links`);
+    assert.equal((html.match(/<article class="workspace-item"/g) ?? []).length, 6,
+      `${product.id} information cards must use article semantics`);
+  }
   identities.add(product.id);
 }
 assert.equal(identities.size, 3, "the three Web products must have distinct identities");
