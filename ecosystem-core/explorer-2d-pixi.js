@@ -81,7 +81,7 @@ export async function createPixiRenderer(canvas, options = {}){
     if(e.cross&&!e.hubLink&&!e.localAnastomosis&&!e.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected?.id!==e.a.id&&selected?.id!==e.b.id)continue;
    }
    const revealDepth=e.hubLink?0:(e.generation??depth),stagedAlpha=hierarchyRevealScales&&!e.hubLink?hierarchyRevealAlpha(scale,revealDepth,hierarchyRevealScales,hierarchyRevealFadeSpan):null,alpha=edgeConnectsSelectedLineage(e,lineage)?1:stagedAlpha===null?(e.anastomosis?Math.max(alphaFor(depth),minAnastomosisAlpha):Math.max(alphaFor(depth),minOverviewEdgeAlpha)):stagedAlpha;if(alpha<.015)continue;
-   if(scale<overviewRevealScale&&depth>maxOverviewEdgeDepth&&!e.anastomosis)continue;
+   if(scale<overviewRevealScale&&depth>maxOverviewEdgeDepth&&!e.anastomosis&&!edgeConnectsSelectedLineage(e,lineage))continue;
    visibleEdgeDepths.add(depth);
    const a=point(e.a),b=point(e.b),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
    const seed=(e.seed??hash(e.a.id+e.b.id))>>>0,side=(seed&1)?1:-1;
@@ -164,7 +164,7 @@ export async function createPixiRenderer(canvas, options = {}){
   const candidates=[];
 
   for(const n of nodes){
-   const stagedNodeAlpha=hierarchyRevealScales?hierarchyRevealAlpha(scale,n.level,hierarchyRevealScales,hierarchyRevealFadeSpan):null,alpha=stagedNodeAlpha===null?alphaFor(n.level):stagedNodeAlpha;if(alpha<.015)continue;
+   const stagedNodeAlpha=hierarchyRevealScales?hierarchyRevealAlpha(scale,n.level,hierarchyRevealScales,hierarchyRevealFadeSpan):null,baseNodeAlpha=stagedNodeAlpha===null?alphaFor(n.level):stagedNodeAlpha,alpha=lineage.has(n.id)?Math.max(.92,baseNodeAlpha):baseNodeAlpha;if(alpha<.015)continue;
    const sx=width/2+offset.x+n.x*scale,sy=height/2+offset.y+n.y*scale;
    if(sx < -80 || sx > width+80 || sy < 45 || sy > height+45)continue;
    const threshold=hierarchyRevealScales?hierarchyRevealScales[Math.min(n.level,hierarchyRevealScales.length-1)]:(n.level===0?0:n.level===1?.6:n.level===2?overviewRevealScale:n.level===3?2.55:4.3);
