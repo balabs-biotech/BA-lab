@@ -330,5 +330,4 @@ mod tests {
         assert_eq!(statistics.maximum, None);
         assert_eq!(statistics.mean, None);
     }
-
 }

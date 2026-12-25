@@ -39,7 +39,6 @@ pub trait ApplicationHandler<C> {
     fn handle(&self, request: ApplicationRequest<C>) -> Result<Self::Output, Self::Error>;
 }
 
-
 #[cfg(test)]
 mod request_tests {
     use super::*;
