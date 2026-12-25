@@ -91,10 +91,26 @@ try {
     if (metrics.document.height > viewport.height + 2) {
       failures.push(`${viewport.name}: explorer must not create vertical page scrolling ${JSON.stringify(metrics.document)}`);
     }
-    if (!metrics.allOverviewLabelsVisible || !metrics.geometry.visibleEdgeDepths.includes(1) || !metrics.geometry.visibleEdgeDepths.includes(2) || metrics.geometry.universes !== 8 ||
+    if (!metrics.allOverviewLabelsVisible || metrics.geometry.visibleEdgeDepths.some(depth => depth !== 0) || metrics.geometry.universes !== 8 ||
         metrics.geometry.inoculationPoints !== 8 || metrics.geometry.interterritoryAnastomoses !== 8 ||
         metrics.geometry.connected !== "true") {
-      failures.push(`${viewport.name}: the overview must retain Academy-style first and second hierarchy generations alongside the canonical Petri-sphere ${JSON.stringify(metrics.geometry)}`);
+      failures.push(`${viewport.name}: the global overview must show the MYCOLOGIE hub and eight universes without prematurely exposing descendant branches ${JSON.stringify(metrics.geometry)}`);
+    }
+
+    // Verify that descendant generations appear progressively, not all at once.
+    await page.locator("#zoomIn").click();
+    try {
+      await page.waitForFunction(() => JSON.parse(document.querySelector("#field")?.dataset.visibleEdgeDepths || "[]").includes(1), { timeout: 5000 });
+    } catch {
+      failures.push(`${viewport.name}: the first zoom step must reveal the first child generation`);
+    }
+    const firstZoomDepths = await page.evaluate(() => JSON.parse(document.querySelector("#field")?.dataset.visibleEdgeDepths || "[]"));
+    if (firstZoomDepths.includes(2)) failures.push(`${viewport.name}: the first zoom step must not reveal deeper page generations at the same time ${JSON.stringify(firstZoomDepths)}`);
+    await page.locator("#zoomIn").click();
+    try {
+      await page.waitForFunction(() => JSON.parse(document.querySelector("#field")?.dataset.visibleEdgeDepths || "[]").includes(2), { timeout: 5000 });
+    } catch {
+      failures.push(`${viewport.name}: the second zoom step must reveal pages connected to their sub-universe generation`);
     }
 
     const clicked = await page.evaluate(() => {
