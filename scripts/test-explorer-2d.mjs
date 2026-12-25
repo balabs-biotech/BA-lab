@@ -137,7 +137,7 @@ try {
     };
     await zoomIntoBand(1.18, 1.48);
     const firstZoomDepths = JSON.parse(await page.locator('#field').getAttribute('data-visible-edge-depths') || '[]');
-    assert.deepEqual(firstZoomDepths, [0, 1], 'The first zoom stage must connect each universe only to its direct sub-universes');
+    assert.deepEqual(firstZoomDepths, [0, 1], 'The first zoom stage must connect each universe only to its direct sub-universes; diagnostic='+JSON.stringify(await page.locator('#field').evaluate(el=>({scale:el.dataset.scale,targetScale:el.dataset.targetScale,baseline:el.dataset.hierarchyRevealBaselineScale,thresholds:el.dataset.hierarchyRevealScales}))) );
     await zoomIntoBand(1.48, 1.9);
     const secondZoomDepths = JSON.parse(await page.locator('#field').getAttribute('data-visible-edge-depths') || '[]');
     assert.deepEqual(secondZoomDepths, [0, 1, 2], 'The second zoom stage must add pages inside sub-universes without exposing deeper generations');
