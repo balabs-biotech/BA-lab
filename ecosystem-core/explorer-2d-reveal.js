@@ -5,7 +5,7 @@ export function hierarchyRevealAlpha(scale, depth, thresholds, fadeSpan = 0.24) 
   const threshold = thresholds[Math.min(depth, thresholds.length - 1)];
   if (!Number.isFinite(threshold)) return 0;
   if (depth === 0 || threshold <= 0) return 1;
-  const start = Math.max(0, threshold - fadeSpan * 0.5);
+  const start = Math.max(0, threshold);
   return Math.max(0, Math.min(1, (scale - start) / fadeSpan));
 }
 
