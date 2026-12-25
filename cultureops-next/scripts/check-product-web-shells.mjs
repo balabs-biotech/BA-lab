@@ -22,8 +22,15 @@ for (const product of products) {
   assert.match(html, /href="icon\.svg"/);
   assert.match(html, /<main[ >]/);
   assert.match(html, /lang="fr"/);
-  assert.match(html, /href="\.\.\/shared\/product-shell\.css\?v=2"/,
-    `shared shell stylesheet must be cache-busted for ${product.id}`);
+  if (product.id === "greentech") {
+    assert.match(html, /href="\.\.\/shared\/product-shell\.css\?v=2"/,
+      "GreenTech must load its authenticated workspace shell");
+  } else {
+    assert.match(html, /href="\.\.\/shared\/product-overview\.css\?v=1"/,
+      `${product.id} must load the lightweight overview shell, not the GreenTech workspace shell`);
+    assert.doesNotMatch(html, /product-shell\.css/,
+      `${product.id} must not download unused GreenTech workspace CSS`);
+  }
   assert.match(html, /href="\.\.\/shared\/bal-brand-identity\.css\?v=2"/,
     `official BA Labs identity stylesheet must be loaded for ${product.id}`);
   assert.match(html, /brand-lockup[^>]+width="1024" height="369"/,
@@ -52,8 +59,13 @@ for (const token of ["--ink:", "--graphite:", "--copper:", "--patinated-gold:", 
 }
 const brandStylePath = new URL("web/shared/bal-brand-identity.css", root);
 const brandCss = readFileSync(brandStylePath, "utf8");
+const productOverviewCss = readFileSync(new URL("web/shared/product-overview.css", root), "utf8");
 assert.match(brandCss, /--bal-blue-light:\s*#9cc5d9/i,
   "the shared brand must provide a readable blue accent for small text");
+assert.match(productOverviewCss, /\.workspace-grid\\s*\\{/,
+  "the overview stylesheet must provide the static workspace grid layout");
+assert.match(productOverviewCss, /\.workspace-item\\s*\\{/,
+  "the overview stylesheet must provide the static information-card layout");
 assert.match(brandCss, /--workspace-accent:\s*var\(--bal-blue-light\)/,
   "Laboratory must use the contrast-safe blue accent");
 assert.match(brandCss, /html\[data-product="laboratory"\][\s\S]*?--product-accent:var\(--bal-blue-light\)/,
