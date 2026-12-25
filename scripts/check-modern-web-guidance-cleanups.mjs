@@ -59,6 +59,16 @@ for (const progress of customProgressBars) {
   assert.match(progress, /aria-valuenow="\d+"/);
 }
 
+
+assert.match(tracker, /track\\.setAttribute\\("aria-valuenow", String\\(Math\\.min\\(count, limit\\)\\)\\)/,
+  "overview meters must expose the live loaded count, capped at the fetch limit, to assistive technology");
+assert.match(tracker, /progressTrack\\.setAttribute\\([\\s\\S]*?"aria-valuenow"[\\s\\S]*?String\\(percent\\)/,
+  "batch-stage progress must expose its current completion percentage");
+assert.match(tracker, /new MutationObserver\\(updateProgress\\)[\\s\\S]*?observe\\(stageList, \\{ childList: true \\}\\)/,
+  "batch-stage progress must refresh when its stage list is rebuilt");
+assert.match(legacyWorkspace, /id="stageProgressTrack" role="progressbar" aria-labelledby="stageProgressLabel"/,
+  "batch-stage progress must have a programmatic label");
+
 for (const [file, source] of [["ecosystem-preview/index.html", previewIndex], ["ecosystem-preview/explorer-2d.html", previewExplorer]]) {
   assert.match(source, /daisyui@5\.8\.1\/daisyui\.css[^>]+integrity="sha256-[^"]+"/,
     `${file} must pin DaisyUI with Subresource Integrity`);
