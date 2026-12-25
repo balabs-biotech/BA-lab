@@ -62,6 +62,8 @@ export async function createPixiRenderer(canvas, options = {}){
    if(hierarchyRevealBaselineScale===null)hierarchyRevealBaselineScale=scale;
    hierarchyRevealScales=hierarchyRevealScaleMultipliers.map((multiplier,index)=>index===0?0:hierarchyRevealBaselineScale*multiplier);
   }
+  canvas.dataset.hierarchyRevealScales=hierarchyRevealScales?JSON.stringify(hierarchyRevealScales):"[]";
+  canvas.dataset.hierarchyRevealBaselineScale=String(hierarchyRevealBaselineScale??"");
   field.clear().rect(0,0,width,height).fill({color:theme.background});
   field.circle(width*.5,height*.48,Math.max(width,height)*.78).fill({color:theme.fieldGlow,alpha:.35});
   for(let i=0;i<110;i++){const x=(i*137.51)%width,y=(i*83.71)%height;field.circle(x,y,i%9===0?1.1:.6).fill({color:i%7===0?theme.accent:theme.stars,alpha:i%5===0?.16:.055});}
