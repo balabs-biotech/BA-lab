@@ -13,6 +13,7 @@ on:
       - "batch-tracker/**"
       - "scripts/test-*.mjs"
       - "scripts/verify-modern-web-guidance-report.mjs"
+      - "scripts/check-modern-web-guidance-cleanups.mjs"
       - "cultureops-next/apps/web/**"
       - "cultureops-next/scripts/check-*.mjs"
       - "scripts/check-cultureops-portal.mjs"
