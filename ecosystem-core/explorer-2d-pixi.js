@@ -66,7 +66,7 @@ export async function createPixiRenderer(canvas, options = {}){
    if(scale<overviewRevealScale&&hideOverviewVisualOnlyEdges&&e.visualOnly)continue;
    if(scale<overviewRevealScale&&!showOverviewLocalAnastomoses&&e.localAnastomosis)continue;
    if(scale<overviewRevealScale&&!showOverviewAnastomoses&&e.anastomosis)continue;
-   if(e.cross&&!e.localAnastomosis&&!e.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected?.id!==e.a.id&&selected?.id!==e.b.id)continue;
+   if(e.cross&&!e.hubLink&&!e.localAnastomosis&&!e.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected?.id!==e.a.id&&selected?.id!==e.b.id)continue;
    const depth=Math.max(e.a.level,e.b.level),alpha=e.anastomosis?Math.max(alphaFor(depth),minAnastomosisAlpha):Math.max(alphaFor(depth),minOverviewEdgeAlpha);if(alpha<.015)continue;
    if(scale<overviewRevealScale&&depth>maxOverviewEdgeDepth&&!e.anastomosis)continue;
    visibleEdgeDepths.add(depth);
@@ -100,8 +100,8 @@ export async function createPixiRenderer(canvas, options = {}){
    };
    const generation=e.generation??e.depth??Math.max(e.a.level,e.b.level),color=palette[e.a.colorKey||e.a.rootId]||0x91a99b,hot=!!hovered&&(e.a.id===hovered.id||e.b.id===hovered.id),widthBase=(e.localAnastomosis?lineWidths.generation(generation):e.anastomosis?.78:e.hubLink?lineWidths.hub:e.primaryHypha?lineWidths.primary:e.verified?lineWidths.verified:e.cross?lineWidths.cross:lineWidths.generation(generation))*(hot?1.55:1)*(scale<overviewRevealScale?Math.max(1,1.15/scale):1);
    const terminalTip=!e.cross&&terminalIds.has(e.b.id);
-   const strokeColor=hot?theme.text:e.verified?(e.basis==="notion-link"?theme.accent:theme.contentLink):e.anastomosis?color:e.localAnastomosis?color:e.cross?0xb96b4d:color;
-   const baseStrokeAlpha=hot?Math.max(.88,alpha):e.anastomosis?alpha*anastomosisStrokeAlpha:e.localAnastomosis?alpha*(depth>=3?.42:depth===2?.62:.78):alpha*(e.verified?verifiedEdgeAlpha:e.cross?.52:depth>=3?.62:depth===2?.78:.92);const strokeAlpha=scale<overviewRevealScale?Math.min(1,baseStrokeAlpha*overviewLineAlphaScale):baseStrokeAlpha;
+   const strokeColor=hot?theme.text:e.hubLink?(palette[e.a.colorKey||e.a.rootId]||theme.accent):e.verified?(e.basis==="notion-link"?theme.accent:theme.contentLink):e.anastomosis?color:e.localAnastomosis?color:e.cross?0xb96b4d:color;
+   const baseStrokeAlpha=hot?Math.max(.88,alpha):e.hubLink?Math.max(.82,alpha):e.anastomosis?alpha*anastomosisStrokeAlpha:e.localAnastomosis?alpha*(depth>=3?.42:depth===2?.62:.78):alpha*(e.verified?verifiedEdgeAlpha:e.cross?.52:depth>=3?.62:depth===2?.78:.92);const strokeAlpha=scale<overviewRevealScale?Math.min(1,baseStrokeAlpha*overviewLineAlphaScale):baseStrokeAlpha;
    if(hot)drawCurve(filaments,{color:theme.accent,alpha:.16,width:widthBase*4.2,cap:"round"});
    if(e.anastomosis)drawCurve(filaments,{color,alpha:alpha*.10,width:widthBase*2.5,cap:"round"});
    if(terminalTip){
