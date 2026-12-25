@@ -98,7 +98,16 @@ const organismNodes=publicSpace.nodes.filter(node=>node.rootId==="mycology-cente
 assert.ok(organismNodes.length>=20,"The mycology orbit must include the complete set of organism and species pages");
 const organismRadii=organismNodes.map(node=>Math.hypot(node.x,node.y));
 assert.ok(organismRadii.every(radius=>Math.abs(radius-organismRadii[0])<1e-6),"Every mycology organism/species page must share one common orbit regardless of Notion depth");
-assert.equal(publicSpace.edges.filter(edge=>edge.hubLink&&edge.primaryHypha).length,0,"The public graph must not fabricate eight MYCO-to-universe spokes");
+const hubSpokes = publicSpace.edges.filter(edge => edge.hubLink && edge.primaryHypha);
+assert.equal(hubSpokes.length, 8, "The overview must contain one explicit MYCOLOGIE-to-universe primary cord for each satellite");
+for (const universe of publicManifest.domains) {
+ const spoke = hubSpokes.find(edge => edge.a.id === "mycology-center" && edge.b.id === universe.id);
+ assert.ok(spoke, "MYCOLOGIE must have a direct visible primary cord to " + universe.title);
+ assert.equal(spoke.depth, 0);
+ assert.equal(spoke.generation, 1);
+ assert.ok(spoke.cross && !spoke.verified && !spoke.visualOnly,
+  "Primary hub cords are visual hierarchy, not fabricated Notion relations");
+}
 assert.ok(publicSpace.stats.localAnastomoses>0,"The public graph must retain Academy biological anastomoses");
 assert.ok(publicSpace.edges.some(edge=>edge.cross&&!edge.verified&&edge.localAnastomosis&&edge.a.rootId===edge.b.rootId),"Local anastomoses must remain intra-universe and distinct from documented Notion links");
 assert.ok(publicSpace.edges.some(edge=>edge.fractal&&edge.generation>=1));

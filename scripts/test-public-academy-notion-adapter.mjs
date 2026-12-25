@@ -36,7 +36,9 @@ for(const lang of ["fr","en","ar","pt"]){
  assert.equal(graph.byId.get("myco-resources").data.children.length,4);
  assert.equal(graph.byId.get("myco-oyster").data.children.length,13);
  assert.equal(graph.byId.get("myco-other").data.children.length,10);
- assert.equal(graph.edges.filter(edge=>edge.hubLink).length,0,"The public explorer must follow the public no-spoke morphology");
+ const hubSpokes=graph.edges.filter(edge=>edge.hubLink&&edge.primaryHypha);
+ assert.equal(hubSpokes.length,8,"The public overview must retain eight direct MYCOLOGIE radial cords");
+ assert.ok(universeRoots.every(root=>hubSpokes.some(edge=>edge.a.id==="mycology-center"&&edge.b.id===root.id)),"Each universe root must receive one primary cord from MYCOLOGIE");
  const localLinks=graph.edges.filter(edge=>edge.localAnastomosis);
  assert.ok(localLinks.every(edge=>edge.a.parent===edge.b.parent&&edge.a.level===edge.b.level&&graph.byId.get(edge.parentId)?.level<=1),`${lang}: local anastomoses must be restrained sibling links, not a cross-level mesh`);
  assert.ok(new Set(localLinks.map(edge=>edge.parentId)).size===localLinks.length,`${lang}: no parent may receive more than one local anastomosis`);
@@ -105,6 +107,6 @@ assert.match(rendererSource,/routeCrossRelationsAlongRing: false/,"The public ov
 assert.match(explorerSource,/canvas\.dataset\.geometryEngine="public-petri-sphere-vern-pixi"/);
 assert.match(explorerSource,/canvas\.dataset\.lang=lang/);
 assert.match(sharedRenderer,/"mycology-center":"MYCOLOGIE"/);
-assert.match(sharedRenderer,/e\.cross&&!e\.localAnastomosis&&!e\.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected\?\.id!==e\.a\.id&&selected\?\.id!==e\.b\.id/,"The shared renderer retains a configurable cross-link zoom gate; the public adapter reveals cross-universe links progressively at its zoom threshold");
+assert.match(sharedRenderer,/e\.cross&&!e\.hubLink&&!e\.localAnastomosis&&!e\.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected\?\.id!==e\.a\.id&&selected\?\.id!==e\.b\.id/,"The shared renderer retains a configurable cross-link zoom gate while exempting primary MYCOLOGIE radial cords from overview suppression");
 assert.match(readFileSync(new URL("../ecosystem/explorer-2d.js",import.meta.url),"utf8"),/canvas\.dataset\.lang=lang/);
 console.log("✓ shared biological engine delegation and lineage thickness contract");

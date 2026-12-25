@@ -213,11 +213,26 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
     if (edge.generation === 1 && !edge.localAnastomosis) edge.primaryHypha = true;
   }
 
-  // Keep the eight universe roots as independent Notion siblings.
-  // The public morphology deliberately has no artificial MYCOLOGIE spokes:
-  // the peripheral territories are joined by terminal hyphal anastomoses.
+  // Keep the eight universe roots as independent Notion siblings, while
+  // drawing explicit visual-only primary cords from the MYCOLOGIE core.
+  // These are structural navigation filaments, never Notion parent/relation data.
   universes.forEach((universe) => {
-    if (!byId.has(universe.id)) throw new Error("Missing canonical universe node: " + universe.id);
+    const target = byId.get(universe.id);
+    if (!target) throw new Error("Missing canonical universe node: " + universe.id);
+    edges.push({
+      a: center,
+      b: target,
+      depth: 0,
+      generation: 1,
+      cross: true,
+      hubLink: true,
+      primaryHypha: true,
+      visualOnly: false,
+      verified: false,
+      basis: "hierarchy",
+      label: "Axe radial MYCOLOGIE → " + universe.title,
+      seed: hash("mycology-hub-spoke|" + universe.id)
+    });
   });
 
   const relationIndex = new Map();
