@@ -94,7 +94,7 @@ assert.match(rendererSource,/anastomosisStrokeAlpha: 0\.14/,"The public overview
 assert.match(sharedRenderer,/overviewLineAlphaScale/,"The shared renderer must support an opt-in line contrast scale without changing Academy defaults");
 assert.match(sharedRenderer,/Math\.max\(1,1\.15\/scale\)/,"Overview filament widths must compensate for camera fit so links retain readable screen thickness");
 assert.match(sharedRenderer,/routeRootRelationsAlongRing&&e\.verified&&e\.a\.level===0&&e\.b\.level===0/,"Public verified universe relations must follow the outside of the Petri-sphere, not cut through its centre");
-assert.match(rendererSource,/verifiedEdgeAlpha: 0\.88/,"Public evidence links must remain visible but subdued in the global overview");
+assert.match(rendererSource,/minOverviewEdgeAlpha: 0\.10/,"Public evidence links must retain the subdued overview contrast configured for the public renderer");
 assert.match(rendererSource,/maxOverviewCrossEdgeScale: 1\.18/,"The public overview defers cross-universe links until zoom");
 assert.match(rendererSource,/overviewLineAlphaScale: 1\.35/,"The public overview must keep filament contrast restrained");
 assert.match(rendererSource,/routeRootRelationsAlongRing: false/,"The public overview keeps root relations direct instead of drawing perimeter arcs");
