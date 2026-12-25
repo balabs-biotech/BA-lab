@@ -1,4 +1,5 @@
 import { Application, Container, Graphics, Text, TextStyle } from "pixi.js";
+import { hierarchyRevealAlpha, edgeBelongsToSelectedUniverse, buildSelectedLineage, edgeConnectsSelectedLineage } from "./explorer-2d-reveal.js";
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const PALETTE={bio:0x79a991,myco:0xb18fc2,soil:0xc19b73,lab:0x80aeb8,products:0xc88773,iot:0x7eaaa3,work:0xaa9cbb,evidence:0xb5b58d};
@@ -11,6 +12,8 @@ export async function createPixiRenderer(canvas, options = {}){
   generation: generation => Math.max(.45, generation === 1 ? 1.5 : generation === 2 ? 1.15 : .85)
  };
  const maxOverviewEdgeDepth = Number.isFinite(options.maxOverviewEdgeDepth) ? options.maxOverviewEdgeDepth : Infinity;
+ const hierarchyRevealScales = Array.isArray(options.hierarchyRevealScales) ? options.hierarchyRevealScales : null;
+ const hierarchyRevealFadeSpan = Number.isFinite(options.hierarchyRevealFadeSpan) ? clamp(options.hierarchyRevealFadeSpan, .08, .5) : .24;
  const overviewRevealScale = Number.isFinite(options.overviewRevealScale) ? clamp(options.overviewRevealScale, 1.05, 1.6) : 1.3;
  const maxOverviewCrossEdgeScale = Number.isFinite(options.maxOverviewCrossEdgeScale) ? options.maxOverviewCrossEdgeScale : Infinity;
  const minOverviewEdgeAlpha = Number.isFinite(options.minOverviewEdgeAlpha) ? clamp(options.minOverviewEdgeAlpha, 0, 1) : 0;
@@ -58,17 +61,27 @@ export async function createPixiRenderer(canvas, options = {}){
   for(let i=0;i<110;i++){const x=(i*137.51)%width,y=(i*83.71)%height;field.circle(x,y,i%9===0?1.1:.6).fill({color:i%7===0?theme.accent:theme.stars,alpha:i%5===0?.16:.055});}
   filaments.clear();junctions.clear();
   const point=n=>({x:n.x,y:n.y});
+  const byId=new Map(nodes.map(n=>[n.id,n]));
+  const lineage=buildSelectedLineage(selected,byId);
   const branchParents=new Set(edges.filter(e=>!e.cross).map(e=>e.a.id));
   const terminalIds=new Set(nodes.filter(n=>n.level>0&&!branchParents.has(n.id)).map(n=>n.id));
   const bezierPoint=(a,c,b,t)=>{const u=1-t;return{x:u*u*a.x+2*u*t*c.x+t*t*b.x,y:u*u*a.y+2*u*t*c.y+t*t*b.y};};
   const visibleEdgeDepths=new Set();
   for(const e of edges){
-   if(scale<overviewRevealScale&&hideOverviewVisualOnlyEdges&&e.visualOnly)continue;
-   if(scale<overviewRevealScale&&!showOverviewLocalAnastomoses&&e.localAnastomosis)continue;
-   if(scale<overviewRevealScale&&!showOverviewAnastomoses&&e.anastomosis)continue;
-   if(e.cross&&!e.hubLink&&!e.localAnastomosis&&!e.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected?.id!==e.a.id&&selected?.id!==e.b.id)continue;
-   const depth=Math.max(e.a.level,e.b.level),alpha=e.anastomosis?Math.max(alphaFor(depth),minAnastomosisAlpha):Math.max(alphaFor(depth),minOverviewEdgeAlpha);if(alpha<.015)continue;
-   if(scale<overviewRevealScale&&depth>maxOverviewEdgeDepth&&!e.anastomosis)continue;
+   const depth=Math.max(e.a.level,e.b.level);
+   if(hierarchyRevealScales){
+    if(scale<overviewRevealScale&&!showOverviewLocalAnastomoses&&e.localAnastomosis)continue;
+    if(scale<overviewRevealScale&&!showOverviewAnastomoses&&e.anastomosis)continue;
+    if(e.cross&&!e.hubLink&&!edgeBelongsToSelectedUniverse(e,selected?.level===0?selected:null))continue;
+    if(scale<overviewRevealScale&&hideOverviewVisualOnlyEdges&&e.visualOnly)continue;
+   }else{
+    if(scale<overviewRevealScale&&hideOverviewVisualOnlyEdges&&e.visualOnly)continue;
+    if(scale<overviewRevealScale&&!showOverviewLocalAnastomoses&&e.localAnastomosis)continue;
+    if(scale<overviewRevealScale&&!showOverviewAnastomoses&&e.anastomosis)continue;
+    if(e.cross&&!e.hubLink&&!e.localAnastomosis&&!e.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected?.id!==e.a.id&&selected?.id!==e.b.id)continue;
+   }
+   const revealDepth=e.hubLink?0:(e.generation??depth),stagedAlpha=hierarchyRevealScales&&!e.hubLink?hierarchyRevealAlpha(scale,revealDepth,hierarchyRevealScales,hierarchyRevealFadeSpan):null,alpha=edgeConnectsSelectedLineage(e,lineage)?1:stagedAlpha===null?(e.anastomosis?Math.max(alphaFor(depth),minAnastomosisAlpha):Math.max(alphaFor(depth),minOverviewEdgeAlpha)):stagedAlpha;if(alpha<.015)continue;
+   if(scale<overviewRevealScale&&depth>maxOverviewEdgeDepth&&!e.anastomosis&&!edgeConnectsSelectedLineage(e,lineage))continue;
    visibleEdgeDepths.add(depth);
    const a=point(e.a),b=point(e.b),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
    const seed=(e.seed??hash(e.a.id+e.b.id))>>>0,side=(seed&1)?1:-1;
@@ -124,7 +137,7 @@ export async function createPixiRenderer(canvas, options = {}){
    if(!reduced&&!e.cross&&alpha>.2){const particleCount=depth<=2&&len>150?3:depth<=2&&len>72?2:1;for(let particle=0;particle<particleCount;particle++){const phase=time*.00012+(seed%100)*.013+particle/particleCount,q=(phase*(depth===1?.7:.48))%1,u=1-q,x=u*u*a.x+2*u*q*cx+q*q*b.x,y=u*u*a.y+2*u*q*cy+q*q*b.y;filaments.circle(x,y,Math.max(.8,1.2*scale**.15)).fill({color:0xdce5d9,alpha:particleCount===1?.82:.68});}}
   }
   for(const n of nodes){
-   const alpha=alphaFor(n.level);if(alpha<.015)continue;
+   const stagedNodeAlpha=hierarchyRevealScales?hierarchyRevealAlpha(scale,n.level,hierarchyRevealScales,hierarchyRevealFadeSpan):null,alpha=lineage.has(n.id)?1:stagedNodeAlpha===null?alphaFor(n.level):stagedNodeAlpha;if(alpha<.015)continue;
    const r=Math.max(1.1,n.r*nodeRadiusScale),color=PALETTE[n.colorKey||n.rootId]||0xd1d0c5,seed=hash(n.id),lobes=n.level===0?11:n.level===1?7:5;
    if(n.level<=1&&nodeHaloScale>0)junctions.circle(n.x,n.y,r*nodeHaloScale).fill({color,alpha:alpha*.07});
    const polygon=[];for(let k=0;k<lobes;k++){const a=k/lobes*Math.PI*2,v=.78+(((seed>>>((k%4)*5))&31)/31)*.42;polygon.push(n.x+Math.cos(a)*r*v,n.y+Math.sin(a)*r*v);}
@@ -149,14 +162,12 @@ export async function createPixiRenderer(canvas, options = {}){
    pt:{"mycology-center":"MICOLOGIA",microbiology:"MICROBIOLOGIA",plants:"PLANTAS",ecology:"ECOLOGIA",bioprocesses:"BIOPROCESSOS",biomaterials:"BIOMATERIAIS",instrumentation:"INSTRUMENTAÇÃO",digital:"DIGITAL",physical:"FÍSICA"}
   };
   const candidates=[];
-  const byId=new Map(nodes.map(n=>[n.id,n]));
-  const lineage=new Set();let ancestor=selected;
-  while(ancestor){lineage.add(ancestor.id);ancestor=ancestor.parent?byId.get(ancestor.parent):null;}
+
   for(const n of nodes){
-   const alpha=alphaFor(n.level);if(alpha<.015)continue;
+   const stagedNodeAlpha=hierarchyRevealScales?hierarchyRevealAlpha(scale,n.level,hierarchyRevealScales,hierarchyRevealFadeSpan):null,baseNodeAlpha=stagedNodeAlpha===null?alphaFor(n.level):stagedNodeAlpha,alpha=lineage.has(n.id)?Math.max(.92,baseNodeAlpha):baseNodeAlpha;if(alpha<.015)continue;
    const sx=width/2+offset.x+n.x*scale,sy=height/2+offset.y+n.y*scale;
    if(sx < -80 || sx > width+80 || sy < 45 || sy > height+45)continue;
-   const threshold=n.level===0?0:n.level===1?.6:n.level===2?overviewRevealScale:n.level===3?2.55:4.3;
+   const threshold=hierarchyRevealScales?hierarchyRevealScales[Math.min(n.level,hierarchyRevealScales.length-1)]:(n.level===0?0:n.level===1?.6:n.level===2?overviewRevealScale:n.level===3?2.55:4.3);
    const isHubSubpage=highlightHubSubpages&&n.rootId==="mycology-center"&&n.level===1;
    const show=n.level===0||(isHubSubpage&&scale>=.68)||(alpha>.5&&scale>threshold)||lineage.has(n.id);
    if(show)candidates.push({n,alpha,priority:selected?.id===n.id?0:lineage.has(n.id)?1:n.level===0?2:isHubSubpage?2.5:3,distance:selected?Math.hypot(n.x-selected.x,n.y-selected.y):Math.hypot(n.x,n.y)});

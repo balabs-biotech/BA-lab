@@ -1,10 +1,32 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createPublicMycologyNetwork } from "../ecosystem/explorer-2d-graph.js";
+import { hierarchyRevealAlpha, edgeBelongsToSelectedUniverse, buildSelectedLineage, edgeConnectsSelectedLineage } from "../ecosystem-core/explorer-2d-reveal.js";
 
 const languages=["fr","en","ar","pt"];
 const universeIds=["microbiology","plants","ecology","bioprocesses","biomaterials","instrumentation","digital","physical"];
 const collect=(items,output=[])=>{for(const item of items||[]){output.push(item);collect(item.children,output);}return output;};
+const revealScales=[0,1.18,1.62,2.2,2.95,3.9,5.1,6.6,8.2];
+assert.equal(hierarchyRevealAlpha(1,1,revealScales),0,"The overview must not expose universe subpages before zooming in");
+assert.ok(hierarchyRevealAlpha(1.19,1,revealScales)>0&&hierarchyRevealAlpha(1.42,1,revealScales)>=.99,"First-generation sub-universes must fade in at the first zoom stage");
+assert.equal(hierarchyRevealAlpha(1.42,2,revealScales),0,"Pages inside sub-universes must remain hidden until the second zoom stage");
+assert.ok(hierarchyRevealAlpha(1.63,2,revealScales)>0&&hierarchyRevealAlpha(1.86,2,revealScales)>=.99,"Second-generation pages must fade in at their own zoom stage");
+assert.equal(hierarchyRevealAlpha(1.9,3,revealScales),0,"Third-generation pages must remain hidden while second-generation pages are revealed");
+assert.ok(hierarchyRevealAlpha(2.21,3,revealScales)>0,"Third-generation links must begin only at their own zoom stage");
+assert.equal(hierarchyRevealAlpha(2.0,4,revealScales),0,"Fourth-generation links must not jump ahead of the third-generation stage");
+const contextualEdge={a:{rootId:"microbiology"},b:{rootId:"plants"}};
+assert.equal(edgeBelongsToSelectedUniverse(contextualEdge,null),false,"Cross-universe links must stay hidden in the overview");
+assert.equal(edgeBelongsToSelectedUniverse(contextualEdge,{id:"microbiology",level:0}),true,"Selecting a universe must expose links touching that territory");
+assert.equal(edgeBelongsToSelectedUniverse(contextualEdge,{id:"myco-resources",level:1}),false,"Selecting an individual page must not expose the global cross-universe mesh");
+const lineageNodes=[{id:"root",parent:null},{id:"branch",parent:"root"},{id:"leaf",parent:"branch"},{id:"sibling",parent:"branch"}];
+const lineageById=new Map(lineageNodes.map(node=>[node.id,node]));
+const leafLineage=new Set(["root","branch","leaf"]);
+assert.deepEqual([...buildSelectedLineage(lineageById.get("leaf"),lineageById)],["leaf","branch","root"],"Selecting a leaf must retain its exact ancestor chain");
+assert.equal(edgeConnectsSelectedLineage({a:{id:"branch"},b:{id:"leaf"}},leafLineage),true,"The selected leaf must keep its parent filament visible even before its zoom threshold");
+assert.equal(edgeConnectsSelectedLineage({a:{id:"branch"},b:{id:"sibling"}},leafLineage),false,"A selected leaf must not force unrelated sibling filaments into view");
+
+
+
 
 for(const lang of languages){
  const manifest=JSON.parse(readFileSync(new URL(`../ecosystem/notion-tree.${lang}.json`,import.meta.url),"utf8"));
@@ -74,6 +96,12 @@ for(const lang of languages){
  assert.ok(relationOnlyPages.every(node=>node.parent===null),`${lang}: linked pages absent from the canonical tree must not acquire false Notion parentage`);
  assert.ok(relationOnlyPages.every(node=>graph.edges.some(edge=>edge.verified&&edge.basis==="notion-link"&&(edge.a.id===node.id||edge.b.id===node.id))),`${lang}: every reference-only page must retain a documented Notion link`);
  assert.ok(graph.edges.filter(edge=>edge.fractal).every(edge=>edge.a.id===edge.b.parent),"Hierarchy filaments must preserve actual page parentage");
+ const hierarchyEdges=graph.edges.filter(edge=>!edge.cross&&!edge.localAnastomosis);
+ const hierarchyChildIds=new Set(hierarchyEdges.map(edge=>edge.b.id));
+ const canonicalChildren=graph.nodes.filter(node=>node.parent&&!node.data?.relationOnly);
+ assert.equal(hierarchyEdges.length,canonicalChildren.length,lang+": every canonical sub-universe and page must have exactly one incoming hierarchy connection");
+ assert.ok(canonicalChildren.every(node=>hierarchyChildIds.has(node.id)&&hierarchyEdges.some(edge=>edge.a.id===node.parent&&edge.b.id===node.id)),lang+": every nested page must remain visibly connected to its exact Notion parent");
+
  assert.ok(graph.edges.filter(edge=>edge.cross&&edge.verified).every(edge=>["notion-link","page-content"].includes(edge.basis)));
  const organismNodes=graph.nodes.filter(node=>node.rootId===center.id&&node.level>0&&!node.data?.relationOnly&&/fiche d[’']organisme|fiche d[’']esp[eè]ce|organisme|esp[eè]ce|organism|species|strain|ficha do organismo|ficha da esp[eé]cie|الكائن|النوع/i.test(node.title));
  assert.ok(organismNodes.length>=20,`${lang}: the mycology organism orbit must include all canonical organism and species records`);
