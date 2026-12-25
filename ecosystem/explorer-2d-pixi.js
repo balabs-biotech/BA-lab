@@ -29,7 +29,7 @@ export function createPixiRenderer(canvas) {
     overviewRevealScale: 1.18,
     maxOverviewCrossEdgeScale: 1.18,
     minOverviewEdgeAlpha: 0.10,
-    hierarchyRevealScales: [0, 0, 1.18, 1.62, 2.2, 2.95, 3.9, 5.1, 6.6],
+    hierarchyRevealScales: [0, 1.18, 1.62, 2.2, 2.95, 3.9, 5.1, 6.6, 8.2],
     hierarchyRevealFadeSpan: 0.24,
     overviewLineAlphaScale: 1.35,
     anastomosisStrokeAlpha: 0.14,
