@@ -142,4 +142,4 @@ assert.ok(publicExplorerJs.includes('const tabletTopSafeOffset=w>=600&&w<1000?46
 
 assert.ok(publicExplorerJs.includes('targetScale=next;startAnimation();'), 'Every zoom action must explicitly resume the camera animation after the observer pauses it');
 assert.ok(publicPixiJs.includes('minOverviewEdgeAlpha: 0.10') && publicPixiJs.includes('overviewLineAlphaScale: 1.35'), 'Public overview must not artificially amplify every branch');
-assert.ok(publicPixiJs.includes('verifiedEdgeAlpha: 0.88'), 'Documented Notion and content links must remain clearly visible in the overview');
+assert.ok(publicPixiJs.includes('maxOverviewEdgeDepth: 0') && publicPixiJs.includes('hierarchyRevealScales: [0, 1.18, 1.62, 2.2, 2.95, 3.9, 5.1, 6.6, 8.2]'), 'Documented Notion and content links must appear with their own parent branch, not clutter the overview');
