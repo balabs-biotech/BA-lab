@@ -58,8 +58,8 @@ assert.equal(nativeProgressBars.length, 4,
 assert.doesNotMatch(legacyWorkspace, /<div\b(?=[^>]*\brole="progressbar")/,
   "the workspace must not retain custom progressbar roles");
 for (const progress of nativeProgressBars) {
-  assert.match(progress, /\bmax="\\d+"/);
-  assert.match(progress, /\bvalue="\\d+"/);
+  assert.match(progress, /\bmax="\d+"/);
+  assert.match(progress, /\bvalue="\d+"/);
 }
 assert.match(legacyWorkspace, /<progress[^>]+id="overviewCultureMeter"[^>]+aria-label=/);
 assert.match(legacyWorkspace, /<progress[^>]+id="overviewBatchMeter"[^>]+aria-label=/);
@@ -72,8 +72,8 @@ assert.ok(tracker.includes("progressTrack.value = percent"),
   "batch-stage progress must expose its current completion percentage through the native progress value");
 assert.ok(tracker.includes("new MutationObserver(updateProgress)") && tracker.includes(".observe(stageList, { childList: true })"),
   "batch-stage progress must refresh when its stage list is rebuilt");
-assert.match(legacyWorkspace, /id="stageProgressTrack" role="progressbar" aria-labelledby="stageProgressLabel"/,
-  "batch-stage progress must have a programmatic label");
+assert.match(legacyWorkspace, /id="stageProgressTrack"[^>]+aria-labelledby="stageProgressLabel"/,
+  "native batch-stage progress must have a programmatic label");
 
 for (const [file, source] of [["ecosystem-preview/index.html", previewIndex], ["ecosystem-preview/explorer-2d.html", previewExplorer]]) {
   assert.match(source, /daisyui@5\.8\.1\/daisyui\.css[^>]+integrity="sha256-[^"]+"/,
