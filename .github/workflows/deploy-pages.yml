@@ -1,4 +1,4 @@
-name: Publish BA Labs Ecosystem + CultureOps Next
+name: Publish BA Labs Ecosystem + all CultureOps Next applications
 
 on:
   push:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Publish /ecosystem, /greentech and /mycology
+    name: Publish /ecosystem, / portal and all CultureOps apps
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -34,15 +34,27 @@ jobs:
           ref: cultureops-next/rust-first
           path: cultureops-source
 
-      - name: Assemble the four distinct public entry points
+      - name: Assemble the public site, portal and three app routes
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p site/greentech site/mycology site/shared
+          mkdir -p site/greentech site/mycology site/laboratory site/shared
           cp -R cultureops-source/cultureops-next/apps/web/greentech/. site/greentech/
           cp -R cultureops-source/cultureops-next/apps/web/mycology/. site/mycology/
+          cp -R cultureops-source/cultureops-next/apps/web/laboratory/. site/laboratory/
           cp cultureops-source/cultureops-next/apps/web/shared/product-shell.css site/shared/product-shell.css
-          cp cultureops-source/cultureops-next/apps/web/shared/bal-brand-identity.css site/shared/bal-brand-identity.css
+          if [ -f cultureops-source/cultureops-next/apps/web/shared/product-overview.css ]; then
+            cp cultureops-source/cultureops-next/apps/web/shared/product-overview.css site/shared/product-overview.css
+          fi
+          test -s site/shared/bal-brand-identity.css
+          # Keep the portal-specific brand layer and append the shared CultureOps product identities.
+          cat cultureops-source/cultureops-next/apps/web/shared/bal-brand-identity.css >> site/shared/bal-brand-identity.css
+          grep -q 'html[data-product="cultureops-portal"]' site/shared/bal-brand-identity.css
+          grep -q 'html[data-product="greentech"]' site/shared/bal-brand-identity.css
+          grep -q 'html[data-product="mycology"]' site/shared/bal-brand-identity.css
+          if grep -q 'class="brand-lockup"' site/laboratory/index.html; then
+            grep -q 'html[data-product="laboratory"]' site/shared/bal-brand-identity.css
+          fi
 
           # The BA Labs public website lives in /ecosystem, not at the repository root.
           test -s site/ecosystem/index.html
@@ -56,13 +68,32 @@ jobs:
           test -s site/shared/bal-brand-identity.css
           test -s site/mycology/index.html
           test -s site/mycology/icon.svg
-          grep -q 'href="../shared/product-shell.css"' site/greentech/index.html
-          grep -q 'href="../shared/bal-brand-identity.css?v=1"' site/greentech/index.html
+          test -s site/laboratory/index.html
+          test -s site/laboratory/icon.svg
+          test -s site/brand-assets/bal-logo-dark.png
+          test -s site/brand-assets/favicon.ico
+          grep -Eq 'href="../shared/product-shell.css([?]v=2)?"' site/greentech/index.html
+          grep -Eq 'href="../shared/bal-brand-identity.css[?]v=(1|2|3)"' site/greentech/index.html
           grep -q 'src="app.mjs"' site/greentech/index.html
-          grep -q 'href="../shared/product-shell.css"' site/mycology/index.html
-          grep -q 'href="../shared/bal-brand-identity.css?v=1"' site/mycology/index.html
+          if grep -q 'product-overview.css?v=1' site/mycology/index.html; then
+            test -s site/shared/product-overview.css
+          else
+            grep -Eq 'href="../shared/product-shell.css([?]v=2)?"' site/mycology/index.html
+          fi
+          if grep -q 'product-overview.css?v=1' site/laboratory/index.html; then
+            test -s site/shared/product-overview.css
+          else
+            grep -Eq 'href="../shared/product-shell.css([?]v=2)?"' site/laboratory/index.html
+          fi
+          grep -q 'href="icon.svg"' site/laboratory/index.html
+          grep -Eq 'href="../shared/bal-brand-identity.css[?]v=(1|2|3)"' site/mycology/index.html
+          grep -q 'href="laboratory/"' site/index.html
+          if grep -q 'class="brand-lockup"' site/laboratory/index.html; then
+            grep -Eq 'href="../shared/bal-brand-identity.css[?]v=(1|2|3)"' site/laboratory/index.html
+            grep -q 'brand-lockup.*width="1024" height="369"' site/laboratory/index.html
+          fi
           ! grep -q 'batch-tracker/' site/mycology/index.html
-          echo "Verified: /ecosystem = BA Labs public website; / = CultureOps portal; /greentech = GreenTech app; /mycology = CultureOps Mycology shell."
+          echo "Verified: /ecosystem = BA Labs public website; / = CultureOps portal; /greentech = GreenTech; /mycology = Mycology; /laboratory = Laboratory."
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

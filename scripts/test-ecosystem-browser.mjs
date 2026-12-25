@@ -256,7 +256,8 @@ try {
     await page.waitForFunction(() => document.querySelector('#selection .selection-title')?.textContent?.trim() === '🧫 Microbiologie & sciences cellulaires', undefined, { timeout: 15000 });
     const focusedHomepageUrl = new URL(originalUrl);
     focusedHomepageUrl.searchParams.set('node', 'microbiology');
-    assert.equal(page.url(), focusedHomepageUrl.toString(), 'Selecting a universe must stay inside the BA Labs homepage and expose its shareable deep link');
+    focusedHomepageUrl.hash = '#universe';
+    assert.equal(page.url(), focusedHomepageUrl.toString(), 'Selecting a universe must stay inside the BA Labs homepage, preserve the explorer anchor and expose its shareable deep link');
     assert.ok((await page.locator('#selection').innerText()).length > 0, 'Direct domain selection must focus the requested universe in the embedded scene');
     assert.equal(await page.locator('#selection .selection-title').textContent(), '🧫 Microbiologie & sciences cellulaires', 'The selected universe must be visibly named in the compact dock');
     assert.equal(await page.locator('#selection .selection-open-link').getAttribute('href'), 'https://app.notion.com/p/41f73152f171818ea68cf2ed99aa3706', 'The selected universe must expose its canonical public Notion page');
