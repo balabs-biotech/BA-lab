@@ -117,7 +117,7 @@
       if (token !== revision) return;
       if (app) { app.destroy(true, true); app = null; }
       stage.replaceChildren();
-      const allEntries = entries.slice().reverse();
+      const allEntries = entries.toReversed();
       const startIndex = pageIndex * pageSize;
       const ordered = allEntries.slice(startIndex, startIndex + pageSize);
       pageLabel.textContent = (startIndex + 1) + "–" + (startIndex + ordered.length) + " / " + allEntries.length;

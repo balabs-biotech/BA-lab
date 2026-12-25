@@ -47,17 +47,17 @@
     <div class="overview-metrics" aria-label="Compteurs de données chargées">
       <article class="overview-metric">
         <span class="overview-metric-label">Cultures chargées</span><strong id="overviewCultureCount">—</strong>
-        <div class="overview-meter" role="progressbar" aria-label="Cultures chargées par rapport à la limite de chargement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="overviewCultureMeter"></span></div>
+        <progress class="overview-meter" id="overviewCultureMeter" max="100" value="0" aria-label="Cultures chargées par rapport à la limite de chargement"></progress>
         <span class="overview-metric-note" id="overviewCultureNote">Limite de chargement : 100</span>
       </article>
       <article class="overview-metric">
         <span class="overview-metric-label">Lots récents</span><strong id="overviewBatchCount">—</strong>
-        <div class="overview-meter" role="progressbar" aria-label="Lots chargés par rapport à la limite de chargement" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0"><span id="overviewBatchMeter"></span></div>
+        <progress class="overview-meter" id="overviewBatchMeter" max="30" value="0" aria-label="Lots chargés par rapport à la limite de chargement"></progress>
         <span class="overview-metric-note" id="overviewBatchNote">Limite de chargement : 30</span>
       </article>
       <article class="overview-metric">
         <span class="overview-metric-label">Observations récentes</span><strong id="overviewObservationCount">—</strong>
-        <div class="overview-meter" role="progressbar" aria-label="Observations chargées par rapport à la limite de chargement" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0"><span id="overviewObservationMeter"></span></div>
+        <progress class="overview-meter" id="overviewObservationMeter" max="8" value="0" aria-label="Observations chargées par rapport à la limite de chargement"></progress>
         <span class="overview-metric-note" id="overviewObservationNote">Limite de chargement : 8</span>
       </article>
     </div>
@@ -658,9 +658,7 @@
 
       <div class="progress" id="stageProgress">
         <div class="progress-label" id="stageProgressLabel"></div>
-        <div class="progress-track" id="stageProgressTrack" role="progressbar" aria-labelledby="stageProgressLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-          <div class="progress-bar" id="stageProgressBar"></div>
-        </div>
+        <progress class="progress-track" id="stageProgressTrack" max="100" value="0" aria-labelledby="stageProgressLabel"></progress>
       </div>
 
       <div

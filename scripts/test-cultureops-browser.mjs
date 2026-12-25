@@ -7,9 +7,9 @@ const artifactDir = process.env.CULTUREOPS_ARTIFACT_DIR || "artifacts/cultureops
 fs.mkdirSync(artifactDir, { recursive: true });
 
 const workspaces = [
-  { slug: "green-tech", domain: "agronomy", accent: "#b5d38b", cover: "universe-soil.jpg" },
-  { slug: "mycology", domain: "mycology", accent: "#be7658", cover: "universe-myco.jpg" },
-  { slug: "laboratory", domain: "laboratory", accent: "#78b8e8", cover: "chapter-research.jpg" },
+  { slug: "green-tech", domain: "agronomy", accent: "#16a6c6", cover: "universe-soil.jpg" },
+  { slug: "mycology", domain: "mycology", accent: "#c58a3e", cover: "universe-myco.jpg" },
+  { slug: "laboratory", domain: "laboratory", accent: "#9cc5d9", cover: "chapter-research.jpg" },
 ];
 const viewports = [
   { name: "desktop", width: 1440, height: 1000 },
