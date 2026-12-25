@@ -43,6 +43,9 @@ jobs:
           cp -R cultureops-source/cultureops-next/apps/web/mycology/. site/mycology/
           cp -R cultureops-source/cultureops-next/apps/web/laboratory/. site/laboratory/
           cp cultureops-source/cultureops-next/apps/web/shared/product-shell.css site/shared/product-shell.css
+          if [ -f cultureops-source/cultureops-next/apps/web/shared/product-overview.css ]; then
+            cp cultureops-source/cultureops-next/apps/web/shared/product-overview.css site/shared/product-overview.css
+          fi
           test -s site/shared/bal-brand-identity.css
           # Keep the portal-specific brand layer and append the shared CultureOps product identities.
           cat cultureops-source/cultureops-next/apps/web/shared/bal-brand-identity.css >> site/shared/bal-brand-identity.css
@@ -72,8 +75,16 @@ jobs:
           grep -Eq 'href="../shared/product-shell.css([?]v=2)?"' site/greentech/index.html
           grep -Eq 'href="../shared/bal-brand-identity.css[?]v=(1|2)"' site/greentech/index.html
           grep -q 'src="app.mjs"' site/greentech/index.html
-          grep -Eq 'href="../shared/product-shell.css([?]v=2)?"' site/mycology/index.html
-          grep -Eq 'href="../shared/product-shell.css([?]v=2)?"' site/laboratory/index.html
+          if grep -q 'product-overview.css?v=1' site/mycology/index.html; then
+            test -s site/shared/product-overview.css
+          else
+            grep -Eq 'href="../shared/product-shell.css([?]v=2)?"' site/mycology/index.html
+          fi
+          if grep -q 'product-overview.css?v=1' site/laboratory/index.html; then
+            test -s site/shared/product-overview.css
+          else
+            grep -Eq 'href="../shared/product-shell.css([?]v=2)?"' site/laboratory/index.html
+          fi
           grep -q 'href="icon.svg"' site/laboratory/index.html
           grep -Eq 'href="../shared/bal-brand-identity.css[?]v=(1|2)"' site/mycology/index.html
           grep -q 'href="laboratory/"' site/index.html
