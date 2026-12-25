@@ -16,3 +16,19 @@ export function edgeBelongsToSelectedUniverse(edge, selected) {
   if (!edge || !selected || selected.level !== 0 || typeof selected.id !== "string") return false;
   return edge.a?.rootId === selected.id || edge.b?.rootId === selected.id;
 }
+
+
+// A focused page keeps its own lineage visible without revealing sibling branches.
+export function buildSelectedLineage(selected, byId) {
+  const lineage = new Set();
+  let node = selected;
+  while (node && typeof node.id === "string" && !lineage.has(node.id)) {
+    lineage.add(node.id);
+    node = node.parent ? byId.get(node.parent) : null;
+  }
+  return lineage;
+}
+
+export function edgeConnectsSelectedLineage(edge, lineage) {
+  return Boolean(edge?.a?.id && edge?.b?.id && lineage?.has(edge.a.id) && lineage.has(edge.b.id));
+}
