@@ -131,7 +131,11 @@ assert.match(greenTechCss, /--product-accent-strong:\s*#8bd9e8/i,
   "GreenTech supporting accent must remain readable on the navy surface");
 assert.doesNotMatch(greenTechCss, /#b0c891|#91ad79/i,
   "GreenTech must not reintroduce the retired sage-green palette");
-assert.match(greenTechCss, /@media\s*\(max-width:\s*1099px\)[\\s\\S]*grid-template-areas:[\\s\\S]*"overview"[\\s\\S]*"auth"[\\s\\S]*"guide"/,
+const compactFirstUseLayout = greenTechCss.slice(greenTechCss.indexOf("/* First-use hierarchy"));
+assert.ok(compactFirstUseLayout.includes("grid-template-areas:"),
+  "compact GreenTech layout must declare an explicit content order");
+assert.ok(compactFirstUseLayout.indexOf('"overview"') < compactFirstUseLayout.indexOf('"auth"')
+  && compactFirstUseLayout.indexOf('"auth"') < compactFirstUseLayout.indexOf('"guide"'),
   "mobile and tablet GreenTech must place sign-in immediately after the overview, before the guide");
 assert.match(greenTechCss, /font-size: max\(1rem, 1em\)/,
   "GreenTech form controls must stay at least 16px to avoid mobile input zoom");
