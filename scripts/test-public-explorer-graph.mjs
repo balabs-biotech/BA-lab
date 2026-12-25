@@ -6,7 +6,7 @@ import { hierarchyRevealAlpha } from "../ecosystem-core/explorer-2d-reveal.js";
 const languages=["fr","en","ar","pt"];
 const universeIds=["microbiology","plants","ecology","bioprocesses","biomaterials","instrumentation","digital","physical"];
 const collect=(items,output=[])=>{for(const item of items||[]){output.push(item);collect(item.children,output);}return output;};
-const revealScales=[0,0,1.18,1.62,2.2,2.95,3.9,5.1,6.6];
+const revealScales=[0,1.18,1.62,2.2,2.95,3.9,5.1,6.6,8.2];
 assert.equal(hierarchyRevealAlpha(1,1,revealScales),0,"The overview must not expose universe subpages before zooming in");
 assert.ok(hierarchyRevealAlpha(1.18,1,revealScales)>0&&hierarchyRevealAlpha(1.42,1,revealScales)===1,"First-generation sub-universes must fade in at the first zoom stage");
 assert.equal(hierarchyRevealAlpha(1.42,2,revealScales),0,"Pages inside sub-universes must remain hidden until the second zoom stage");
