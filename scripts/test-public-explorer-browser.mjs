@@ -74,6 +74,7 @@ try {
           universes: Number(canvas?.dataset.universeCount || 0),
           inoculationPoints: Number(canvas?.dataset.inoculationPoints || 0),
           interterritoryAnastomoses: Number(canvas?.dataset.interterritoryAnastomoses || 0),
+          visibleEdgeDepths: JSON.parse(canvas?.dataset.visibleEdgeDepths || "[]"),
           connected: canvas?.dataset.interterritoryConnected,
           labels: Object.values(visibleLabels),
         },
@@ -90,10 +91,10 @@ try {
     if (metrics.document.height > viewport.height + 2) {
       failures.push(`${viewport.name}: explorer must not create vertical page scrolling ${JSON.stringify(metrics.document)}`);
     }
-    if (!metrics.allOverviewLabelsVisible || metrics.geometry.universes !== 8 ||
+    if (!metrics.allOverviewLabelsVisible || !metrics.geometry.visibleEdgeDepths.includes(1) || !metrics.geometry.visibleEdgeDepths.includes(2) || metrics.geometry.universes !== 8 ||
         metrics.geometry.inoculationPoints !== 8 || metrics.geometry.interterritoryAnastomoses !== 8 ||
         metrics.geometry.connected !== "true") {
-      failures.push(`${viewport.name}: the overview is missing part of the canonical Petri-sphere ${JSON.stringify(metrics.geometry)}`);
+      failures.push(`${viewport.name}: the overview must retain Academy-style first and second hierarchy generations alongside the canonical Petri-sphere ${JSON.stringify(metrics.geometry)}`);
     }
 
     const clicked = await page.evaluate(() => {
