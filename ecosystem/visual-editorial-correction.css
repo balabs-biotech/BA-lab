@@ -152,11 +152,8 @@
 }
 
 
-/* Browser-regression guard: the research cards live inside .experience-page. */
-#app.balabs-ui > main > .experience-page .editorial-work .work-card>p:not(.work-topics){
+/* Browser-regression guard: research cards are direct children of #chantiers. */
+#app.balabs-ui > main > #chantiers.editorial-work .work-card>p:not(.work-topics){
   font-size:16px!important;
   line-height:1.7!important;
-}
-@media(max-width:760px){
- #app.balabs-ui > main > .experience-page .editorial-work .work-card>p:not(.work-topics){font-size:16px!important}
 }
