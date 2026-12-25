@@ -76,7 +76,7 @@ export async function createPixiRenderer(canvas, options = {}){
     if(scale<overviewRevealScale&&!showOverviewAnastomoses&&e.anastomosis)continue;
     if(e.cross&&!e.hubLink&&!e.localAnastomosis&&!e.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected?.id!==e.a.id&&selected?.id!==e.b.id)continue;
    }
-   const stagedAlpha=hierarchyRevealScales&&!e.hubLink?hierarchyRevealAlpha(scale,depth,hierarchyRevealScales,hierarchyRevealFadeSpan):null,alpha=stagedAlpha===null?(e.anastomosis?Math.max(alphaFor(depth),minAnastomosisAlpha):Math.max(alphaFor(depth),minOverviewEdgeAlpha)):stagedAlpha;if(alpha<.015)continue;
+   const revealDepth=e.hubLink?0:(e.generation??depth),stagedAlpha=hierarchyRevealScales&&!e.hubLink?hierarchyRevealAlpha(scale,revealDepth,hierarchyRevealScales,hierarchyRevealFadeSpan):null,alpha=stagedAlpha===null?(e.anastomosis?Math.max(alphaFor(depth),minAnastomosisAlpha):Math.max(alphaFor(depth),minOverviewEdgeAlpha)):stagedAlpha;if(alpha<.015)continue;
    if(scale<overviewRevealScale&&depth>maxOverviewEdgeDepth&&!e.anastomosis)continue;
    visibleEdgeDepths.add(depth);
    const a=point(e.a),b=point(e.b),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
