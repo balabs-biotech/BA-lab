@@ -83,7 +83,7 @@ assert.match(rendererSource,/primary: 1.5/);
 assert.match(rendererSource,/verified: 1.2/);
 assert.match(rendererSource,/cross: 1.05/,"Cross-universe filaments must remain legible at overview scale");
 assert.ok(rendererSource.includes("generation: (generation) => Math.max(0.45, generation === 1 ? 1.5 : generation === 2 ? 1.15 : 0.85)"));
-assert.match(rendererSource,/maxOverviewEdgeDepth: 0/,"The public overview shows only MYCOLOGIE hub spokes before zoom");
+assert.doesNotMatch(rendererSource,/maxOverviewEdgeDepth:/,"The public overview must not suppress the first generations of Notion hierarchy");
 assert.match(rendererSource,/overviewRevealScale: 1\.18/,"Deeper hierarchy and cross-universe relations reveal at a deliberate zoom level");
 assert.match(rendererSource,/hierarchyRevealScales: \[0, 1\.18, 1\.62, 2\.2, 2\.95, 3\.9, 5\.1, 6\.6, 8\.2\]/,"Each hierarchy generation must reveal in its own zoom band");
 assert.match(sharedRenderer,/Math\.max\(alphaFor\(depth\),minOverviewEdgeAlpha\)/,"The shared renderer must support a configurable minimum overview edge alpha");
