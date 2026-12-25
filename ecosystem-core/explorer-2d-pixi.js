@@ -68,6 +68,8 @@ export async function createPixiRenderer(canvas, options = {}){
   for(const e of edges){
    const depth=Math.max(e.a.level,e.b.level);
    if(hierarchyRevealScales){
+    if(scale<overviewRevealScale&&!showOverviewLocalAnastomoses&&e.localAnastomosis)continue;
+    if(scale<overviewRevealScale&&!showOverviewAnastomoses&&e.anastomosis)continue;
     if(e.cross&&!e.hubLink&&!edgeBelongsToSelectedUniverse(e,selected?.level===0?selected:null))continue;
     if(scale<overviewRevealScale&&hideOverviewVisualOnlyEdges&&e.visualOnly)continue;
    }else{
