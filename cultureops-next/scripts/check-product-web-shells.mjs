@@ -125,6 +125,14 @@ assert.match(greenTechApp, /coordinateForm\.method = "post"/,
 assert.match(greenTechApp, /coordinateForm\.action = "\.\//,
   "the dynamically created coordinate form must have an explicit POST destination");
 const greenTechCss = readFileSync(greenTechCssPath, "utf8");
+assert.match(greenTechCss, /--product-accent:\s*#16a6c6/i,
+  "GreenTech must use the BAL petroleum-cyan accent instead of the retired sage green");
+assert.match(greenTechCss, /--product-accent-strong:\s*#8bd9e8/i,
+  "GreenTech supporting accent must remain readable on the navy surface");
+assert.doesNotMatch(greenTechCss, /#b0c891|#91ad79/i,
+  "GreenTech must not reintroduce the retired sage-green palette");
+assert.match(greenTechCss, /@media\s*\(max-width:\s*1099px\)[\\s\\S]*grid-template-areas:[\\s\\S]*"overview"[\\s\\S]*"auth"[\\s\\S]*"guide"/,
+  "mobile and tablet GreenTech must place sign-in immediately after the overview, before the guide");
 assert.match(greenTechCss, /font-size: max\(1rem, 1em\)/,
   "GreenTech form controls must stay at least 16px to avoid mobile input zoom");
 assert.match(greenTechCss, /min-height: 48px/,
