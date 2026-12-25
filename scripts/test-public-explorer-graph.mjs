@@ -83,6 +83,12 @@ for(const lang of languages){
  assert.ok(relationOnlyPages.every(node=>node.parent===null),`${lang}: linked pages absent from the canonical tree must not acquire false Notion parentage`);
  assert.ok(relationOnlyPages.every(node=>graph.edges.some(edge=>edge.verified&&edge.basis==="notion-link"&&(edge.a.id===node.id||edge.b.id===node.id))),`${lang}: every reference-only page must retain a documented Notion link`);
  assert.ok(graph.edges.filter(edge=>edge.fractal).every(edge=>edge.a.id===edge.b.parent),"Hierarchy filaments must preserve actual page parentage");
+ const hierarchyEdges=graph.edges.filter(edge=>!edge.cross&&!edge.localAnastomosis);
+ const hierarchyChildIds=new Set(hierarchyEdges.map(edge=>edge.b.id));
+ const canonicalChildren=graph.nodes.filter(node=>node.parent&&!node.data?.relationOnly);
+ assert.equal(hierarchyEdges.length,canonicalChildren.length,lang+": every canonical sub-universe and page must have exactly one incoming hierarchy connection");
+ assert.ok(canonicalChildren.every(node=>hierarchyChildIds.has(node.id)&&hierarchyEdges.some(edge=>edge.a.id===node.parent&&edge.b.id===node.id)),lang+": every nested page must remain visibly connected to its exact Notion parent");
+
  assert.ok(graph.edges.filter(edge=>edge.cross&&edge.verified).every(edge=>["notion-link","page-content"].includes(edge.basis)));
  const organismNodes=graph.nodes.filter(node=>node.rootId===center.id&&node.level>0&&!node.data?.relationOnly&&/fiche d[’']organisme|fiche d[’']esp[eè]ce|organisme|esp[eè]ce|organism|species|strain|ficha do organismo|ficha da esp[eé]cie|الكائن|النوع/i.test(node.title));
  assert.ok(organismNodes.length>=20,`${lang}: the mycology organism orbit must include all canonical organism and species records`);
