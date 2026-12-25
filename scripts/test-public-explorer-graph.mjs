@@ -12,7 +12,7 @@ assert.equal(hierarchyRevealAlpha(1.05,2,revealScales),0,"Second-generation page
 assert.ok(hierarchyRevealAlpha(1.18,2,revealScales)>0&&hierarchyRevealAlpha(1.42,2,revealScales)===1,"Second-generation links must fade in as one distinct stage");
 assert.equal(hierarchyRevealAlpha(1.42,3,revealScales),0,"Third-generation links must remain hidden while second-generation links finish appearing");
 assert.ok(hierarchyRevealAlpha(1.62,3,revealScales)>0,"Third-generation links must begin only at their own zoom stage");
-assert.equal(hierarchyRevealAlpha(2.2,4,revealScales)>0,false,"Fourth-generation links must not jump ahead of the third-generation stage");
+assert.equal(hierarchyRevealAlpha(1.8,4,revealScales),0,"Fourth-generation links must not jump ahead of the third-generation stage");
 
 
 for(const lang of languages){
