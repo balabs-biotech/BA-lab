@@ -62,7 +62,7 @@ assert.match(sharedRenderer,/e\.anastomosis\)path\.bezierCurveTo/,"Interterritor
 assert.match(sharedRenderer,/e\.anastomosis\?\.78/,"Interterritory hyphae must have a distinct filament hierarchy");
 assert.match(sharedRenderer,/e\.anastomosis\?Math\.max\(alphaFor\(depth\),minAnastomosisAlpha\)/,"Interterritory hyphae must use a configurable overview visibility floor");
 assert.match(sharedRenderer,/minAnastomosisAlpha.*: \.22/,"The Academy keeps its original anastomosis visibility floor by default");
-assert.match(rendererSource,/minAnastomosisAlpha: 0\.06/,"The public overview suppresses biological anastomoses until zoom or selection");
+assert.match(rendererSource,/hierarchyRevealScales: \[0, 1\.18, 1\.62, 2\.2/,"The public explorer must reveal nested hierarchy generations in distinct zoom bands");
 assert.match(sharedRenderer,/n\.r\*nodeRadiusScale/,"Node anchors must support a renderer-level radius scale");
 assert.match(sharedRenderer,/nodeRadiusScale.*: 1/,"The Academy keeps its original node radius by default");
 assert.match(rendererSource,/nodeRadiusScale: 0\.78/,"The public explorer uses smaller anchor points");
