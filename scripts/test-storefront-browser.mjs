@@ -67,12 +67,17 @@ try {
   });
   assert.equal(wheelBoundary.atEnd, true, "Boundary regression must start at the final gallery position");
   assert.equal(wheelBoundary.prevented, false, "A vertical wheel gesture at the horizontal gallery boundary must scroll the page instead of being trapped");
-  await page.locator("#productGrid").evaluate(el => { el.scrollLeft = 0; });
   await page.setViewportSize({ width: 390, height: 844 });
-  const mobileGallery = await page.locator("#productGrid").evaluate(track => {
-    const first = track.firstElementChild.getBoundingClientRect();
-    const bounds = track.getBoundingClientRect();
-    return { scrollWidth: track.scrollWidth, clientWidth: track.clientWidth, centerOffset: Math.abs(first.left + first.width / 2 - (bounds.left + bounds.width / 2)) };
+  const mobileGallery = await page.locator("#productGrid").evaluate(async track => {
+    track.scrollLeft = 0;
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const first = track.firstElementChild;
+    return {
+      scrollWidth: track.scrollWidth,
+      clientWidth: track.clientWidth,
+      centerOffset: Math.abs(first.offsetLeft + first.offsetWidth / 2 - track.clientWidth / 2)
+    };
   });
   assert.ok(mobileGallery.scrollWidth > mobileGallery.clientWidth * 2, "Mobile gallery must remain horizontally scrollable");
   assert.ok(mobileGallery.centerOffset < 3, "The first product must be optically centered on mobile");
