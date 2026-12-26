@@ -91,6 +91,23 @@ try {
     if (metrics.document.height > viewport.height + 2) {
       failures.push(`${viewport.name}: explorer must not create vertical page scrolling ${JSON.stringify(metrics.document)}`);
     }
+    const typography = await page.evaluate(() => {
+      const px = selector => Number.parseFloat(getComputedStyle(document.querySelector(selector)).fontSize);
+      return {
+        heading: px("#heading"),
+        description: px("#description"),
+        eyebrow: px("#kicker"),
+        breadcrumb: px(".breadcrumbs"),
+        pageIndexHeading: px("#pageIndexTitle"),
+        selectionTitle: px(".selection-title"),
+        pageResultTitle: px(".page-index-result strong"),
+      };
+    });
+    if (typography.heading < 24 || typography.description < 14 || typography.eyebrow < 11 ||
+        typography.breadcrumb < 13 || typography.pageIndexHeading < 19) {
+      failures.push(`${viewport.name}: explorer typography hierarchy is below the required readable scale ${JSON.stringify(typography)}`);
+    }
+
     if (!metrics.allOverviewLabelsVisible || metrics.geometry.visibleEdgeDepths.some(depth => depth !== 0) || metrics.geometry.universes !== 8 ||
         metrics.geometry.inoculationPoints !== 8 || metrics.geometry.interterritoryAnastomoses !== 0 ||
         metrics.geometry.connected !== "false") {
