@@ -99,8 +99,6 @@ try {
         eyebrow: px("#kicker"),
         breadcrumb: px(".breadcrumbs"),
         pageIndexHeading: px("#pageIndexTitle"),
-        selectionTitle: px(".selection-title"),
-        pageResultTitle: px(".page-index-result strong"),
       };
     });
     const mobileScale = viewport.width <= 700;
@@ -168,6 +166,10 @@ try {
           const panel = document.querySelector("#selection");
           return !panel?.hidden && panel?.textContent?.includes("Microbiologie");
         }, { timeout: 5000 });
+      const selectionTitleSize = await page.locator("#selection .selection-title").evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize));
+      if (selectionTitleSize < (viewport.width <= 700 ? 17 : 19)) {
+        failures.push(`${viewport.name}: selected node title is too small (${selectionTitleSize}px)`);
+      }
       } catch {
         failures.push(`${viewport.name}: clicking the MICROBIO label did not open its Notion selection panel`);
       }
@@ -176,6 +178,10 @@ try {
     await page.locator("#indexToggle").click();
     await page.locator("#pageSearch").fill("Microscopie");
     await page.waitForFunction(() => document.querySelectorAll("#pageIndexResults [data-node-id]").length > 0);
+    const indexTypography = await page.locator("#pageIndexResults [data-node-id] strong").first().evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize));
+    if (indexTypography < (viewport.width <= 700 ? 13 : 14)) {
+      failures.push(`${viewport.name}: searchable page titles must remain comfortably readable (font-size=${indexTypography}px)`);
+    }
     const indexedTitle = await page.locator("#pageIndexResults [data-node-id] strong").first().textContent();
     await page.locator("#pageIndexResults [data-node-id]").first().click();
     await page.waitForFunction(title => document.querySelector("#selection")?.textContent?.includes(title), indexedTitle);
