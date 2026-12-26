@@ -25,6 +25,7 @@ export async function createPixiRenderer(canvas, options = {}){
  const minAnastomosisAlpha = Number.isFinite(options.minAnastomosisAlpha) ? clamp(options.minAnastomosisAlpha, 0, 1) : .22;
  const nodeRadiusScale = Number.isFinite(options.nodeRadiusScale) ? clamp(options.nodeRadiusScale, .5, 1.5) : 1;
  const nodeHaloScale = Number.isFinite(options.nodeHaloScale) ? clamp(options.nodeHaloScale, 0, 3.3) : 3.3;
+ const labelScale = Number.isFinite(options.labelScale) ? clamp(options.labelScale, .85, 1.5) : 1;
  const showOverviewLocalAnastomoses = options.showOverviewLocalAnastomoses !== false;
  const showOverviewAnastomoses = options.showOverviewAnastomoses !== false;
  const hideOverviewVisualOnlyEdges = options.hideOverviewVisualOnlyEdges === true;
@@ -197,7 +198,7 @@ export async function createPixiRenderer(canvas, options = {}){
     ?(n.level===0&&fullRootLabels&&width>=1100?(fullRoots[lang]?.[rootLabelKey]||rootLabelMap[rootLabelKey]||n.title):n.shortLabel||n.data?.shortLabel||rootLabelMap[rootLabelKey]||n.title)
     :n.title;
    const fontSize=n.level===0?clamp(10.2+Math.log2(Math.max(.5,scale))*.9,9,12):isHubSubpage?clamp(8.8+Math.log2(Math.max(.7,scale))*.55,8,10.5):clamp(7.5+Math.log2(Math.max(.7,scale))*.65,7,9.5);
-   label.text=title;label.style.fontSize=fontSize;label.style.fontWeight=n.level===0||isHubSubpage?"650":"500";
+   label.text=title;label.style.fontSize=fontSize*labelScale;label.style.fontWeight=n.level===0||isHubSubpage?"650":"500";
    label.style.fill=colorRootLabels&&(n.level===0||isHubSubpage)?(palette[n.colorKey]??theme.accent):theme.text;
    const angle=coreRoot?-Math.PI/2:Number.isFinite(n.angle)?n.angle:Math.atan2(n.y,n.x),dx=Math.cos(angle),dy=Math.sin(angle);
    const isSelected=selected?.id===n.id;

@@ -91,6 +91,22 @@ try {
     if (metrics.document.height > viewport.height + 2) {
       failures.push(`${viewport.name}: explorer must not create vertical page scrolling ${JSON.stringify(metrics.document)}`);
     }
+    const typography = await page.evaluate(() => {
+      const px = selector => Number.parseFloat(getComputedStyle(document.querySelector(selector)).fontSize);
+      return {
+        heading: px("#heading"),
+        description: px("#description"),
+        eyebrow: px("#kicker"),
+        breadcrumb: px(".breadcrumbs"),
+        pageIndexHeading: px("#pageIndexTitle"),
+      };
+    });
+    const mobileScale = viewport.width <= 700;
+    if (typography.heading < (mobileScale ? 22 : 24) || typography.description < (mobileScale ? 12.5 : 14) || typography.eyebrow < (mobileScale ? 10 : 11) ||
+        typography.breadcrumb < 13 || typography.pageIndexHeading < 19) {
+      failures.push(`${viewport.name}: explorer typography hierarchy is below the required readable scale ${JSON.stringify(typography)}`);
+    }
+
     if (!metrics.allOverviewLabelsVisible || metrics.geometry.visibleEdgeDepths.some(depth => depth !== 0) || metrics.geometry.universes !== 8 ||
         metrics.geometry.inoculationPoints !== 8 || metrics.geometry.interterritoryAnastomoses !== 0 ||
         metrics.geometry.connected !== "false") {
@@ -150,6 +166,10 @@ try {
           const panel = document.querySelector("#selection");
           return !panel?.hidden && panel?.textContent?.includes("Microbiologie");
         }, { timeout: 5000 });
+      const selectionTitleSize = await page.locator("#selection .selection-title").evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize));
+      if (selectionTitleSize < (viewport.width <= 700 ? 17 : 19)) {
+        failures.push(`${viewport.name}: selected node title is too small (${selectionTitleSize}px)`);
+      }
       } catch {
         failures.push(`${viewport.name}: clicking the MICROBIO label did not open its Notion selection panel`);
       }
@@ -158,6 +178,10 @@ try {
     await page.locator("#indexToggle").click();
     await page.locator("#pageSearch").fill("Microscopie");
     await page.waitForFunction(() => document.querySelectorAll("#pageIndexResults [data-node-id]").length > 0);
+    const indexTypography = await page.locator("#pageIndexResults [data-node-id] strong").first().evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize));
+    if (indexTypography < (viewport.width <= 700 ? 13 : 14)) {
+      failures.push(`${viewport.name}: searchable page titles must remain comfortably readable (font-size=${indexTypography}px)`);
+    }
     const indexedTitle = await page.locator("#pageIndexResults [data-node-id] strong").first().textContent();
     await page.locator("#pageIndexResults [data-node-id]").first().click();
     await page.waitForFunction(title => document.querySelector("#selection")?.textContent?.includes(title), indexedTitle);
