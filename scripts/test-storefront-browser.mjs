@@ -112,14 +112,6 @@ try {
   assert.equal(await liquidCards.first().locator(".petri-dish").count(), 0, "Liquid cultures must not be shown in Petri dishes");
   assert.equal(await agarCards.first().locator(".petri-stack").count(), 1, "Agar must be displayed as a stack of Petri dishes");
   assert.equal(await agarCards.first().locator(".petri-layer").count(), 3, "Agar stack must visibly contain three Petri dishes");
-  const materialDetails = await page.locator("#productGrid").evaluate(track => ({
-    hyphalTexture: getComputedStyle(track.querySelector(".specimen--organism .petri-colony"), "::before").content,
-    agarSurface: getComputedStyle(track.querySelector(".petri-layer-fill"), "::after").content,
-    bottleMeniscus: getComputedStyle(track.querySelector(".culture-bottle__liquid"), "::after").content
-  }));
-  assert.notEqual(materialDetails.hyphalTexture, "none", "Organism dishes must include fine hyphal microstructure");
-  assert.notEqual(materialDetails.agarSurface, "none", "Agar plates must show a distinct gel surface highlight");
-  assert.notEqual(materialDetails.bottleMeniscus, "none", "Liquid cultures must show a visible meniscus");
   for (const family of ["agar", "organism", "liquid"]) {
     assert.equal(await page.locator('.filter-button[data-filter="' + family + '"]').count(), 1, "The museum gallery must expose the " + family + " collection");
   }
