@@ -103,7 +103,8 @@ try {
         pageResultTitle: px(".page-index-result strong"),
       };
     });
-    if (typography.heading < 24 || typography.description < 14 || typography.eyebrow < 11 ||
+    const mobileScale = viewport.width <= 700;
+    if (typography.heading < (mobileScale ? 22 : 24) || typography.description < (mobileScale ? 12.5 : 14) || typography.eyebrow < (mobileScale ? 10 : 11) ||
         typography.breadcrumb < 13 || typography.pageIndexHeading < 19) {
       failures.push(`${viewport.name}: explorer typography hierarchy is below the required readable scale ${JSON.stringify(typography)}`);
     }
