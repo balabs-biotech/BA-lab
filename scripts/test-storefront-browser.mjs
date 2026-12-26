@@ -97,7 +97,7 @@ try {
   await page.locator("#productGrid").evaluate(el => { el.scrollLeft = 0; });
   for(const [family,selector] of [["organism",".petri-dish"],["liquid",".culture-bottle"],["agar",".petri-stack"]]){
    const m=await page.locator('#productGrid .product-card[data-gallery-family="'+family+'"]').first().locator(selector).evaluate(el=>{const r=el.getBoundingClientRect(),v=el.closest(".specimen-view").getBoundingClientRect();return{dx:Math.abs(r.left+r.width/2-v.left-v.width/2),ratio:r.width/v.width}});
-   assert.ok(m.dx<5,family+" specimen must be centered");assert.ok(m.ratio>.34,family+" specimen must have sufficient viewport scale");
+   assert.ok(m.dx<5,family+" specimen must be centered (offset "+m.dx.toFixed(2)+"px)");assert.ok(m.ratio>.34,family+" specimen must have sufficient viewport scale");
   }
 
   assert.ok(await page.locator("#productGrid .organism-sculpture").count() > 0, "Organisms must use illustrated 3D sculptures rather than photos");
