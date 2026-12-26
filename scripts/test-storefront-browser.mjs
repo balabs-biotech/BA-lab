@@ -59,6 +59,10 @@ try {
   assert.equal(galleryRuntime.cards, await galleryCards.count(), "Gallery stress test must cover every product card");
   assert.ok(galleryRuntime.maxActive <= 9, "Only nearby gallery cards may be promoted during scroll; promoting the full catalogue overloads mobile compositing");
   assert.equal(galleryRuntime.offscreenWillChange, 0, "Offscreen gallery cards must not reserve GPU layers with will-change");
+  const activeLayerMismatch = await page.locator("#productGrid .product-card.is-gallery-active").evaluateAll(cards =>
+    cards.filter(card => getComputedStyle(card).willChange !== "transform, opacity").length
+  );
+  assert.equal(activeLayerMismatch, 0, "Only nearby active cards should receive compositor promotion");
   const wheelBoundary = await page.locator("#productGrid").evaluate(track => {
     track.scrollLeft = track.scrollWidth;
     const event = new WheelEvent("wheel", { deltaY: 420, bubbles: true, cancelable: true });
