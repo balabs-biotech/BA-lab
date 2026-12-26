@@ -566,3 +566,10 @@ body.store-page{
 }
 .spatial-gallery .culture-bottle__label small{font-size:5px;letter-spacing:.13em;opacity:.7}
 .spatial-gallery .culture-bottle__label b{font-size:8px;font-weight:700}
+
+/* Keep the horizontal coordinate system stable in RTL while card content follows Arabic reading direction. */
+.spatial-gallery.product-grid{direction:ltr!important}
+[dir="rtl"] .spatial-gallery .product-card{direction:rtl;text-align:right}
+[dir="rtl"] .spatial-gallery .product-code{direction:ltr;text-align:left}
+[dir="rtl"] .spatial-gallery .product-index{left:auto;right:14px}
+[dir="rtl"] .spatial-gallery .product-family{right:auto;left:14px}
