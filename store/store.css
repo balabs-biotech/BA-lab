@@ -461,7 +461,7 @@ body.store-page{
  transition:border-color .28s,box-shadow .28s;
  background:linear-gradient(150deg,#14202d 0%,#0b1522 72%,#101b29 100%);
 }
-.spatial-gallery .product-card.is-gallery-active{will-change:transform,opacity}
+.spatial-gallery .product-card.is-gallery-active{will-change:transform,opacity!important}
 .spatial-gallery .product-visual--museum{
  background:
   radial-gradient(ellipse at 50% 38%,#263442 0%,#172433 42%,#0b1522 100%)!important;
@@ -536,7 +536,7 @@ body.store-page{
  .spatial-gallery .culture-bottle{transform:perspective(650px) rotateY(-8deg) scale(1.02)}
 }
 @media(prefers-reduced-motion:reduce){
- .spatial-gallery .product-card.is-gallery-active{will-change:auto}
+ .spatial-gallery .product-card.is-gallery-active{will-change:auto!important}
 }
 
 /* Mobile card width and side gutters share the same optical center. */
