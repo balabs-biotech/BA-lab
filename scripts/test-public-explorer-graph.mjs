@@ -99,6 +99,7 @@ for(const lang of languages){
  const localReferenceEdges=graph.edges.filter(edge=>edge.localReferenceLink===true);
  assert.equal(localReferenceEdges.length,relationOnlyPages.length,lang+": every reference-only page must have one local visible Notion-link filament");
  assert.ok(localReferenceEdges.every(edge=>!edge.cross&&edge.verified&&edge.basis==="notion-link"&&edge.b.data?.relationOnly),lang+": same-universe reference filaments must remain local, documented and outside the cross-universe visibility gate");
+ assert.ok(localReferenceEdges.every(edge=>edge.generation===edge.b.level&&edge.depth===edge.b.level),lang+": local reference filaments must reveal at the same zoom generation as their referenced page");
  assert.equal(graph.stats.localReferenceConnections,relationOnlyPages.length,lang+": local reference connection metrics must cover every reference-only page");
  assert.equal(graph.stats.unconnectedReferencePages,0,lang+": no reference-only page may remain visually disconnected");
  const hierarchyEdges=graph.edges.filter(edge=>!edge.cross&&!edge.localAnastomosis&&!edge.localReferenceLink);
