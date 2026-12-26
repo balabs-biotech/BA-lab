@@ -437,3 +437,9 @@ body.store-page{
 .spatial-gallery .specimen-shadow{left:16%!important;right:16%!important;bottom:7%!important;height:22px!important;background:radial-gradient(ellipse,#000b,#0005 48%,transparent 75%)!important;filter:blur(15px)!important}
 @media(max-width:700px){.spatial-gallery.product-grid{padding-inline:8vw!important;scroll-padding-inline:8vw!important;gap:14px!important}.spatial-gallery .product-card{flex-basis:84vw!important;width:84vw!important;min-height:460px}.spatial-gallery .product-visual--museum{height:280px!important;flex-basis:280px!important}.spatial-gallery .petri-dish{width:min(68vw,280px)!important}.spatial-gallery .petri-stack{width:min(72vw,300px)!important}.spatial-gallery .culture-bottle{width:160px!important;height:230px!important}}
 @media(prefers-reduced-motion:reduce){.spatial-gallery .product-card{transform:none!important;opacity:1!important}}
+
+/* Optical centering: keep the bottle silhouette upright and its cap/body on one true center axis. */
+.spatial-gallery .culture-bottle{transform:none!important;transform-style:preserve-3d;left:0!important;margin-inline:auto!important}
+.spatial-gallery .culture-bottle__cap{left:50%!important;transform:translateX(-50%)!important}
+.spatial-gallery .culture-bottle__neck{left:50%!important;transform:translateX(-50%)!important}
+.spatial-gallery .culture-bottle__body{left:50%!important;transform:translateX(-50%) translateZ(8px)!important}
