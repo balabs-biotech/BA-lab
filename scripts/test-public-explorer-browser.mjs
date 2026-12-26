@@ -92,9 +92,9 @@ try {
       failures.push(`${viewport.name}: explorer must not create vertical page scrolling ${JSON.stringify(metrics.document)}`);
     }
     if (!metrics.allOverviewLabelsVisible || metrics.geometry.visibleEdgeDepths.some(depth => depth !== 0) || metrics.geometry.universes !== 8 ||
-        metrics.geometry.inoculationPoints !== 8 || metrics.geometry.interterritoryAnastomoses !== 8 ||
-        metrics.geometry.connected !== "true") {
-      failures.push(`${viewport.name}: the global overview must show the MYCOLOGIE hub and eight universes without prematurely exposing descendant branches ${JSON.stringify(metrics.geometry)}`);
+        metrics.geometry.inoculationPoints !== 8 || metrics.geometry.interterritoryAnastomoses !== 0 ||
+        metrics.geometry.connected !== "false") {
+      failures.push(`${viewport.name}: the overview must show the MYCOLOGIE hub and eight universes without invented lateral bridges or prematurely exposed descendants ${JSON.stringify(metrics.geometry)}`);
     }
 
     // Verify that descendant generations appear progressively, not all at once.
