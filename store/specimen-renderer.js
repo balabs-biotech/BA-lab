@@ -34,18 +34,18 @@ const floorShadow = new T.Mesh(new T.CircleGeometry(1.6,64),new T.MeshBasicMater
 floorShadow.rotation.x=-Math.PI/2; floorShadow.position.y=.015; scene.add(floorShadow);
 let current = null, family = "", card = null, raf = 0, previous = 0, observer;
 function mesh(geo,mat,parent,cast=true){const m=new T.Mesh(geo,mat);m.castShadow=cast;m.receiveShadow=true;parent.add(m);return m;}
-function dish(parent,y,color=0xe8d6a8,hyphae=false){
+function dish(parent,y,color=0xe8d6a8,hyphae=false,seed=73){
  const g=new T.Group();g.position.y=y;parent.add(g);
  mesh(new T.CylinderGeometry(1.35,1.35,.07,80),new T.MeshPhysicalMaterial({color,roughness:.3,clearcoat:.55}),g);
  const base=mesh(new T.CylinderGeometry(1.48,1.48,.12,96),glass,g);base.position.y=-.025;
  const lid=mesh(new T.CylinderGeometry(1.51,1.51,.06,96),rimGlass,g);lid.position.y=.08;
  const ring=mesh(new T.TorusGeometry(1.49,.035,12,96),rimGlass,g,false);ring.rotation.x=Math.PI/2;ring.position.y=.12;
- if(hyphae) mycelium(g);
+ if(hyphae) mycelium(g,seed);
  return g;
 }
 function randomFrom(seed){let x=seed>>>0;return()=>{x=(x*1664525+1013904223)>>>0;return x/4294967296;};}
-function mycelium(parent){
- const rand=randomFrom(73), colony=new T.Group();colony.position.y=.052;parent.add(colony);
+function mycelium(parent,seed=73){
+ const rand=randomFrom(seed), colony=new T.Group();colony.position.y=.052;parent.add(colony);
  const branch=(start,angle,length,depth,radius)=>{
   const pts=[start.clone()];let p=start.clone(),a=angle;
   for(let i=0;i<6;i++){a+=(rand()-.5)*.34;p=p.clone().add(new T.Vector3(Math.cos(a)*length/6,0,Math.sin(a)*length/6));pts.push(p);}
@@ -57,7 +57,7 @@ function mycelium(parent){
  for(let i=0;i<9;i++)branch(origin,i*Math.PI*2/9+rand()*.2,.56+rand()*.2,3,.012+rand()*.006);
  for(let i=0;i<16;i++){const a=rand()*Math.PI*2,r=.12+rand()*.8;const n=mesh(new T.SphereGeometry(.025+rand()*.02,8,6),new T.MeshStandardMaterial({color:0xe8e1ce}),colony,false);n.position.set(Math.cos(a)*r,.012,Math.sin(a)*r);}
 }
-function organism(seed){const g=new T.Group();dish(g,.25,0xe5dfc8,true);g.rotation.x=-.08;g.rotation.y=(seed%9)*.12;scene.add(g);floorShadow.scale.set(1.2,1,.76);return g;}
+function organism(seed){const g=new T.Group();dish(g,.25,0xe5dfc8,true,seed);g.rotation.x=-.08;g.rotation.y=(seed%9)*.12;scene.add(g);floorShadow.scale.set(1.2,1,.76);return g;}
 function agar(){const g=new T.Group();dish(g,.16,0xe8d6a8);dish(g,.41,0xe4d0a0);dish(g,.66,0xe9dcb8);g.rotation.x=-.1;g.rotation.z=-.12;scene.add(g);floorShadow.scale.set(1.28,1,.82);return g;}
 function bottle(seed){
  const g=new T.Group();
