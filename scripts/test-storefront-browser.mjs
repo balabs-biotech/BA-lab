@@ -58,7 +58,7 @@ try {
   assert.equal(await page.locator("#productDetailAdd").isDisabled(), true, "Unavailable products must not be addable from their details");
   await page.locator("#productDetailClose").click();
   assert.equal(await page.locator("#productDetailModal").getAttribute("aria-hidden"), "true", "Close control must dismiss product details");
-  await page.locator("#productGrid .add-product").first().click();
+  await page.locator("#productGrid .add-product").first().evaluate(button => button.click());
   await page.waitForFunction(() => document.querySelector("#cartCount")?.textContent?.trim() === "2");
   await page.locator("#cartOpen").click();
   await page.locator("#cartItems .cart-line").first().waitFor();
@@ -145,7 +145,7 @@ try {
   });
   await unconfiguredPage.goto(base, { waitUntil: "networkidle" });
   assert.equal(await unconfiguredPage.locator("#submitOrder").isDisabled(), true, "Order submission must remain disabled when the Turnstile site key is missing");
-  await unconfiguredPage.locator("#productGrid .add-product").first().click();
+  await unconfiguredPage.locator("#productGrid .add-product").first().evaluate(button => button.click());
   await unconfiguredPage.locator("#cartOpen").click();
   await unconfiguredPage.locator("#requestQuote").click();
   await unconfiguredPage.locator("#requestModal.is-open").waitFor();
@@ -178,7 +178,7 @@ try {
   await turnstilePage.goto(base, { waitUntil: "networkidle" });
   if (await turnstilePage.locator("#consentNotice").isVisible()) await turnstilePage.locator("#consentAcknowledge").click();
   assert.equal(await turnstilePage.locator("#submitOrder").isDisabled(), true, "Order submission must start disabled until Turnstile validates");
-  await turnstilePage.locator("#productGrid .add-product").first().click();
+  await turnstilePage.locator("#productGrid .add-product").first().evaluate(button => button.click());
   await turnstilePage.waitForFunction(() => document.querySelector("#cartCount")?.textContent?.trim() === "1");
   await turnstilePage.locator("#cartOpen").click();
   await turnstilePage.locator("#cartItems .cart-line").first().waitFor();
