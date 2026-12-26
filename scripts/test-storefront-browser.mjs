@@ -25,6 +25,20 @@ try {
   assert.ok(transitionVideoWidth <= 920 && transitionVideoWidth < 1440 * .8, "The transition video must be visually restrained, not full-screen zoomed");
   await page.locator(".bal-space-transition__skip").click();
   await page.waitForURL("**/store/index.html#catalogue");
+  const galleryCards = page.locator("#productGrid .product-card");
+  assert.ok(await galleryCards.count() > 0, "The public catalogue must render product cards");
+  for (const card of await galleryCards.all()) {
+    assert.equal(await card.locator(".specimen-gallery").count(), 1, "Every culture must have its own specimen gallery");
+    assert.equal(await card.locator(".specimen-view").count(), 3, "Every culture must expose three distinct specimen views");
+    assert.equal(await card.locator(".petri-dish").count(), 3, "Each specimen view must visibly represent a Petri dish");
+  }
+  for (const family of ["agar", "organism", "liquid"]) {
+    assert.equal(await page.locator('.filter-button[data-filter="' + family + '"]').count(), 1, "The museum gallery must expose the " + family + " collection");
+  }
+  await page.locator('.filter-button[data-filter="organism"]').click();
+  assert.ok(await galleryCards.count() > 0, "The organism collection must contain catalogue entries");
+  assert.equal(await galleryCards.evaluateAll(cards => cards.every(card => card.dataset.galleryFamily === "organism")), true, "The organism collection must not mix in agar or liquid products");
+  await page.locator('.filter-button[data-filter="all"]').click();
   const firstProductCard = page.locator("#productGrid .product-card").first();
   await firstProductCard.locator("[data-details]").click();
   await page.locator("#productDetailModal.is-open").waitFor();
