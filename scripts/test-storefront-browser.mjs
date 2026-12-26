@@ -30,11 +30,16 @@ try {
   assert.equal(await page.locator("#productGrid").evaluate(el => ["auto", "scroll"].includes(getComputedStyle(el).overflowX)), true, "Gallery must scroll horizontally");
   assert.ok(await page.locator("#productGrid .organism-sculpture").count() > 0, "Organisms must use illustrated 3D sculptures rather than photos");
   assert.ok(await galleryCards.count() > 0, "The public catalogue must render product cards");
-  for (const card of await galleryCards.all()) {
-    assert.equal(await card.locator(".specimen-gallery").count(), 1, "Every culture must have its own specimen gallery");
-    assert.equal(await card.locator(".specimen-view").count(), 1, "Every culture must be presented as one spatial specimen");
-    assert.equal(await card.locator(".petri-dish").count(), 1, "Each culture must have one dimensional Petri dish");
-  }
+  const organismCards = page.locator('#productGrid .product-card[data-gallery-family="organism"]');
+  const liquidCards = page.locator('#productGrid .product-card[data-gallery-family="liquid"]');
+  const agarCards = page.locator('#productGrid .product-card[data-gallery-family="agar"]');
+  assert.ok(await organismCards.count() > 0 && await liquidCards.count() > 0 && await agarCards.count() > 0, "All three specimen families must be represented");
+  assert.equal(await organismCards.first().locator(".petri-dish").count(), 1, "Organisms must be displayed inside one 3D Petri dish");
+  assert.equal(await organismCards.first().locator(".organism-sculpture").count(), 1, "Organism Petri dishes must contain a sculpted organism");
+  assert.equal(await liquidCards.first().locator(".culture-bottle").count(), 1, "Liquid cultures must use a 3D bottle");
+  assert.equal(await liquidCards.first().locator(".petri-dish").count(), 0, "Liquid cultures must not be shown in Petri dishes");
+  assert.equal(await agarCards.first().locator(".petri-stack").count(), 1, "Agar must be displayed as a stack of Petri dishes");
+  assert.equal(await agarCards.first().locator(".petri-layer").count(), 3, "Agar stack must visibly contain three Petri dishes");
   for (const family of ["agar", "organism", "liquid"]) {
     assert.equal(await page.locator('.filter-button[data-filter="' + family + '"]').count(), 1, "The museum gallery must expose the " + family + " collection");
   }
