@@ -72,7 +72,8 @@ assert.match(sharedRenderer,/hideOverviewVisualOnlyEdges/,"The shared renderer m
 assert.match(rendererSource,/nodeHaloScale: 1\.55/,"The public explorer must reduce anchor halos");
 assert.match(rendererSource,/hideOverviewVisualOnlyEdges: true/,"The public overview must hide synthetic visual-only filaments while preserving verified Notion relations");
 assert.match(sharedRenderer,/straightenOverviewHierarchy/,"The shared renderer must support radial hierarchy edges in overview");
-assert.match(rendererSource,/straightenOverviewHierarchy: true/,"The public overview must keep hierarchy edges radial");
+assert.doesNotMatch(rendererSource,/straightenOverviewHierarchy:\s*true/,"The public renderer must preserve one filament geometry across all zoom levels");
+assert.match(rendererSource,/showOverviewSecondaryTendrils: false/,"The public overview must not draw decorative side filaments disconnected from page hierarchy");
 assert.match(sharedRenderer,/depth>maxOverviewEdgeDepth&&!e\.anastomosis/,"Overview depth filtering must not suppress interterritory hyphae");
 
 assert.match(graphSource,/universeRadius: options\.layout === "portrait" \? 220 : 340/);
