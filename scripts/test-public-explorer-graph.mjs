@@ -136,6 +136,10 @@ assert.match(explorer,/function renderPageIndex\(/,"The public explorer must exp
 assert.match(explorer,/nodes\.filter\(node=>node\.data\?\.notionId\)/,"The page index must be generated from all graph nodes, not a hand-maintained subset");
 assert.match(readFileSync(new URL("../ecosystem/explorer-2d.html",import.meta.url),"utf8"),/id="pageIndexResults"/,"The public explorer must render the searchable page index");
 const publicRenderer=readFileSync(new URL("../ecosystem/explorer-2d-pixi.js",import.meta.url),"utf8");
+const sharedRenderer=readFileSync(new URL("../ecosystem-core/explorer-2d-pixi.js",import.meta.url),"utf8");
+assert.match(sharedRenderer,/const labelScale = Number\\.isFinite\\(options\\.labelScale\\)/,"The shared renderer must expose an opt-in label scale without changing its default");
+assert.match(sharedRenderer,/fontSize\\*labelScale/,"Canvas labels must apply the configured public label scale");
+assert.match(publicRenderer,/labelScale: 1\\.2/,"The public explorer must opt into a larger, more readable canvas label scale");
 assert.match(publicRenderer,/backgroundColor: 0x071b36/,"The public visual theme must use BA Labs night blue");
 assert.match(publicRenderer,/fullRootLabels: true/,"The desktop overview must show complete scientific universe names");
 assert.match(publicRenderer,/hub: 1\.5/,"Public hub filaments must use the Academy stroke weight");
