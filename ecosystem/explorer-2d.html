@@ -87,9 +87,85 @@ body{background:radial-gradient(ellipse at 50% 42%,#1a2b43 0%,#0b2440 48%,#071b3
  .hint{font-size:10px!important;max-width:calc(100% - 24px)}
 }
 
+
+/* BAL typography hierarchy — public 2D explorer.
+   Deliberately scoped to this page; Academy and other ecosystem views are untouched. */
+:root{font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+html,body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.topbar{gap:clamp(12px,1.5vw,20px);min-height:68px;padding-block:10px}
+.brand-copy{gap:3px}
+.brand-copy strong{font-size:16px!important;line-height:1.15!important;letter-spacing:.17em!important}
+.brand-copy small{font-size:10px!important;line-height:1.4!important;letter-spacing:.1em!important;color:#d4c7ad!important}
+.breadcrumbs{font-size:13.5px!important;line-height:1.5!important}
+.breadcrumb-link{font-size:13.5px!important;line-height:1.4!important}
+.actions .btn,.lang-select{font-size:13px!important;font-weight:600!important;letter-spacing:.015em}
+.actions .badge{font-size:10px!important;letter-spacing:.08em}
+.stage-title{max-width:min(520px,calc(100% - 170px));padding:14px 18px 15px 17px;border-left:2px solid #c58a3e;background:linear-gradient(90deg,#071b36e8 0%,#071b36b8 76%,#071b3600 100%);border-radius:0 8px 8px 0;text-shadow:0 1px 8px #071b36}
+.eyebrow{font-size:11.5px!important;line-height:1.5!important;letter-spacing:.17em!important;font-weight:700!important;color:#e1b86d!important}
+.stage-title h1{font-size:clamp(27px,2.5vw,36px)!important;line-height:1.12!important;letter-spacing:-.035em!important;font-weight:650!important;margin:7px 0 8px!important}
+.stage-title p{font-size:15px!important;line-height:1.65!important;max-width:48ch!important;color:#d8e1e8!important}
+.controls .btn{font-size:20px!important;font-weight:600!important}
+#selection{width:min(440px,calc(100% - 32px));max-height:40%;overflow:auto}
+#selection .selection-dock{gap:10px;padding:17px 18px;border-radius:14px;border-color:#c58a3e88;background:linear-gradient(145deg,#102b49f7,#071b36f5);box-shadow:0 18px 52px #0008}
+#selection .selection-title{font-size:21px!important;line-height:1.22!important;letter-spacing:-.02em;font-weight:650!important;color:#fff8eb!important}
+#selection .selection-context{font-size:13px!important;line-height:1.45!important;color:#e1b86d!important;font-weight:600}
+#selection .selection-description{font-size:15px!important;line-height:1.68!important;color:#d8e1e8!important;max-width:58ch}
+#selection .selection-open-link{font-size:13px!important;font-weight:650!important;min-height:44px!important;padding:10px 15px!important}
+.selection-path{gap:5px;padding:7px 0}
+.selection-path-link,.selection-path-current{font-size:12px!important;line-height:1.45!important}
+.child-branches{gap:7px;max-height:124px}
+.child-branches .btn{font-size:13px!important;line-height:1.35!important;min-height:40px!important;padding:8px 11px!important;color:#e5edf2!important}
+.page-index{gap:14px;padding:19px}
+.page-index-head h2{font-size:23px!important;line-height:1.2!important;letter-spacing:-.025em!important;font-weight:650!important}
+.page-index-head p{font-size:13.5px!important;line-height:1.55!important;color:#d8e1e8!important}
+.page-index-head .eyebrow{font-size:11px!important}
+.page-search{font-size:15px!important;line-height:1.4!important;padding-inline:13px!important}
+.page-index-result{gap:5px;padding:13px 8px}
+.page-index-result strong{font-size:15px!important;line-height:1.35!important;font-weight:620!important;color:#fff8eb!important}
+.page-index-result small{font-size:12.5px!important;line-height:1.45!important;color:#cbd7e0!important}
+.page-index-empty{font-size:14px!important;line-height:1.6!important}
+.hint{font-size:11px!important;line-height:1.5!important;letter-spacing:.075em!important;color:#e2e8ed!important;padding:9px 13px!important}
+@media(max-width:700px){
+ .topbar{min-height:60px;padding:7px 10px;gap:7px}
+ .brand-copy strong{font-size:14px!important}
+ .brand-copy small{font-size:9px!important;letter-spacing:.045em!important}
+ .actions .btn,.lang-select{font-size:12px!important}
+ .stage-title{top:13px;left:12px;max-width:calc(100% - 94px);padding:10px 12px 11px;border-left-width:2px}
+ .stage-title .eyebrow{font-size:10px!important;letter-spacing:.13em!important}
+ .stage-title h1{font-size:clamp(23px,6.2vw,28px)!important;line-height:1.12!important;margin:5px 0 6px!important}
+ .stage-title p{font-size:13.5px!important;line-height:1.5!important;max-width:34ch!important}
+ .controls{top:12px;right:10px;gap:7px}
+ .controls .btn{width:44px!important;height:44px!important;min-height:44px!important}
+ #selection{left:10px;right:10px;bottom:10px;width:auto;max-height:36%;overflow:auto}
+ #selection .selection-dock{padding:11px 13px;gap:7px;border-radius:12px}
+ #selection .selection-title{font-size:18px!important;line-height:1.2!important}
+ #selection .selection-context{display:block!important;font-size:12px!important}
+ #selection .selection-description{display:-webkit-box!important;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:13px!important;line-height:1.5!important}
+ #selection .selection-path{flex-wrap:nowrap;white-space:nowrap;max-height:28px;overflow:hidden;padding:3px 0}
+ #selection .selection-path-link,#selection .selection-path-current{font-size:11px!important;max-width:38%}
+ .child-branches{display:flex;flex-wrap:nowrap;max-height:none;gap:6px;padding-top:5px;overflow-x:auto;overscroll-behavior-x:contain}
+ .child-branches .btn{font-size:12px!important;line-height:1.25!important;min-height:40px!important;max-width:76%;padding:8px 10px!important;flex:0 0 auto}
+ .page-index{top:7px;left:7px;right:7px;bottom:7px;width:auto;padding:14px;gap:12px}
+ .page-index-head h2{font-size:20px!important}
+ .page-index-head p{font-size:13px!important}
+ .page-index-result{padding:12px 7px;gap:4px}
+ .page-index-result strong{font-size:14px!important;line-height:1.35!important}
+ .page-index-result small{font-size:12px!important}
+ .page-search{font-size:14px!important}
+ .hint{display:none}
+}
+@media(max-width:380px){
+ .brand-copy small{max-width:118px!important;font-size:8px!important}
+ .stage-title{max-width:calc(100% - 88px)}
+ .stage-title h1{font-size:22px!important}
+ .stage-title p{font-size:12.5px!important}
+ .actions .btn{padding-inline:8px!important}
+ #selection .selection-title{font-size:17px!important}
+}
+
 </style></head><body>
 <div class="explorer"><header class="topbar navbar" aria-label="BAL — Biotechnologie Appliquée explorer"><a class="brand" href="./index.html" data-bal-transition="explorer" aria-label="Retour au site BAL — Biotechnologie Appliquée"><span class="brand-lockup"><img class="brand-logo" src="../brand-assets/bal-mark.png?v=1" alt="Symbole officiel BAL" width="256" height="256"></span><span class="brand-copy"><strong>BAL</strong><small>BIOTECHNOLOGIE APPLIQUÉE · SÉTIF, ALGÉRIE</small></span></a><nav class="crumbs breadcrumbs" aria-label="Navigation du réseau"><ul id="crumbs"><li><span>BAL</span></li></ul></nav><div class="actions"><button class="btn btn-sm index-trigger" id="indexToggle" type="button" aria-expanded="false" aria-controls="pageIndex">⌕ Pages</button><select class="select select-sm lang-select" id="language" aria-label="Choisir la langue"><option value="fr">🇫🇷 FR</option><option value="en">🇬🇧 EN</option><option value="ar">🇩🇿 العربية</option><option value="pt">🇵🇹 PT</option></select><span class="badge badge-outline">PIXIJS · WEBGL 2D</span></div></header><main class="stage"><canvas id="field" aria-label="Réseau mycélien continu et explorable des huit univers BAL"></canvas><div class="stage-title"><div class="eyebrow" id="kicker">EXPLORATION / 2D</div><h1 id="heading">Un seul réseau vivant.</h1><p id="description">Zoome dans les ramifications et sélectionne chaque branche.</p></div><aside class="page-index" id="pageIndex" hidden aria-label="Index des pages Notion"><div class="page-index-head"><div><div class="eyebrow" id="pageIndexEyebrow">CARTOGRAPHIE NOTION</div><h2 id="pageIndexTitle">Pages documentées</h2><p id="pageIndexCount">Chargement des pages…</p></div><button class="btn btn-square btn-sm page-index-close" id="pageIndexClose" type="button" aria-label="Fermer l’index">×</button></div><label class="sr-only" for="pageSearch">Rechercher une page</label><input class="input input-sm page-search" id="pageSearch" type="search" placeholder="Rechercher une page ou un sujet…" autocomplete="off"><div class="page-index-results" id="pageIndexResults"></div></aside><div class="controls" aria-label="Contrôles de la carte"><button class="btn btn-square btn-sm" id="zoomIn" aria-label="Zoom avant">+</button><button class="btn btn-square btn-sm" id="zoomOut" aria-label="Zoom arrière">−</button><button class="btn btn-square btn-sm" id="reset" aria-label="Recentrer">⌖</button><button class="btn btn-square btn-sm" id="back" aria-label="Retour" disabled>↶</button></div><section id="selection" aria-live="polite"></section><div class="hint" id="hint">GLISSER · PINCER POUR ZOOMER · SÉLECTIONNER UN NŒUD</div><nav class="accessible-nodes" id="accessibleNodes" aria-label="Branches visibles"></nav><div class="loading" id="loading"><div class="card"><div class="card-body"><span class="loading loading-spinner loading-md"></span><p>Chargement du réseau…</p></div></div></div></main></div>
 <script type="importmap">{"imports":{"pixi.js":"https://cdn.jsdelivr.net/npm/pixi.js@8.23.0/dist/pixi.min.mjs"}}</script>
 <script src="./space-transition.js?v=2" defer></script>
-<script type="module" src="./explorer-2d.js?v=bal-identity-visibility-20261219"></script>
+<script type="module" src="./explorer-2d.js?v=bal-typographic-hierarchy-20261226"></script>
 </body></html>
