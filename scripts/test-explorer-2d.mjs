@@ -30,11 +30,15 @@ try {
       edges: Number(el.dataset.edgeCount || 0),
       verifiedRelations: Number(el.dataset.verifiedRelations || 0),
       crossUniverseConnections: Number(el.dataset.crossUniverseConnections || 0),
-      visualInterUniverseAnastomoses: Number(el.dataset.interUniverseAnastomoses || 0)
+      visualInterUniverseAnastomoses: Number(el.dataset.interUniverseAnastomoses || 0),
+      localReferenceConnections: Number(el.dataset.localReferenceConnections || 0),
+      unconnectedReferencePages: Number(el.dataset.unconnectedReferencePages || 0)
     }));
     assert.equal(topology.universes, 8, 'The graph must retain all eight universes');
     assert.ok(topology.verifiedRelations >= 10, 'Cross-universe filaments must come from documented Notion relationships, not spatial proximity');
     assert.ok(topology.crossUniverseConnections >= 8, 'The overview must expose a connected evidence-backed universe network');
+    assert.ok(topology.localReferenceConnections > 0, 'Same-universe Notion reference pages must receive visible local filaments instead of being treated as hidden cross-universe links');
+    assert.equal(topology.unconnectedReferencePages, 0, 'Every reference-only page must have a visible local connection to the page that references it');
     const mappedTree = await page.evaluate(async () => {
       const response = await fetch('./notion-tree.fr.json');
       const tree = await response.json();
