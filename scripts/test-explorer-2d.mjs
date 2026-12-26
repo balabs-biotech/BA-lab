@@ -141,6 +141,9 @@ try {
     await zoomIntoBand(1.40, 1.80);
     const secondZoomDepths = JSON.parse(await page.locator('#field').getAttribute('data-visible-edge-depths') || '[]');
     assert.deepEqual(secondZoomDepths, [0, 1, 2], 'The second zoom stage must add pages inside sub-universes without exposing deeper generations');
+    await zoomIntoBand(1.80, 2.30);
+    const thirdZoomDepths = JSON.parse(await page.locator('#field').getAttribute('data-visible-edge-depths') || '[]');
+    assert.deepEqual(thirdZoomDepths, [0, 1, 2, 3], 'The third zoom stage must reveal organism/resource pages only through their exact parent page, without exposing deeper generations');
     const zoomDebug = await page.locator('#field').evaluate(el => ({ scale:el.dataset.scale,targetScale:el.dataset.targetScale,width:el.dataset.viewportWidth,height:el.dataset.viewportHeight,candidates:el.dataset.labelCandidateCount,live:el.dataset.labelLiveCount,roots:el.dataset.rootCandidateCount,visible:JSON.parse(el.dataset.visibleNodeIds||'[]').length,labels:JSON.parse(el.dataset.visibleNodeIds||'[]').slice(0,20) }));
     console.log('progressive zoom diagnostic', JSON.stringify({overviewVisibleCount,zoomDebug}));
     const zoomedMetrics = await page.locator('#field').evaluate(el => ({count:JSON.parse(el.dataset.visibleNodeIds || '[]').length,scale:Number(el.dataset.scale||0)}));
