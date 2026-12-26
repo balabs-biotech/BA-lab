@@ -11,6 +11,14 @@ try {
   await page.addInitScript(() => localStorage.setItem("balabs-privacy-notice-v1", "acknowledged"));
   await page.addInitScript(() => { HTMLMediaElement.prototype.play = () => Promise.resolve(); });
   await page.goto(base, { waitUntil: "networkidle" });
+  const assetVersions = await page.locator('link[rel="stylesheet"][href*="store.css"],script[src*="store.js"]').evaluateAll(nodes =>
+    Object.fromEntries(nodes.map(node => {
+      const url = new URL(node.href || node.src);
+      return [node.tagName.toLowerCase(), url.searchParams.get("v")];
+    }))
+  );
+  assert.ok(assetVersions.link && assetVersions.script, "Store CSS and JavaScript must both be versioned");
+  assert.equal(assetVersions.script, assetVersions.link, "Store CSS and JavaScript cache versions must stay synchronized");
   assert.equal(await page.locator("#biologicalIntro").count(), 0, "The obsolete biological intro must be removed");
   assert.equal(await page.locator(".orbit-core").count(), 0, "The obsolete BA-in-a-sphere motif must be removed");
   assert.equal(await page.locator(".brand-mark-tile").count(), 0, "The ivory-backed logo tile must not appear in the Store");
