@@ -219,14 +219,18 @@ function renderProducts(){
  setupSpatialGallery(grid);
 }
 function setupSpatialGallery(track){
- if(track.dataset.spatialReady==='true')return;
- track.dataset.spatialReady='true';
- const cards=Array.from(track.querySelectorAll('.product-card'));
- let frame=0;
- let centers=[];
- let activeCards=new Set();
+ const existing=track._spatialGalleryState;
+ if(existing){existing.refresh();return}
+ let cards=[],centers=[],frame=0,activeCards=new Set();
  const schedule=()=>{if(!frame)frame=requestAnimationFrame(update)};
- const measure=()=>{
+ const refresh=()=>{
+  activeCards.forEach(card=>{
+   card.classList.remove('is-gallery-active');
+   card.style.removeProperty('transform');
+   card.style.removeProperty('opacity');
+  });
+  activeCards.clear();
+  cards=Array.from(track.querySelectorAll('.product-card'));
   centers=cards.map(card=>card.offsetLeft+card.offsetWidth/2);
   schedule();
  };
@@ -276,9 +280,10 @@ function setupSpatialGallery(track){
   else if(event.key==='Home'){track.scrollTo({left:0,behavior:'smooth'});event.preventDefault()}
   else if(event.key==='End'){track.scrollTo({left:track.scrollWidth,behavior:'smooth'});event.preventDefault()}
  });
- if('ResizeObserver'in window)new ResizeObserver(measure).observe(track);
- window.addEventListener('resize',measure,{passive:true});
- measure();
+ if('ResizeObserver'in window)new ResizeObserver(refresh).observe(track);
+ window.addEventListener('resize',refresh,{passive:true});
+ track._spatialGalleryState={refresh};
+ refresh();
 }
 const REMOTE_STATUS_MAP=Object.freeze({
   "sur demande":"on_request",
