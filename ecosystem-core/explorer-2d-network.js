@@ -439,7 +439,7 @@ export function createVernpixiNetwork(tree,options={}){
 
   }
  const interterritory = sphericalMode
-  ? addPetriRingAnastomoses(nodes, edges, sphericalRootIds)
+  ? (options.petriRingAnastomoses === false ? { count: 0, connected: false } : addPetriRingAnastomoses(nodes, edges, sphericalRootIds))
   : addInterterritoryAnastomoses(nodes, edges, options.interterritoryRootIds);
  return {nodes,edges,byId,relationIndex,stats:{universeCount:roots,nodeCount:nodes.length,edgeCount:edges.length,verifiedRelations:verifiedRelationCount,explicitRelations:explicitRelationCount,contentRelations:contentRelationCount,crossUniverseConnections,localAnastomoses,interterritoryAnastomoses:interterritory.count,interterritoryConnected:interterritory.connected}};
 }
