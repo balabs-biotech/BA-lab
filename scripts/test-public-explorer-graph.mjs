@@ -93,7 +93,7 @@ for(const lang of languages){
  assert.equal(graphPages.length,actualIds.size,`${lang}: Notion pages must have exactly one spatial identity`);
  assert.ok(graphPages.every(node=>node.data.url===`https://app.notion.com/p/${node.data.notionId}`));
  const relationOnlyPages=graphPages.filter(node=>node.data.relationOnly);
- assert.ok(relationOnlyPages.every(node=>node.parent===null),`${lang}: linked pages absent from the canonical tree must not acquire false Notion parentage`);
+ assert.ok(relationOnlyPages.every(node=>node.parent&&graph.byId.has(node.parent)),`${lang}: linked pages must retain the actual page that references them as their navigable visual parent`);
  assert.ok(relationOnlyPages.every(node=>graph.edges.some(edge=>edge.verified&&edge.basis==="notion-link"&&(edge.a.id===node.id||edge.b.id===node.id))),`${lang}: every reference-only page must retain a documented Notion link`);
  assert.ok(graph.edges.filter(edge=>edge.fractal).every(edge=>edge.a.id===edge.b.parent),"Hierarchy filaments must preserve actual page parentage");
  const localReferenceEdges=graph.edges.filter(edge=>edge.localReferenceLink===true);
