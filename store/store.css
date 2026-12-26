@@ -339,3 +339,47 @@ body.store-page{
 @media(max-width:640px){.product-grid{grid-template-columns:1fr;width:calc(100% - 32px);gap:14px}.specimen-gallery{gap:6px;padding:10px 10px 0}.specimen-view{aspect-ratio:1.12}.product-content{padding:16px}.product-content h3{min-height:0}.product-content>p:not(.product-code){min-height:0}.filter-list{width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:5px}.filter-button{white-space:nowrap}}
 [dir="rtl"] .specimen-view-label{left:auto;right:8px}
 @media(prefers-reduced-motion:reduce){.product-card{transition:none}}
+
+
+/* Spatial specimen gallery — horizontal depth, continuous parallax */
+.catalogue-section{overflow:hidden}
+.spatial-gallery.product-grid{position:relative;display:flex;align-items:stretch;gap:clamp(18px,2.4vw,34px);width:100%;max-width:none;margin:18px 0 0;padding:46px max(7vw,calc((100vw - 1380px)/2)) 66px;overflow-x:auto;overflow-y:hidden;perspective:1500px;perspective-origin:50% 44%;transform-style:preserve-3d;scroll-snap-type:x mandatory;scroll-padding-inline:7vw;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:#c58a3e55 #071b36;touch-action:pan-x pan-y;cursor:grab}
+.spatial-gallery.product-grid:active{cursor:grabbing}
+.spatial-gallery.product-grid::-webkit-scrollbar{height:5px}
+.spatial-gallery.product-grid::-webkit-scrollbar-track{background:#48627e35}
+.spatial-gallery.product-grid::-webkit-scrollbar-thumb{background:#c58a3e88;border-radius:8px}
+.spatial-gallery .product-card{flex:0 0 clamp(300px,31vw,430px);width:clamp(300px,31vw,430px);min-height:490px;scroll-snap-align:center;transform-style:preserve-3d;backface-visibility:hidden;will-change:transform,opacity;transition:border-color .35s,box-shadow .35s}
+.spatial-gallery .product-card:hover{border-color:#c58a3eaa;box-shadow:0 32px 70px #0006}
+.spatial-gallery .product-visual--museum{height:286px;flex:0 0 286px;padding:34px 0 0!important;overflow:hidden;background:radial-gradient(ellipse at 50% 50%,#1d4963 0%,#102b49 48%,#071b36 100%)!important;transform-style:preserve-3d}
+.spatial-gallery .product-visual--museum:before,.spatial-gallery .product-visual--museum:after{display:none}
+.spatial-gallery .specimen-gallery{position:absolute;inset:22px 0 0;display:grid;place-items:center;padding:0;perspective:1000px;transform-style:preserve-3d}
+.spatial-gallery .specimen-view{width:100%;height:100%;aspect-ratio:auto;overflow:visible;border:0;background:transparent;transform-style:preserve-3d}
+.spatial-gallery .specimen-view-label{top:12px;left:50%;transform:translateX(-50%);font-size:8px;letter-spacing:.2em;color:#c3cfda99}
+.spatial-gallery .petri-dish{width:min(65%,220px);border:8px solid rgba(226,237,238,.64);background:linear-gradient(145deg,rgba(250,255,250,.26),rgba(89,126,146,.13));box-shadow:0 32px 35px #0006,inset 0 0 0 2px #fff4,inset 0 0 28px #fff3,0 0 34px #c5d6df18;transform:perspective(700px) rotateX(58deg) rotateZ(-12deg) translateZ(22px);transform-style:preserve-3d}
+.spatial-gallery .petri-dish:before{inset:5%;border:1px solid #fff8;background:radial-gradient(circle at 48% 43%,rgba(232,226,198,.32),rgba(191,203,193,.12) 58%,rgba(255,255,255,.2) 72%,transparent 74%)}
+.spatial-gallery .petri-colony{inset:18%;filter:blur(1.5px);transform:translateZ(10px) rotate(var(--specimen-rotation,0deg))}
+.spatial-gallery .petri-growth{inset:12%;transform:translateZ(15px)}
+.spatial-gallery .petri-reflection{inset:7% 12% 58%;transform:translateZ(23px)}
+.spatial-gallery .petri-rim{position:absolute;inset:-7%;z-index:8;border:1px solid #fff7;border-radius:50%;box-shadow:inset 0 2px 5px #fff5,0 4px 8px #0005;transform:translateZ(26px);pointer-events:none}
+.spatial-gallery .organism-sculpture{position:absolute;inset:7%;z-index:5;width:86%;height:86%;overflow:visible;transform:translateZ(24px) rotateX(-4deg) rotateZ(12deg);filter:drop-shadow(0 9px 9px #071b3688)}
+.spatial-gallery .specimen--organism .petri-colony{inset:24%;opacity:.48;background:radial-gradient(ellipse,#e6e3d5 0 16%,#c5d3c8 36%,#d5b67c55 62%,transparent 74%)}
+.spatial-gallery .specimen--organism .petri-growth{opacity:.18}
+.spatial-gallery .specimen--liquid .petri-colony{inset:16%;background:radial-gradient(circle at 40% 34%,#e2fbf2 0 5%,#83d4d1 17%,#318aa5aa 46%,#c58a3e44 64%,transparent 74%);filter:blur(1px);transform:translateZ(11px)}
+.spatial-gallery .specimen--liquid .petri-growth{opacity:.2}
+.spatial-gallery .specimen--agar .petri-colony{inset:17%;background:radial-gradient(ellipse at 48% 42%,#f5e7be 0 9%,#d8bd81 26%,#b7a06a99 45%,#c58a3e55 61%,transparent 75%);transform:translateZ(11px)}
+.spatial-gallery .specimen--agar .petri-growth{opacity:.4}
+.spatial-gallery .specimen-shadow{position:absolute;left:20%;right:20%;bottom:4%;height:15px;border-radius:50%;background:#0008;filter:blur(13px);transform:translateZ(-15px)}
+.spatial-gallery .product-content{padding:22px 22px 20px}
+.spatial-gallery .product-content h3{font-size:20px}
+.spatial-gallery .product-content>p:not(.product-code){font-size:11px;line-height:1.8}
+@media(max-width:700px){
+ .spatial-gallery.product-grid{gap:14px;padding:28px 7vw 48px;scroll-padding-inline:7vw;perspective:1000px}
+ .spatial-gallery .product-card{flex-basis:82vw;width:82vw;min-height:460px}
+ .spatial-gallery .product-visual--museum{height:255px;flex-basis:255px}
+ .spatial-gallery .petri-dish{width:66%;border-width:6px}
+ .spatial-gallery .product-content{padding:18px}
+}
+@media(prefers-reduced-motion:reduce){
+ .spatial-gallery.product-grid{scroll-behavior:auto}
+ .spatial-gallery .product-card{transition:none;will-change:auto}
+}

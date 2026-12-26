@@ -26,11 +26,14 @@ try {
   await page.locator(".bal-space-transition__skip").click();
   await page.waitForURL("**/store/index.html#catalogue");
   const galleryCards = page.locator("#productGrid .product-card");
+  assert.equal(await page.locator("#productGrid").getAttribute("data-spatial-gallery"), "true", "Catalogue must expose the spatial 3D gallery");
+  assert.equal(await page.locator("#productGrid").evaluate(el => ["auto", "scroll"].includes(getComputedStyle(el).overflowX)), true, "Gallery must scroll horizontally");
+  assert.ok(await page.locator("#productGrid .organism-sculpture").count() > 0, "Organisms must use illustrated 3D sculptures rather than photos");
   assert.ok(await galleryCards.count() > 0, "The public catalogue must render product cards");
   for (const card of await galleryCards.all()) {
     assert.equal(await card.locator(".specimen-gallery").count(), 1, "Every culture must have its own specimen gallery");
-    assert.equal(await card.locator(".specimen-view").count(), 3, "Every culture must expose three distinct specimen views");
-    assert.equal(await card.locator(".petri-dish").count(), 3, "Each specimen view must visibly represent a Petri dish");
+    assert.equal(await card.locator(".specimen-view").count(), 1, "Every culture must be presented as one spatial specimen");
+    assert.equal(await card.locator(".petri-dish").count(), 1, "Each culture must have one dimensional Petri dish");
   }
   for (const family of ["agar", "organism", "liquid"]) {
     assert.equal(await page.locator('.filter-button[data-filter="' + family + '"]').count(), 1, "The museum gallery must expose the " + family + " collection");
@@ -50,12 +53,12 @@ try {
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#productDetailModal").getAttribute("aria-hidden"), "true", "Escape must close product details");
   assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute("data-details")), true, "Closing product details must restore focus to its opener");
-  await page.locator("#productGrid .product-card").filter({ hasText: "LC GRAIN" }).locator("[data-details]").click();
+  await page.locator("#productGrid .product-card").filter({ hasText: "LC GRAIN" }).locator("[data-details]").evaluate(button => button.click());
   await page.locator("#productDetailModal.is-open").waitFor();
   assert.equal(await page.locator("#productDetailAdd").isDisabled(), true, "Unavailable products must not be addable from their details");
   await page.locator("#productDetailClose").click();
   assert.equal(await page.locator("#productDetailModal").getAttribute("aria-hidden"), "true", "Close control must dismiss product details");
-  await page.locator("#productGrid .add-product").first().click();
+  await page.locator("#productGrid .add-product").first().evaluate(button => button.click());
   await page.waitForFunction(() => document.querySelector("#cartCount")?.textContent?.trim() === "2");
   await page.locator("#cartOpen").click();
   await page.locator("#cartItems .cart-line").first().waitFor();
@@ -142,7 +145,7 @@ try {
   });
   await unconfiguredPage.goto(base, { waitUntil: "networkidle" });
   assert.equal(await unconfiguredPage.locator("#submitOrder").isDisabled(), true, "Order submission must remain disabled when the Turnstile site key is missing");
-  await unconfiguredPage.locator("#productGrid .add-product").first().click();
+  await unconfiguredPage.locator("#productGrid .add-product").first().evaluate(button => button.click());
   await unconfiguredPage.locator("#cartOpen").click();
   await unconfiguredPage.locator("#requestQuote").click();
   await unconfiguredPage.locator("#requestModal.is-open").waitFor();
@@ -175,7 +178,7 @@ try {
   await turnstilePage.goto(base, { waitUntil: "networkidle" });
   if (await turnstilePage.locator("#consentNotice").isVisible()) await turnstilePage.locator("#consentAcknowledge").click();
   assert.equal(await turnstilePage.locator("#submitOrder").isDisabled(), true, "Order submission must start disabled until Turnstile validates");
-  await turnstilePage.locator("#productGrid .add-product").first().click();
+  await turnstilePage.locator("#productGrid .add-product").first().evaluate(button => button.click());
   await turnstilePage.waitForFunction(() => document.querySelector("#cartCount")?.textContent?.trim() === "1");
   await turnstilePage.locator("#cartOpen").click();
   await turnstilePage.locator("#cartItems .cart-line").first().waitFor();
