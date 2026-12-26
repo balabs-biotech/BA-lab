@@ -578,3 +578,14 @@ body.store-page{
 @media(max-width:700px){
  .spatial-gallery .product-card{flex-basis:82vw!important;width:82vw!important}
 }
+
+/* One WebGL canvas is shared and moved to the specimen currently in focus. */
+.spatial-gallery .specimen-view.has-webgl .petri-dish,
+.spatial-gallery .specimen-view.has-webgl .petri-stack,
+.spatial-gallery .specimen-view.has-webgl .culture-bottle,
+.spatial-gallery .specimen-view.has-webgl .specimen-shadow{visibility:hidden!important}
+.spatial-gallery .specimen-view canvas.specimen-webgl{
+ position:absolute;inset:0;z-index:6;width:100%;height:100%;display:block;
+ pointer-events:none;background:transparent;
+}
+.spatial-gallery .specimen-view.has-webgl{isolation:isolate}
