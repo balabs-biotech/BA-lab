@@ -207,26 +207,83 @@ function renderProducts(){
   const canSelect=p.status!=='unavailable';
   const price=p.priceDzd?'<div class="product-price-wrap"><strong class="product-price">'+new Intl.NumberFormat(language,{maximumFractionDigits:0}).format(p.priceDzd)+' '+t('pricePerUnit')+'</strong>'+(p.priceQualifier?'<small class="price-qualifier">'+escapeHtml(p.priceQualifier[language])+'</small>':'')+'</div>':'';
   const organismModel=family==='organism'?'<svg class="organism-sculpture" viewBox="0 0 300 220" role="img" aria-label="Illustration tridimensionnelle stylisée de filaments et de spores"><defs><radialGradient id="spore-'+i+'" cx="32%" cy="26%"><stop offset="0" stop-color="#fff9e8"/><stop offset=".35" stop-color="#e8d9bb"/><stop offset=".72" stop-color="#b9c8bf"/><stop offset="1" stop-color="#718d91"/></radialGradient><linearGradient id="hypha-'+i+'" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff7e5"/><stop offset=".48" stop-color="#d6e2d3"/><stop offset="1" stop-color="#8da9a5"/></linearGradient><filter id="soft-'+i+'"><feGaussianBlur stdDeviation="3"/></filter></defs><g fill="none" stroke="url(#hypha-'+i+')" stroke-linecap="round" stroke-linejoin="round"><path d="M145 188 C128 154 151 135 128 108 S102 71 116 28 M129 109 C99 113 77 91 57 66 M132 133 C165 113 181 91 185 54 M145 159 C181 154 206 132 230 105 M112 82 C91 62 84 39 88 19 M184 91 C214 76 226 52 225 27 M160 174 C184 189 214 190 244 177 M104 135 C76 137 58 154 43 181" stroke-width="5"/><path d="M116 28 L101 14 M116 28 L130 12 M57 66 L37 63 M57 66 L52 44 M185 54 L171 36 M185 54 L202 40 M230 105 L253 94 M230 105 L246 124 M88 19 L73 8 M225 27 L240 11 M244 177 L265 183 M43 181 L28 199" stroke-width="2.5"/></g><g fill="url(#spore-'+i+')" stroke="#f6ead4" stroke-opacity=".65" stroke-width="1"><circle cx="116" cy="28" r="10"/><circle cx="57" cy="66" r="8"/><circle cx="185" cy="54" r="11"/><circle cx="230" cy="105" r="9"/><circle cx="88" cy="19" r="7"/><circle cx="225" cy="27" r="8"/><circle cx="244" cy="177" r="10"/><circle cx="43" cy="181" r="8"/><circle cx="145" cy="154" r="18"/><circle cx="162" cy="145" r="12"/><circle cx="130" cy="145" r="11"/></g><g fill="#fff7e5" opacity=".28" filter="url(#soft-'+i+')"><circle cx="145" cy="154" r="27"/><circle cx="185" cy="54" r="17"/></g></svg>':'';
-  const organismGallery='<div class="specimen-gallery specimen--organism" role="group" aria-label="'+escapeHtml(p.titles[language])+' — organisme en boîte de Pétri 3D"><div class="specimen-view"><span class="specimen-view-label">ORGANISM / PETRI · 3D</span><div class="petri-dish" aria-hidden="true" style="--specimen-rotation:'+((i*37)%360)+'deg"><span class="petri-colony"></span><span class="petri-growth"></span><span class="petri-reflection"></span>'+organismModel+'<span class="petri-rim"></span></div><span class="specimen-shadow"></span></div></div>';
-  const agarGallery='<div class="specimen-gallery specimen--agar" role="group" aria-label="'+escapeHtml(p.titles[language])+' — trois boîtes de Pétri empilées en 3D"><div class="specimen-view"><span class="specimen-view-label">AGAR / PETRI STACK · 3D</span><div class="petri-stack" aria-hidden="true"><div class="petri-layer petri-layer--back"><span class="petri-layer-fill"></span><span class="petri-layer-glint"></span></div><div class="petri-layer petri-layer--middle"><span class="petri-layer-fill"></span><span class="petri-layer-glint"></span></div><div class="petri-layer petri-layer--front"><span class="petri-layer-fill"></span><span class="petri-layer-glint"></span></div></div><span class="specimen-shadow"></span></div></div>';
-  const liquidGallery='<div class="specimen-gallery specimen--liquid" role="group" aria-label="'+escapeHtml(p.titles[language])+' — petite bouteille de culture liquide 3D"><div class="specimen-view"><span class="specimen-view-label">LIQUID CULTURE / 3D</span><div class="culture-bottle" aria-hidden="true"><span class="culture-bottle__cap"></span><span class="culture-bottle__neck"></span><span class="culture-bottle__body"><span class="culture-bottle__liquid"></span><span class="culture-bottle__bubble culture-bottle__bubble--one"></span><span class="culture-bottle__bubble culture-bottle__bubble--two"></span><span class="culture-bottle__glint"></span><span class="culture-bottle__label"></span></span></div><span class="specimen-shadow"></span></div></div>';
+  const organismGallery='<div class="specimen-gallery specimen--organism" role="group" aria-label="'+escapeHtml(p.titles[language])+' — organisme en boîte de Pétri 3D"><div class="specimen-view"><div class="petri-dish" aria-hidden="true" style="--specimen-rotation:'+((i*37)%360)+'deg"><span class="petri-colony"></span><span class="petri-growth"></span><span class="petri-reflection"></span>'+organismModel+'<span class="petri-rim"></span></div><span class="specimen-shadow"></span></div></div>';
+  const agarGallery='<div class="specimen-gallery specimen--agar" role="group" aria-label="'+escapeHtml(p.titles[language])+' — trois boîtes de Pétri empilées en 3D"><div class="specimen-view"><div class="petri-stack" aria-hidden="true"><div class="petri-layer petri-layer--back"><span class="petri-layer-fill"></span><span class="petri-layer-glint"></span></div><div class="petri-layer petri-layer--middle"><span class="petri-layer-fill"></span><span class="petri-layer-glint"></span></div><div class="petri-layer petri-layer--front"><span class="petri-layer-fill"></span><span class="petri-layer-glint"></span></div></div><span class="specimen-shadow"></span></div></div>';
+  const liquidGallery='<div class="specimen-gallery specimen--liquid" role="group" aria-label="'+escapeHtml(p.titles[language])+' — petite bouteille de culture liquide 3D"><div class="specimen-view"><div class="culture-bottle" aria-hidden="true"><span class="culture-bottle__cap"></span><span class="culture-bottle__neck"></span><span class="culture-bottle__body"><span class="culture-bottle__liquid"></span><span class="culture-bottle__bubble culture-bottle__bubble--one"></span><span class="culture-bottle__bubble culture-bottle__bubble--two"></span><span class="culture-bottle__glint"></span><span class="culture-bottle__label"><small>BAL</small><b>'+escapeHtml(p.symbol)+'</b></span></span></div><span class="specimen-shadow"></span></div></div>';
   const gallery=family==='organism'?organismGallery:family==='agar'?agarGallery:liquidGallery;
   const familyLabel=family==='liquid'?t('familyLiquid'):family==='organism'?t('filterOrganism'):t('familyAgar');
-  return '<article class="product-card reveal is-visible" data-gallery-family="'+family+'"><div class="product-visual product-visual--museum"><span class="product-index">REF / '+String(i+1).padStart(2,'0')+'</span><span class="product-family">'+escapeHtml(familyLabel)+'</span>'+gallery+'</div><div class="product-content"><p class="product-code">'+escapeHtml(p.code)+'</p><h3>'+escapeHtml(p.titles[language])+'</h3><p>'+escapeHtml(p.descriptions[language])+'</p><div class="product-card-bottom"><div class="product-meta">'+price+'<span class="availability status-'+p.status+'">'+escapeHtml(statusLabel)+'</span><button class="product-details-trigger" type="button" data-details="'+escapeHtml(p.code)+'">'+t('details')+'</button></div>'+(canSelect?'<button class="add-product" data-add="'+escapeHtml(p.code)+'" aria-label="'+t('add')+' '+escapeHtml(p.titles[language])+'">+</button>':'<span class="unavailable-mark" aria-label="'+escapeHtml(statusLabel)+'">—</span>')+'</div></div></article>'
+  return '<article class="product-card reveal is-visible" data-gallery-family="'+family+'"><div class="product-visual product-visual--museum"><span class="product-index">BAL / '+String(i+1).padStart(2,'0')+'</span><span class="product-family">'+escapeHtml(familyLabel)+'</span>'+gallery+'</div><div class="product-content"><p class="product-code">'+escapeHtml(p.code)+'</p><h3>'+escapeHtml(p.titles[language])+'</h3><p>'+escapeHtml(p.descriptions[language])+'</p><div class="product-card-bottom"><div class="product-meta">'+price+'<span class="availability status-'+p.status+'">'+escapeHtml(statusLabel)+'</span><button class="product-details-trigger" type="button" data-details="'+escapeHtml(p.code)+'">'+t('details')+'</button></div>'+(canSelect?'<button class="add-product" data-add="'+escapeHtml(p.code)+'" aria-label="'+t('add')+' '+escapeHtml(p.titles[language])+'">+</button>':'<span class="unavailable-mark" aria-label="'+escapeHtml(statusLabel)+'">—</span>')+'</div></div></article>'
  }).join(''):'<div class="no-results">'+t('emptySearch')+'</div>';
  grid.querySelectorAll('[data-add]').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.add;const product=products.find(p=>p.code===id);if(!product||product.status==='unavailable')return;cart[id]=Math.min(100,(cart[id]||0)+1);saveCart();b.textContent='✓';setTimeout(()=>b.textContent='+',700)}));
  grid.querySelectorAll('[data-details]').forEach(b=>b.addEventListener('click',()=>openProductDetail(b.dataset.details,b)));
  setupSpatialGallery(grid);
 }
 function setupSpatialGallery(track){
- if(track.dataset.spatialReady==='true')return;track.dataset.spatialReady='true';let frame=0;
- const update=()=>{frame=0;const r=track.getBoundingClientRect(),cx=r.left+r.width/2,half=Math.max(1,r.width/2);
- track.querySelectorAll('.product-card').forEach(card=>{const c=card.getBoundingClientRect(),d=(c.left+c.width/2-cx)/half,z=Math.max(0,1-Math.abs(d));card.style.setProperty('--gallery-distance',d.toFixed(3));card.style.transform='translateZ('+(z*18-Math.abs(d)*8).toFixed(1)+'px) scale('+(0.97+z*.03).toFixed(3)+')';card.style.opacity=String(.82+z*.18)});};
- const tick=()=>{if(!frame)frame=requestAnimationFrame(update)};
- track.addEventListener('scroll',tick,{passive:true});
- track.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&track.scrollWidth>track.clientWidth){track.scrollBy({left:e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?track.clientWidth:1),behavior:'auto'});e.preventDefault()}},{passive:false});
- track.addEventListener('keydown',e=>{const step=Math.max(280,track.clientWidth*.82);if(e.key==='ArrowRight'||e.key==='PageDown'){track.scrollBy({left:step,behavior:'smooth'});e.preventDefault()}else if(e.key==='ArrowLeft'||e.key==='PageUp'){track.scrollBy({left:-step,behavior:'smooth'});e.preventDefault()}else if(e.key==='Home'){track.scrollTo({left:0,behavior:'smooth'});e.preventDefault()}else if(e.key==='End'){track.scrollTo({left:track.scrollWidth,behavior:'smooth'});e.preventDefault()}});
- if('ResizeObserver'in window)new ResizeObserver(tick).observe(track);tick();
+ const existing=track._spatialGalleryState;
+ if(existing){existing.refresh();return}
+ let cards=[],centers=[],frame=0,activeCards=new Set();
+ const schedule=()=>{if(!frame)frame=requestAnimationFrame(update)};
+ const refresh=()=>{
+  activeCards.forEach(card=>{
+   card.classList.remove('is-gallery-active');
+   card.style.removeProperty('transform');
+   card.style.removeProperty('opacity');
+  });
+  activeCards.clear();
+  cards=Array.from(track.querySelectorAll('.product-card'));
+  centers=cards.map(card=>card.offsetLeft+card.offsetWidth/2);
+  schedule();
+ };
+ const update=()=>{
+  frame=0;
+  if(!cards.length||!centers.length)return;
+  const center=track.scrollLeft+track.clientWidth/2;
+  const half=Math.max(1,track.clientWidth/2);
+  let low=0,high=centers.length;
+  while(low<high){
+   const mid=(low+high)>>1;
+   if(centers[mid]<center)low=mid+1;else high=mid;
+  }
+  const first=Math.max(0,low-3),last=Math.min(cards.length-1,low+3);
+  const nextActive=new Set();
+  for(let i=first;i<=last;i++){
+   const card=cards[i],distance=(centers[i]-center)/half;
+   const focus=Math.max(0,1-Math.abs(distance)*.55);
+   card.classList.add('is-gallery-active');
+   card.style.transform='translateZ('+(focus*12-Math.abs(distance)*2).toFixed(1)+'px) scale('+(0.985+focus*.015).toFixed(3)+')';
+   card.style.opacity=String(.96+focus*.04);
+   nextActive.add(card);
+  }
+  activeCards.forEach(card=>{
+   if(!nextActive.has(card)){
+    card.classList.remove('is-gallery-active');
+    card.style.removeProperty('transform');
+    card.style.removeProperty('opacity');
+   }
+  });
+  activeCards=nextActive;
+ };
+ track.addEventListener('scroll',schedule,{passive:true});
+ track.addEventListener('wheel',event=>{
+  if(Math.abs(event.deltaY)<=Math.abs(event.deltaX))return;
+  const max=Math.max(0,track.scrollWidth-track.clientWidth);
+  const multiplier=event.deltaMode===1?18:event.deltaMode===2?track.clientWidth:1;
+  const next=Math.max(0,Math.min(max,track.scrollLeft+event.deltaY*multiplier));
+  if(Math.abs(next-track.scrollLeft)<1)return;
+  track.scrollLeft=next;
+  event.preventDefault();
+ },{passive:false});
+ track.addEventListener('keydown',event=>{
+  const step=Math.max(280,track.clientWidth*.82);
+  if(event.key==='ArrowRight'||event.key==='PageDown'){track.scrollBy({left:step,behavior:'smooth'});event.preventDefault()}
+  else if(event.key==='ArrowLeft'||event.key==='PageUp'){track.scrollBy({left:-step,behavior:'smooth'});event.preventDefault()}
+  else if(event.key==='Home'){track.scrollTo({left:0,behavior:'smooth'});event.preventDefault()}
+  else if(event.key==='End'){track.scrollTo({left:track.scrollWidth,behavior:'smooth'});event.preventDefault()}
+ });
+ if('ResizeObserver'in window)new ResizeObserver(refresh).observe(track);
+ window.addEventListener('resize',refresh,{passive:true});
+ track._spatialGalleryState={refresh};
+ refresh();
 }
 const REMOTE_STATUS_MAP=Object.freeze({
   "sur demande":"on_request",

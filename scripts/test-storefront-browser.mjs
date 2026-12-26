@@ -36,6 +36,57 @@ try {
   const end=await page.locator("#productGrid .product-card").last().evaluate(el=>({r:el.getBoundingClientRect(),t:el.parentElement.getBoundingClientRect()}));
   assert.ok(end.r.right<=end.t.right+2&&end.r.left>=end.t.left-2,"The final specimen card must be reachable without clipping");
   await page.locator("#productGrid").evaluate(el=>{el.scrollLeft=0});
+  const galleryRuntime = await page.locator("#productGrid").evaluate(async track => {
+    const cards = [...track.querySelectorAll(".product-card")];
+    const activeCount = () => cards.filter(card => card.classList.contains("is-gallery-active")).length;
+    let maxActive = activeCount();
+    for (let cycle = 0; cycle < 4; cycle++) {
+      track.scrollLeft = 0;
+      await new Promise(requestAnimationFrame);
+      for (let left = 0; left <= track.scrollWidth - track.clientWidth; left += Math.max(160, track.clientWidth * .65)) {
+        track.scrollLeft = Math.min(left, track.scrollWidth - track.clientWidth);
+        track.dispatchEvent(new Event("scroll"));
+        await new Promise(requestAnimationFrame);
+        maxActive = Math.max(maxActive, activeCount());
+      }
+    }
+    const offscreenWillChange = cards.filter(card =>
+      !card.classList.contains("is-gallery-active") && getComputedStyle(card).willChange !== "auto"
+    ).length;
+    track.scrollLeft = 0;
+    return { cards: cards.length, maxActive, offscreenWillChange };
+  });
+  assert.equal(galleryRuntime.cards, await galleryCards.count(), "Gallery stress test must cover every product card");
+  assert.ok(galleryRuntime.maxActive <= 9, "Only nearby gallery cards may be promoted during scroll; promoting the full catalogue overloads mobile compositing");
+  assert.equal(galleryRuntime.offscreenWillChange, 0, "Offscreen gallery cards must not reserve GPU layers with will-change");
+  const activeLayerMismatch = await page.locator("#productGrid .product-card.is-gallery-active").evaluateAll(cards =>
+    cards.filter(card => getComputedStyle(card).willChange !== "transform, opacity").length
+  );
+  assert.equal(activeLayerMismatch, 0, "Only nearby active cards should receive compositor promotion");
+  const wheelBoundary = await page.locator("#productGrid").evaluate(track => {
+    track.scrollLeft = track.scrollWidth;
+    const event = new WheelEvent("wheel", { deltaY: 420, bubbles: true, cancelable: true });
+    track.dispatchEvent(event);
+    return { prevented: event.defaultPrevented, atEnd: track.scrollLeft >= track.scrollWidth - track.clientWidth - 1 };
+  });
+  assert.equal(wheelBoundary.atEnd, true, "Boundary regression must start at the final gallery position");
+  assert.equal(wheelBoundary.prevented, false, "A vertical wheel gesture at the horizontal gallery boundary must scroll the page instead of being trapped");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileGallery = await page.locator("#productGrid").evaluate(async track => {
+    track.scrollLeft = 0;
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const first = track.firstElementChild;
+    return {
+      scrollWidth: track.scrollWidth,
+      clientWidth: track.clientWidth,
+      centerOffset: Math.abs(first.offsetLeft + first.offsetWidth / 2 - track.clientWidth / 2)
+    };
+  });
+  assert.ok(mobileGallery.scrollWidth > mobileGallery.clientWidth * 2, "Mobile gallery must remain horizontally scrollable");
+  assert.ok(mobileGallery.centerOffset < 3, "The first product must be optically centered on mobile");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.locator("#productGrid").evaluate(el => { el.scrollLeft = 0; });
   for(const [family,selector] of [["organism",".petri-dish"],["liquid",".culture-bottle"],["agar",".petri-stack"]]){
    const m=await page.locator('#productGrid .product-card[data-gallery-family="'+family+'"]').first().locator(selector).evaluate(el=>{const r=el.getBoundingClientRect(),v=el.closest(".specimen-view").getBoundingClientRect();return{dx:Math.abs(r.left+r.width/2-v.left-v.width/2),ratio:r.width/v.width}});
    assert.ok(m.dx<5,family+" specimen must be centered");assert.ok(m.ratio>.34,family+" specimen must have sufficient viewport scale");
@@ -59,6 +110,8 @@ try {
   await page.locator('.filter-button[data-filter="organism"]').click();
   assert.ok(await galleryCards.count() > 0, "The organism collection must contain catalogue entries");
   assert.equal(await galleryCards.evaluateAll(cards => cards.every(card => card.dataset.galleryFamily === "organism")), true, "The organism collection must not mix in agar or liquid products");
+  await page.waitForFunction(() => document.querySelectorAll("#productGrid .product-card.is-gallery-active").length > 0);
+  assert.ok(await page.locator("#productGrid .product-card.is-gallery-active").count() <= 9, "Filtered catalogue cards must rejoin the bounded active rendering set");
   await page.locator('.filter-button[data-filter="all"]').click();
   const firstProductCard = page.locator("#productGrid .product-card").first();
   await firstProductCard.locator("[data-details]").click();
@@ -138,6 +191,17 @@ try {
 
   await page.locator("#languageSelect").selectOption("ar");
   assert.equal(await page.locator("html").getAttribute("dir"), "rtl", "Arabic locale must enable RTL direction");
+  const rtlGallery = await page.locator("#productGrid").evaluate(track => {
+    track.scrollLeft = 0;
+    const trackDirection = getComputedStyle(track).direction;
+    const cardDirection = getComputedStyle(track.firstElementChild).direction;
+    track.scrollLeft = track.clientWidth;
+    return { trackDirection, cardDirection, scrollLeft: track.scrollLeft };
+  });
+  assert.equal(rtlGallery.trackDirection, "ltr", "RTL gallery must keep a stable left-to-right scroll coordinate system");
+  assert.equal(rtlGallery.cardDirection, "rtl", "Arabic product cards must retain right-to-left content flow");
+  assert.ok(rtlGallery.scrollLeft > 0, "Arabic gallery must remain horizontally scrollable");
+  await page.locator("#productGrid").evaluate(track => { track.scrollLeft = 0; });
   const validCode = await page.locator("#productGrid .add-product").first().getAttribute("data-add");
   const secondCode = await page.locator("#productGrid .add-product").nth(1).getAttribute("data-add");
   await page.evaluate(({ validCode, secondCode }) => {

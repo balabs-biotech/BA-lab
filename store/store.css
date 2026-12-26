@@ -447,3 +447,134 @@ body.store-page{
 /* Hard-center the bottle's own layout box independently of the optical children. */
 .spatial-gallery .specimen--liquid .specimen-view{position:relative!important}
 .spatial-gallery .specimen--liquid .culture-bottle{position:absolute!important;left:50%!important;top:50%!important;margin:0!important;transform:translate(-50%,-50%)!important}
+
+
+/* Gallery performance + art direction refinement */
+.spatial-gallery.product-grid{
+ scroll-snap-type:x proximity!important;
+ scroll-snap-stop:normal;
+}
+.spatial-gallery .product-card{
+ will-change:auto!important;
+ transform-style:flat;
+ backface-visibility:visible;
+ transition:border-color .28s,box-shadow .28s;
+ background:linear-gradient(150deg,#14202d 0%,#0b1522 72%,#101b29 100%);
+}
+.spatial-gallery .product-card.is-gallery-active{will-change:transform,opacity!important}
+.spatial-gallery .product-visual--museum{
+ background:
+  radial-gradient(ellipse at 50% 38%,#263442 0%,#172433 42%,#0b1522 100%)!important;
+}
+.spatial-gallery .product-visual--museum:after{
+ display:block!important;
+ width:72%;height:72%;border:1px solid #c58a3e22;border-radius:50%;
+ background:transparent;opacity:.55;pointer-events:none;
+}
+.spatial-gallery .product-content{padding:24px 24px 22px}
+.spatial-gallery .product-code{font-size:9px;letter-spacing:.11em;color:#b4bec8}
+.spatial-gallery .product-content h3{font-size:clamp(20px,1.7vw,24px);line-height:1.2;letter-spacing:-.018em}
+.spatial-gallery .product-content>p:not(.product-code){font-size:12px;line-height:1.7;color:#c0c8cf}
+.spatial-gallery .availability{font-size:9px;letter-spacing:.1em}
+.spatial-gallery .product-details-trigger{font-size:11px;color:#e1b86d}
+.spatial-gallery .petri-dish{
+ background:
+  repeating-radial-gradient(ellipse at 48% 48%,transparent 0 7px,#f4f0df0b 8px 9px,transparent 10px 15px),
+  radial-gradient(ellipse at 28% 18%,#ffffff80,transparent 23%),
+  radial-gradient(ellipse at 72% 78%,#18364a66,transparent 44%),
+  linear-gradient(142deg,#f7fcfa66,#96b7c022 34%,#274c5e40 72%,#e6f2f044)!important;
+}
+.spatial-gallery .petri-rim{
+ border-width:1.5px;
+ box-shadow:inset 0 1px 5px #fff9,0 5px 11px #0007,0 0 0 2px #dce9e922;
+}
+.spatial-gallery .petri-colony{
+ background:
+  repeating-radial-gradient(ellipse at 46% 48%,#eee6cb00 0 5px,#f1e8cf42 6px 7px,transparent 8px 12px),
+  radial-gradient(ellipse at 35% 30%,#f6f0df,#d6d9c8 24%,#aebfb2 46%,#6d8b86 68%,#b5a17a 82%,transparent 86%)!important;
+}
+.spatial-gallery .petri-growth{opacity:.48;filter:drop-shadow(0 0 2px #f2ead4aa)}
+.spatial-gallery .petri-stack{
+ filter:drop-shadow(0 24px 20px #0008);
+}
+.spatial-gallery .petri-layer{
+ border-color:#e4eeeecc;
+ background:
+  linear-gradient(145deg,#ffffff55,#8da5ad22 42%,#253d4b55),
+  repeating-linear-gradient(0deg,#ffffff08 0 1px,transparent 1px 4px);
+ box-shadow:inset 0 1px 5px #fff9,inset 0 -7px 12px #29475b66,0 8px 12px #0006;
+}
+.spatial-gallery .petri-layer-fill{
+ background:
+  radial-gradient(ellipse at 35% 28%,#fff5d7 0%,#ead9ad 28%,#c6ae7c 64%,#9c895f 100%);
+ box-shadow:inset 0 2px 5px #fff8,inset 0 -8px 15px #78644455;
+}
+.spatial-gallery .culture-bottle{
+ transform:perspective(760px) rotateY(-9deg) rotateX(3deg) translateZ(12px) scale(1.12);
+ filter:drop-shadow(0 26px 22px #0008);
+}
+.spatial-gallery .culture-bottle__body{
+ background:
+  linear-gradient(90deg,#ffffff6b 0%,#d8e7e52a 13%,#f7ffff62 35%,#ffffff16 59%,#6e87954d 100%),
+  repeating-linear-gradient(0deg,#ffffff08 0 1px,transparent 1px 5px);
+ box-shadow:inset 8px 0 13px #fff6,inset -9px 0 14px #071b3644,inset 0 0 0 2px #fff4,0 10px 20px #0005;
+}
+.spatial-gallery .culture-bottle__liquid{
+ background:
+  repeating-linear-gradient(0deg,transparent 0 5px,#ffffff12 6px 7px),
+  linear-gradient(100deg,#597b83e8 0%,#a9c6b8ee 30%,#d9e0c5ee 52%,#658f99e8 100%);
+ box-shadow:inset 0 7px 9px #f4fff877,inset 0 -9px 14px #123f5b77;
+}
+.spatial-gallery .culture-bottle__label{
+ background:linear-gradient(90deg,#d7c7a8e8,#fff8e7f5 42%,#d2c1a1e8);
+ box-shadow:inset 0 1px 2px #fff,0 3px 6px #071b3644;
+}
+@media(max-width:700px){
+ .spatial-gallery .product-content{padding:19px}
+ .spatial-gallery .product-content h3{font-size:21px}
+ .spatial-gallery .product-content>p:not(.product-code){font-size:12px}
+ .spatial-gallery .culture-bottle{transform:perspective(650px) rotateY(-8deg) scale(1.02)}
+}
+@media(prefers-reduced-motion:reduce){
+ .spatial-gallery .product-card.is-gallery-active{will-change:auto!important}
+}
+
+/* Mobile card width and side gutters share the same optical center. */
+@media(max-width:700px){
+ .spatial-gallery.product-grid{padding-inline:9vw!important;scroll-padding-inline:9vw!important;transform-style:flat!important}
+}
+@media(min-width:701px){
+ .spatial-gallery.product-grid{transform-style:flat!important}
+}
+
+/* Quiet the redundant English 3D captions; the family and reference labels already identify each specimen. */
+.spatial-gallery .specimen-view-label{display:none!important}
+.spatial-gallery .product-index{font-size:9px;letter-spacing:.14em}
+.spatial-gallery .product-family{font-size:9px;letter-spacing:.11em}
+.spatial-gallery .product-card[data-gallery-family="organism"] .product-visual--museum{
+ background:radial-gradient(ellipse at 50% 42%,#263438 0%,#17272b 45%,#0b1720 100%)!important;
+}
+.spatial-gallery .product-card[data-gallery-family="liquid"] .product-visual--museum{
+ background:radial-gradient(ellipse at 50% 42%,#263541 0%,#172634 45%,#0b1720 100%)!important;
+}
+.spatial-gallery .product-card[data-gallery-family="agar"] .product-visual--museum{
+ background:radial-gradient(ellipse at 50% 42%,#38332b 0%,#24241f 45%,#111a22 100%)!important;
+}
+.spatial-gallery .culture-bottle__label{
+ display:flex;align-items:center;justify-content:center;gap:5px;
+ font:600 7px/1 var(--store-mono);letter-spacing:.06em;color:#3d3a31;
+}
+.spatial-gallery .culture-bottle__label small{font-size:5px;letter-spacing:.13em;opacity:.7}
+.spatial-gallery .culture-bottle__label b{font-size:8px;font-weight:700}
+
+/* Keep the horizontal coordinate system stable in RTL while card content follows Arabic reading direction. */
+.spatial-gallery.product-grid{direction:ltr!important}
+[dir="rtl"] .spatial-gallery .product-card{direction:rtl;text-align:right}
+[dir="rtl"] .spatial-gallery .product-code{direction:ltr;text-align:left}
+[dir="rtl"] .spatial-gallery .product-index{left:auto;right:14px}
+[dir="rtl"] .spatial-gallery .product-family{right:auto;left:14px}
+
+/* The earlier desktop card width uses !important; override it explicitly on narrow viewports. */
+@media(max-width:700px){
+ .spatial-gallery .product-card{flex-basis:82vw!important;width:82vw!important}
+}
