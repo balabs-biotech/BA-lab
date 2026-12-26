@@ -121,6 +121,13 @@ try {
   await page.waitForTimeout(700);
   const specimenCanvasCount = await page.locator("#productGrid canvas.specimen-webgl").count();
   assert.ok(specimenCanvasCount <= 1, "The catalogue must reuse one WebGL canvas instead of creating one context per product");
+  if (specimenCanvasCount === 1) {
+    assert.equal(await page.locator("#productGrid .specimen-view.has-webgl").count(), 1, "Only the focused specimen view may hide its static fallback");
+    await page.locator("#productGrid").evaluate(track => { track.scrollLeft = track.scrollWidth; track.dispatchEvent(new Event("scroll")); });
+    await page.waitForTimeout(180);
+    assert.equal(await page.locator("#productGrid canvas.specimen-webgl").count(), 1, "The shared WebGL canvas must survive a full gallery traversal");
+    assert.equal(await page.locator("#productGrid .specimen-view.has-webgl").count(), 1, "The WebGL canvas must leave the previous card's fallback visible");
+  }
 
   for (const family of ["agar", "organism", "liquid"]) {
     assert.equal(await page.locator('.filter-button[data-filter="' + family + '"]').count(), 1, "The museum gallery must expose the " + family + " collection");
