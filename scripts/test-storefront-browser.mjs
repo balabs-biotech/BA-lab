@@ -67,6 +67,17 @@ try {
   });
   assert.equal(wheelBoundary.atEnd, true, "Boundary regression must start at the final gallery position");
   assert.equal(wheelBoundary.prevented, false, "A vertical wheel gesture at the horizontal gallery boundary must scroll the page instead of being trapped");
+  await page.locator("#productGrid").evaluate(el => { el.scrollLeft = 0; });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileGallery = await page.locator("#productGrid").evaluate(track => {
+    const first = track.firstElementChild.getBoundingClientRect();
+    const bounds = track.getBoundingClientRect();
+    return { scrollWidth: track.scrollWidth, clientWidth: track.clientWidth, centerOffset: Math.abs(first.left + first.width / 2 - (bounds.left + bounds.width / 2)) };
+  });
+  assert.ok(mobileGallery.scrollWidth > mobileGallery.clientWidth * 2, "Mobile gallery must remain horizontally scrollable");
+  assert.ok(mobileGallery.centerOffset < 3, "The first product must be optically centered on mobile");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.locator("#productGrid").evaluate(el => { el.scrollLeft = 0; });
   for(const [family,selector] of [["organism",".petri-dish"],["liquid",".culture-bottle"],["agar",".petri-stack"]]){
    const m=await page.locator('#productGrid .product-card[data-gallery-family="'+family+'"]').first().locator(selector).evaluate(el=>{const r=el.getBoundingClientRect(),v=el.closest(".specimen-view").getBoundingClientRect();return{dx:Math.abs(r.left+r.width/2-v.left-v.width/2),ratio:r.width/v.width}});
    assert.ok(m.dx<5,family+" specimen must be centered");assert.ok(m.ratio>.34,family+" specimen must have sufficient viewport scale");
@@ -90,6 +101,8 @@ try {
   await page.locator('.filter-button[data-filter="organism"]').click();
   assert.ok(await galleryCards.count() > 0, "The organism collection must contain catalogue entries");
   assert.equal(await galleryCards.evaluateAll(cards => cards.every(card => card.dataset.galleryFamily === "organism")), true, "The organism collection must not mix in agar or liquid products");
+  await page.waitForFunction(() => document.querySelectorAll("#productGrid .product-card.is-gallery-active").length > 0);
+  assert.ok(await page.locator("#productGrid .product-card.is-gallery-active").count() <= 9, "Filtered catalogue cards must rejoin the bounded active rendering set");
   await page.locator('.filter-button[data-filter="all"]').click();
   const firstProductCard = page.locator("#productGrid .product-card").first();
   await firstProductCard.locator("[data-details]").click();
