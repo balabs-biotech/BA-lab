@@ -169,7 +169,7 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
     coreStep: 48,
     startAngle: -Math.PI / 2,
     fixedRootIds: [hub.id],
-    petriLocalAnastomoses: true
+    petriRingAnastomoses: false
   });
   const nodes = network.nodes;
   const byId = network.byId;
@@ -188,11 +188,6 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
     node.x = Math.cos(angle) * organismOrbitRadius;
     node.y = Math.sin(angle) * organismOrbitRadius;
   });
-  // Reference-only pages are positioned inside their relevant territory, but
-  // are detached from the canonical parent chain after layout.
-  for (const node of nodes) {
-    if (node.data?.relationOnly) node.parent = null;
-  }
   const center = byId.get(hub.id);
   if (!center) throw new Error("The shared biological engine did not create the MYCOLOGIE centre.");
   if (Math.abs(center.x) > 1e-8 || Math.abs(center.y) > 1e-8) {
