@@ -11,6 +11,14 @@ try {
   await page.addInitScript(() => localStorage.setItem("balabs-privacy-notice-v1", "acknowledged"));
   await page.addInitScript(() => { HTMLMediaElement.prototype.play = () => Promise.resolve(); });
   await page.goto(base, { waitUntil: "networkidle" });
+  const assetVersions = await page.locator('link[rel="stylesheet"][href*="store.css"],script[src*="store.js"]').evaluateAll(nodes =>
+    Object.fromEntries(nodes.map(node => {
+      const url = new URL(node.href || node.src);
+      return [node.tagName.toLowerCase(), url.searchParams.get("v")];
+    }))
+  );
+  assert.ok(assetVersions.link && assetVersions.script, "Store CSS and JavaScript must both be versioned");
+  assert.equal(assetVersions.script, assetVersions.link, "Store CSS and JavaScript cache versions must stay synchronized");
   assert.equal(await page.locator("#biologicalIntro").count(), 0, "The obsolete biological intro must be removed");
   assert.equal(await page.locator(".orbit-core").count(), 0, "The obsolete BA-in-a-sphere motif must be removed");
   assert.equal(await page.locator(".brand-mark-tile").count(), 0, "The ivory-backed logo tile must not appear in the Store");
@@ -89,7 +97,7 @@ try {
   await page.locator("#productGrid").evaluate(el => { el.scrollLeft = 0; });
   for(const [family,selector] of [["organism",".petri-dish"],["liquid",".culture-bottle"],["agar",".petri-stack"]]){
    const m=await page.locator('#productGrid .product-card[data-gallery-family="'+family+'"]').first().locator(selector).evaluate(el=>{const r=el.getBoundingClientRect(),v=el.closest(".specimen-view").getBoundingClientRect();return{dx:Math.abs(r.left+r.width/2-v.left-v.width/2),ratio:r.width/v.width}});
-   assert.ok(m.dx<5,family+" specimen must be centered");assert.ok(m.ratio>.34,family+" specimen must have sufficient viewport scale");
+   assert.ok(m.dx<5,family+" specimen must be centered (offset "+m.dx.toFixed(2)+"px)");assert.ok(m.ratio>.34,family+" specimen must have sufficient viewport scale");
   }
 
   assert.ok(await page.locator("#productGrid .organism-sculpture").count() > 0, "Organisms must use illustrated 3D sculptures rather than photos");
@@ -104,6 +112,23 @@ try {
   assert.equal(await liquidCards.first().locator(".petri-dish").count(), 0, "Liquid cultures must not be shown in Petri dishes");
   assert.equal(await agarCards.first().locator(".petri-stack").count(), 1, "Agar must be displayed as a stack of Petri dishes");
   assert.equal(await agarCards.first().locator(".petri-layer").count(), 3, "Agar stack must visibly contain three Petri dishes");
+  const rendererAsset = await page.request.get(new URL("./specimen-renderer.js", page.url()).href);
+  assert.equal(rendererAsset.status(), 200, "The shared WebGL specimen renderer must be served with the Store");
+  const rendererSource = await rendererAsset.text();
+  for (const token of ["WebGLRenderer", "MeshPhysicalMaterial", "LatheGeometry", "TubeGeometry"]) {
+    assert.ok(rendererSource.includes(token), "The specimen renderer must implement physical 3D geometry: " + token);
+  }
+  await page.waitForTimeout(700);
+  const specimenCanvasCount = await page.locator("#productGrid canvas.specimen-webgl").count();
+  assert.ok(specimenCanvasCount <= 1, "The catalogue must reuse one WebGL canvas instead of creating one context per product");
+  if (specimenCanvasCount === 1) {
+    assert.equal(await page.locator("#productGrid .specimen-view.has-webgl").count(), 1, "Only the focused specimen view may hide its static fallback");
+    await page.locator("#productGrid").evaluate(track => { track.scrollLeft = track.scrollWidth; track.dispatchEvent(new Event("scroll")); });
+    await page.waitForTimeout(180);
+    assert.equal(await page.locator("#productGrid canvas.specimen-webgl").count(), 1, "The shared WebGL canvas must survive a full gallery traversal");
+    assert.equal(await page.locator("#productGrid .specimen-view.has-webgl").count(), 1, "The WebGL canvas must leave the previous card's fallback visible");
+  }
+
   for (const family of ["agar", "organism", "liquid"]) {
     assert.equal(await page.locator('.filter-button[data-filter="' + family + '"]').count(), 1, "The museum gallery must expose the " + family + " collection");
   }

@@ -218,7 +218,9 @@ function renderProducts(){
  grid.querySelectorAll('[data-details]').forEach(b=>b.addEventListener('click',()=>openProductDetail(b.dataset.details,b)));
  setupSpatialGallery(grid);
 }
+let specimenRendererPromise;
 function setupSpatialGallery(track){
+ specimenRendererPromise ||= import('./specimen-renderer.js?v=20261226-webgl-1').then(module=>module.mount(track)).catch(error=>{console.warn('BAL WebGL specimen renderer unavailable; static fallback retained.',error);return null});
  const existing=track._spatialGalleryState;
  if(existing){existing.refresh();return}
  let cards=[],centers=[],frame=0,activeCards=new Set();
@@ -245,6 +247,8 @@ function setupSpatialGallery(track){
    if(centers[mid]<center)low=mid+1;else high=mid;
   }
   const first=Math.max(0,low-3),last=Math.min(cards.length-1,low+3);
+  const nearestIndex=Math.max(0,Math.min(cards.length-1,low>0&&low<centers.length&&Math.abs(centers[low-1]-center)<Math.abs(centers[low]-center)?low-1:low));
+  specimenRendererPromise?.then(api=>api?.show(cards[nearestIndex]));
   const nextActive=new Set();
   for(let i=first;i<=last;i++){
    const card=cards[i],distance=(centers[i]-center)/half;

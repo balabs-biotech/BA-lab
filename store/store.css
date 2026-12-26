@@ -578,3 +578,34 @@ body.store-page{
 @media(max-width:700px){
  .spatial-gallery .product-card{flex-basis:82vw!important;width:82vw!important}
 }
+
+/* One WebGL canvas is shared and moved to the specimen currently in focus. */
+.spatial-gallery .specimen-view.has-webgl .petri-dish,
+.spatial-gallery .specimen-view.has-webgl .petri-stack,
+.spatial-gallery .specimen-view.has-webgl .culture-bottle,
+.spatial-gallery .specimen-view.has-webgl .specimen-shadow{visibility:hidden!important}
+.spatial-gallery .specimen-view canvas.specimen-webgl{
+ position:absolute;inset:0;z-index:6;width:100%;height:100%;display:block;
+ pointer-events:none;background:transparent;
+}
+.spatial-gallery .specimen-view.has-webgl{isolation:isolate}
+
+/* Keep the CSS fallback specimens geometrically centered beneath the shared canvas. */
+.spatial-gallery .specimen--organism .petri-dish,
+.spatial-gallery .specimen--agar .petri-stack,
+.spatial-gallery .specimen--liquid .culture-bottle{
+ justify-self:center;align-self:center;margin-inline:auto;
+}
+
+/* The WebGL scene supplies the real perspective; keep the no-WebGL fallback optically centered. */
+.spatial-gallery .specimen--organism .petri-dish,
+.spatial-gallery .specimen--agar .petri-stack,
+.spatial-gallery .specimen--liquid .culture-bottle{transform:none!important}
+
+/* Absolute optical anchor removes inherited 3D perspective offsets in the CSS fallback. */
+.spatial-gallery .specimen--organism .petri-dish,
+.spatial-gallery .specimen--agar .petri-stack,
+.spatial-gallery .specimen--liquid .culture-bottle{
+ position:absolute!important;left:50%!important;top:50%!important;
+ margin:0!important;transform:translate(-50%,-50%)!important;
+}
