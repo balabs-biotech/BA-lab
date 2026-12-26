@@ -127,6 +127,8 @@ try {
     for (let step = 0; step < 32; step++) await page.locator("#zoomIn").click();
     const deepZoomScale = await page.locator("#field").evaluate(el => Number(el.dataset.targetScale || 0));
     if (deepZoomScale <= 12) failures.push(`${viewport.name}: repeated zoom-in must reach deep Notion levels beyond 12x, got ${deepZoomScale}`);
+    const deepZoomDepths = await page.locator("#field").evaluate(el => JSON.parse(el.dataset.visibleEdgeDepths || "[]"));
+    if (!deepZoomDepths.includes(4)) failures.push(`${viewport.name}: deep zoom must expose the fourth documented generation instead of stopping at shallow levels ${JSON.stringify(deepZoomDepths)}`);
 
     const clicked = await page.evaluate(() => {
       const canvas = document.querySelector("#field");
