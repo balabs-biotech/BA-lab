@@ -1,0 +1,15 @@
+/* Reversible navigation experiment: keep the horizontal chapter tabs,
+   remove the persistent neural side rail, and return its gutter to page content.
+   The 2D explorer and its own universe controls are deliberately untouched. */
+body > .chapter-rail {
+  display: none !important;
+}
+.experience-page {
+  padding-inline-start: clamp(18px, 2vw, 34px) !important;
+  padding-inline-end: clamp(18px, 2vw, 34px) !important;
+}
+@media (max-width: 760px) {
+  .experience-page {
+    padding-inline: 10px !important;
+  }
+}
