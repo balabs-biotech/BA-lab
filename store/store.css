@@ -589,3 +589,10 @@ body.store-page{
  pointer-events:none;background:transparent;
 }
 .spatial-gallery .specimen-view.has-webgl{isolation:isolate}
+
+/* Keep the CSS fallback specimens geometrically centered beneath the shared canvas. */
+.spatial-gallery .specimen--organism .petri-dish,
+.spatial-gallery .specimen--agar .petri-stack,
+.spatial-gallery .specimen--liquid .culture-bottle{
+ justify-self:center;align-self:center;margin-inline:auto;
+}
