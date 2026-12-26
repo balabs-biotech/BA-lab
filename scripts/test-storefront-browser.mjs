@@ -182,6 +182,17 @@ try {
 
   await page.locator("#languageSelect").selectOption("ar");
   assert.equal(await page.locator("html").getAttribute("dir"), "rtl", "Arabic locale must enable RTL direction");
+  const rtlGallery = await page.locator("#productGrid").evaluate(track => {
+    track.scrollLeft = 0;
+    const trackDirection = getComputedStyle(track).direction;
+    const cardDirection = getComputedStyle(track.firstElementChild).direction;
+    track.scrollLeft = track.clientWidth;
+    return { trackDirection, cardDirection, scrollLeft: track.scrollLeft };
+  });
+  assert.equal(rtlGallery.trackDirection, "ltr", "RTL gallery must keep a stable left-to-right scroll coordinate system");
+  assert.equal(rtlGallery.cardDirection, "rtl", "Arabic product cards must retain right-to-left content flow");
+  assert.ok(rtlGallery.scrollLeft > 0, "Arabic gallery must remain horizontally scrollable");
+  await page.locator("#productGrid").evaluate(track => { track.scrollLeft = 0; });
   const validCode = await page.locator("#productGrid .add-product").first().getAttribute("data-add");
   const secondCode = await page.locator("#productGrid .add-product").nth(1).getAttribute("data-add");
   await page.evaluate(({ validCode, secondCode }) => {
