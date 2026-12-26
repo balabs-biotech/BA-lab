@@ -50,7 +50,7 @@ explore:'Découvrir les références',heroAside:'RECHERCHE<br>→ CULTURE<br>→
 introEyebrow:'DES RESSOURCES ISSUES DU LABORATOIRE',
 introText:'Une sélection construite autour de la <strong>qualité biologique, de la traçabilité et de la documentation technique.</strong>',
 introMeta:'SÉTIF · ALGÉRIE',mediaFigureTitle:'ILLUSTRATION SCIENTIFIQUE · PLEUROTUS OSTREATUS',mediaFigureCredit:'Photo : Tobi Kellner, 2012 ·',mediaFigureSource:'Source originale',mediaFigureAlt:'Mycélium blanc de Pleurotus ostreatus sur marc de café dans une boîte de Petri',
-catalogEyebrow:'SÉLECTION BA LABS',catalogTitle:'Catalogue <em>des ressources</em>',
+catalogEyebrow:'COLLECTIONS BIOLOGIQUES · BAL',catalogTitle:'Galerie <em>des cultures</em>',
 catalogDescription:'Consultez les références publiées. Les formats, la disponibilité, les prix définitifs et les modalités de remise ne sont pas confirmés sur cette page.',
 filterAll:'Toutes',filterLiquid:'Cultures liquides',filterSpawn:'Grain spawn',filterAgar:'Milieux & gélose',filterOrganism:'Organismes',viewFace:'DESSUS',viewAngle:'ANGLE',viewMacro:'DÉTAIL',galleryViews:'trois vues du spécimen',
 searchPlaceholder:'Rechercher un nom, une souche ou une référence…',catalogStatus:'RÉFÉRENCES AU CATALOGUE · DISPONIBILITÉ À CONFIRMER',
@@ -86,7 +86,7 @@ explore:'Explore the references',heroAside:'RESEARCH<br>→ CULTURE<br>→ APPLI
 introEyebrow:'RESOURCES DEVELOPED IN THE LAB',
 introText:'A curated selection built around <strong>biological quality, traceability and technical documentation.</strong>',
 introMeta:'SÉTIF · ALGERIA',mediaFigureTitle:'SCIENTIFIC ILLUSTRATION · PLEUROTUS OSTREATUS',mediaFigureCredit:'Photo: Tobi Kellner, 2012 ·',mediaFigureSource:'Original source',mediaFigureAlt:'White Pleurotus ostreatus mycelium growing on coffee grounds in a Petri dish',
-catalogEyebrow:'BA LABS SELECTION',catalogTitle:'Resource <em>catalogue</em>',
+catalogEyebrow:'BIOLOGICAL COLLECTIONS · BAL',catalogTitle:'Living culture <em>gallery</em>',
 catalogDescription:'Browse published references. Formats, availability, final prices and handover arrangements are not confirmed on this page.',
 filterAll:'All',filterLiquid:'Liquid cultures',filterSpawn:'Grain spawn',filterAgar:'Media & agar',filterOrganism:'Organisms',viewFace:'TOP',viewAngle:'ANGLE',viewMacro:'DETAIL',galleryViews:'three specimen views',
 searchPlaceholder:'Search by name, strain or reference…',catalogStatus:'CATALOGUE REFERENCES · AVAILABILITY TO BE CONFIRMED',
@@ -122,7 +122,7 @@ explore:'استكشف المراجع',heroAside:'البحث<br>← الزراع�
 introEyebrow:'موارد ناتجة عن العمل المخبري',
 introText:'اختيار يستند إلى <strong>الجودة البيولوجية وإمكانية التتبع والتوثيق التقني.</strong>',
 introMeta:'سطيف · الجزائر',mediaFigureTitle:'صورة علمية توضيحية · PLEUROTUS OSTREATUS',mediaFigureCredit:'الصورة: Tobi Kellner، 2012 ·',mediaFigureSource:'المصدر الأصلي',mediaFigureAlt:'غزل فطري أبيض من Pleurotus ostreatus ينمو على بقايا القهوة في طبق بتري',
-catalogEyebrow:'اختيارات BA LABS',catalogTitle:'كتالوج <em>الموارد</em>',
+catalogEyebrow:'المجموعات البيولوجية · BAL',catalogTitle:'معرض <em>المزارع الحية</em>',
 catalogDescription:'تصفح المراجع المنشورة. لا يتم تأكيد الأشكال أو التوفر أو الأسعار النهائية أو شروط التسليم في هذه الصفحة.',
 filterAll:'الكل',filterLiquid:'مزارع سائلة',filterSpawn:'حبوب ملقحة',filterAgar:'أوساط وآغار',filterOrganism:'كائنات حيوية',viewFace:'علوي',viewAngle:'جانبي',viewMacro:'تفصيلي',galleryViews:'ثلاث زوايا للعينة',
 searchPlaceholder:'ابحث بالاسم أو السلالة أو المرجع…',catalogStatus:'مراجع في الكتالوج · التوفر قيد التأكيد',
@@ -158,7 +158,7 @@ explore:'Explorar referências',heroAside:'INVESTIGAÇÃO<br>→ CULTURA<br>→ 
 introEyebrow:'RECURSOS COM ORIGEM NO LABORATÓRIO',
 introText:'Uma seleção assente na <strong>qualidade biológica, rastreabilidade e documentação técnica.</strong>',
 introMeta:'SÉTIF · ARGÉLIA',mediaFigureTitle:'ILUSTRAÇÃO CIENTÍFICA · PLEUROTUS OSTREATUS',mediaFigureCredit:'Fotografia: Tobi Kellner, 2012 ·',mediaFigureSource:'Fonte original',mediaFigureAlt:'Micélio branco de Pleurotus ostreatus a crescer em borras de café numa placa de Petri',
-catalogEyebrow:'SELEÇÃO BA LABS',catalogTitle:'Catálogo <em>de recursos</em>',
+catalogEyebrow:'COLEÇÕES BIOLÓGICAS · BAL',catalogTitle:'Galeria <em>de culturas vivas</em>',
 catalogDescription:'Consulte as referências publicadas. Os formatos, a disponibilidade, os preços finais e as condições de entrega não são confirmados nesta página.',
 filterAll:'Todas',filterLiquid:'Culturas líquidas',filterSpawn:'Grão inoculado',filterAgar:'Meios e ágar',filterOrganism:'Organismos',viewFace:'SUPERIOR',viewAngle:'ÂNGULO',viewMacro:'DETALHE',galleryViews:'três vistas do espécime',
 searchPlaceholder:'Pesquisar por nome, estirpe ou referência…',catalogStatus:'REFERÊNCIAS NO CATÁLOGO · DISPONIBILIDADE A CONFIRMAR',
@@ -196,7 +196,7 @@ function t(k){return words[language][k]||words.fr[k]||k}
 function applyLanguage(){document.documentElement.lang=language;document.documentElement.dir=language==='ar'?'rtl':'ltr';document.title=t('pageTitle');const metaDescription=document.querySelector('meta[name="description"]');if(metaDescription)metaDescription.content=t('metaDescription');$('#languageSelect').value=language;document.querySelectorAll('[data-i18n]').forEach(el=>{const val=t(el.dataset.i18n);if(val.includes('<'))el.innerHTML=val;else el.textContent=val});document.querySelectorAll('[data-i18n-placeholder]').forEach(el=>el.placeholder=t(el.dataset.i18nPlaceholder));document.querySelectorAll('[data-i18n-aria]').forEach(el=>el.setAttribute('aria-label',t(el.dataset.i18nAria)));document.querySelectorAll('[data-i18n-alt]').forEach(el=>el.alt=t(el.dataset.i18nAlt));if(STORE_ORDER_READY){const description=$('[data-i18n="requestDescription"]');const integration=$('[data-i18n="integrationNote"]');const status=$('#orderStatus');if(description)description.textContent=t('requestDescriptionActive');if(integration)integration.textContent=t('integrationNoteActive');if(status)status.textContent=t('orderReady')}renderProducts();renderCart()}
 function renderProducts(){
  const grid=$('#productGrid');
- const galleryFamily=p=>p.family==='spawn'?'organism':p.family;
+ const galleryFamily=p=>p.family==='spawn'||p.code==='BAL-PETRI-INOC-001'?'organism':p.family;
  const filtered=products.filter(p=>(filter==='all'||galleryFamily(p)===filter)&&[p.code,p.kind,p.titles[language],p.descriptions[language]].join(' ').toLowerCase().includes(query));
  $('#resultCount').textContent=filtered.length+' '+t('referenceCount');
  grid.innerHTML=filtered.length?filtered.map((p,i)=>{
