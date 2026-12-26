@@ -59,6 +59,14 @@ try {
   assert.equal(galleryRuntime.cards, await galleryCards.count(), "Gallery stress test must cover every product card");
   assert.ok(galleryRuntime.maxActive <= 9, "Only nearby gallery cards may be promoted during scroll; promoting the full catalogue overloads mobile compositing");
   assert.equal(galleryRuntime.offscreenWillChange, 0, "Offscreen gallery cards must not reserve GPU layers with will-change");
+  const wheelBoundary = await page.locator("#productGrid").evaluate(track => {
+    track.scrollLeft = track.scrollWidth;
+    const event = new WheelEvent("wheel", { deltaY: 420, bubbles: true, cancelable: true });
+    track.dispatchEvent(event);
+    return { prevented: event.defaultPrevented, atEnd: track.scrollLeft >= track.scrollWidth - track.clientWidth - 1 };
+  });
+  assert.equal(wheelBoundary.atEnd, true, "Boundary regression must start at the final gallery position");
+  assert.equal(wheelBoundary.prevented, false, "A vertical wheel gesture at the horizontal gallery boundary must scroll the page instead of being trapped");
   for(const [family,selector] of [["organism",".petri-dish"],["liquid",".culture-bottle"],["agar",".petri-stack"]]){
    const m=await page.locator('#productGrid .product-card[data-gallery-family="'+family+'"]').first().locator(selector).evaluate(el=>{const r=el.getBoundingClientRect(),v=el.closest(".specimen-view").getBoundingClientRect();return{dx:Math.abs(r.left+r.width/2-v.left-v.width/2),ratio:r.width/v.width}});
    assert.ok(m.dx<5,family+" specimen must be centered");assert.ok(m.ratio>.34,family+" specimen must have sufficient viewport scale");
