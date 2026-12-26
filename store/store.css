@@ -443,3 +443,7 @@ body.store-page{
 .spatial-gallery .culture-bottle__cap{left:50%!important;transform:translateX(-50%)!important}
 .spatial-gallery .culture-bottle__neck{left:50%!important;transform:translateX(-50%)!important}
 .spatial-gallery .culture-bottle__body{left:50%!important;transform:translateX(-50%) translateZ(8px)!important}
+
+/* Hard-center the bottle's own layout box independently of the optical children. */
+.spatial-gallery .specimen--liquid .specimen-view{position:relative!important}
+.spatial-gallery .specimen--liquid .culture-bottle{position:absolute!important;left:50%!important;top:50%!important;margin:0!important;transform:translate(-50%,-50%)!important}
