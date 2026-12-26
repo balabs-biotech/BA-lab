@@ -54,6 +54,8 @@ assert.ok(publicPixiJs.includes("createSharedPixiRenderer") && publicPixiJs.incl
 assert.ok(sharedPixiJs.includes('lineWidths.primary') && sharedPixiJs.includes('lineWidths.hub') && sharedPixiJs.includes('lineWidths.generation(generation)'), 'Shared biological renderer must draw distinct primary, hub and descending generation filaments');
 assert.ok(sharedPixiJs.includes('showOverviewSecondaryTendrils') && sharedPixiJs.includes('(scale>=overviewRevealScale||showOverviewSecondaryTendrils)'), 'Secondary biological tendrils must be suppressible in the global overview while remaining available at detail zoom');
 assert.ok(publicPixiJs.includes("showOverviewSecondaryTendrils: false"), "Public overview must suppress decorative secondary tendrils disconnected from page hierarchy");
+assert.ok(publicPixiJs.includes("showSecondaryTendrils: false"), "Public renderer must suppress all non-hierarchical lateral tendrils at every zoom level");
+assert.ok(sharedPixiJs.includes("showSecondaryTendrils") && sharedPixiJs.includes("if(showSecondaryTendrils&&!e.cross"), "Shared renderer must gate secondary tendrils independently from overview zoom");
 assert.ok(sharedPixiJs.includes('straightenOverviewHierarchy&&scale<overviewRevealScale&&!e.anastomosis'), 'Shared renderer may retain the Academy-only overview option');
 assert.ok(!publicPixiJs.includes('straightenOverviewHierarchy: true'), 'Public filaments must keep one deterministic growth geometry at every zoom level');
 assert.ok(publicPixiJs.includes('routeCrossRelationsAlongRing: false'), 'The public overview must not bend cross-universe links into concentric arcs');
