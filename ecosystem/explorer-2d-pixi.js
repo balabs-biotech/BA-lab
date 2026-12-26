@@ -33,6 +33,7 @@ export function createPixiRenderer(canvas) {
     maxOverviewCrossEdgeScale: 1.18,
     nodeRadiusScale: 0.78,
     nodeHaloScale: 1.55,
+    labelScale: 1.2,
     hideOverviewVisualOnlyEdges: true,
     showOverviewSecondaryTendrils: false,
     showSecondaryTendrils: false,
