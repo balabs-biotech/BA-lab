@@ -219,20 +219,14 @@ function renderProducts(){
  setupSpatialGallery(grid);
 }
 function setupSpatialGallery(track){
- if(track.dataset.spatialReady==='true')return;
- track.dataset.spatialReady='true';
- let frame=0;
- const cards=()=>Array.from(track.querySelectorAll('.product-card'));
- const update=()=>{
-  frame=0;const bounds=track.getBoundingClientRect(),center=bounds.left+bounds.width/2,half=Math.max(1,bounds.width/2);
-  cards().forEach(card=>{const rect=card.getBoundingClientRect(),distance=(rect.left+rect.width/2-center)/half,depth=Math.max(0,1-Math.abs(distance));card.style.setProperty('--gallery-distance',distance.toFixed(3));card.style.transform='translateZ('+(depth*116- Math.abs(distance)*42).toFixed(1)+'px) rotateY('+(-distance*24).toFixed(2)+'deg) scale('+(0.88+depth*.12).toFixed(3)+')';card.style.opacity=String(.56+depth*.44);});
- };
- const requestUpdate=()=>{if(!frame)frame=requestAnimationFrame(update)};
- track.addEventListener('scroll',requestUpdate,{passive:true});
- track.addEventListener('wheel',event=>{if(Math.abs(event.deltaY)>Math.abs(event.deltaX)){track.scrollLeft+=event.deltaY;event.preventDefault()}},{passive:false});
- track.addEventListener('keydown',event=>{if(event.key==='ArrowRight'){track.scrollBy({left:Math.max(260,track.clientWidth*.72),behavior:'smooth'});event.preventDefault()}else if(event.key==='ArrowLeft'){track.scrollBy({left:-Math.max(260,track.clientWidth*.72),behavior:'smooth'});event.preventDefault()}});
- if('ResizeObserver'in window)new ResizeObserver(requestUpdate).observe(track);
- requestUpdate();
+ if(track.dataset.spatialReady==='true')return;track.dataset.spatialReady='true';let frame=0;
+ const update=()=>{frame=0;const r=track.getBoundingClientRect(),cx=r.left+r.width/2,half=Math.max(1,r.width/2);
+ track.querySelectorAll('.product-card').forEach(card=>{const c=card.getBoundingClientRect(),d=(c.left+c.width/2-cx)/half,z=Math.max(0,1-Math.abs(d));card.style.setProperty('--gallery-distance',d.toFixed(3));card.style.transform='translateZ('+(z*18-Math.abs(d)*8).toFixed(1)+'px) scale('+(0.97+z*.03).toFixed(3)+')';card.style.opacity=String(.82+z*.18)});};
+ const tick=()=>{if(!frame)frame=requestAnimationFrame(update)};
+ track.addEventListener('scroll',tick,{passive:true});
+ track.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&track.scrollWidth>track.clientWidth){track.scrollBy({left:e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?track.clientWidth:1),behavior:'auto'});e.preventDefault()}},{passive:false});
+ track.addEventListener('keydown',e=>{const step=Math.max(280,track.clientWidth*.82);if(e.key==='ArrowRight'||e.key==='PageDown'){track.scrollBy({left:step,behavior:'smooth'});e.preventDefault()}else if(e.key==='ArrowLeft'||e.key==='PageUp'){track.scrollBy({left:-step,behavior:'smooth'});e.preventDefault()}else if(e.key==='Home'){track.scrollTo({left:0,behavior:'smooth'});e.preventDefault()}else if(e.key==='End'){track.scrollTo({left:track.scrollWidth,behavior:'smooth'});e.preventDefault()}});
+ if('ResizeObserver'in window)new ResizeObserver(tick).observe(track);tick();
 }
 const REMOTE_STATUS_MAP=Object.freeze({
   "sur demande":"on_request",

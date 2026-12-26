@@ -28,6 +28,19 @@ try {
   const galleryCards = page.locator("#productGrid .product-card");
   assert.equal(await page.locator("#productGrid").getAttribute("data-spatial-gallery"), "true", "Catalogue must expose the spatial 3D gallery");
   assert.equal(await page.locator("#productGrid").evaluate(el => ["auto", "scroll"].includes(getComputedStyle(el).overflowX)), true, "Gallery must scroll horizontally");
+  const metrics=await page.locator("#productGrid").evaluate(el=>({sw:el.scrollWidth,cw:el.clientWidth,first:el.firstElementChild.getBoundingClientRect(),track:el.getBoundingClientRect()}));
+  assert.ok(metrics.sw>metrics.cw*2,"The complete gallery must remain horizontally reachable");
+  assert.ok(Math.abs((metrics.first.left+metrics.first.width/2)-(metrics.track.left+metrics.track.width/2))<3,"The first specimen card must be centered in the viewport");
+  await page.locator("#productGrid").evaluate(el=>{el.scrollLeft=el.scrollWidth});
+  await page.waitForTimeout(100);
+  const end=await page.locator("#productGrid .product-card").last().evaluate(el=>({r:el.getBoundingClientRect(),t:el.parentElement.getBoundingClientRect()}));
+  assert.ok(end.r.right<=end.t.right+2&&end.r.left>=end.t.left-2,"The final specimen card must be reachable without clipping");
+  await page.locator("#productGrid").evaluate(el=>{el.scrollLeft=0});
+  for(const [family,selector] of [["organism",".petri-dish"],["liquid",".culture-bottle"],["agar",".petri-stack"]]){
+   const m=await page.locator('#productGrid .product-card[data-gallery-family="'+family+'"]').first().locator(selector).evaluate(el=>{const r=el.getBoundingClientRect(),v=el.closest(".specimen-view").getBoundingClientRect();return{dx:Math.abs(r.left+r.width/2-v.left-v.width/2),ratio:r.width/v.width}});
+   assert.ok(m.dx<5,family+" specimen must be centered");assert.ok(m.ratio>.34,family+" specimen must have sufficient viewport scale");
+  }
+
   assert.ok(await page.locator("#productGrid .organism-sculpture").count() > 0, "Organisms must use illustrated 3D sculptures rather than photos");
   assert.ok(await galleryCards.count() > 0, "The public catalogue must render product cards");
   const organismCards = page.locator('#productGrid .product-card[data-gallery-family="organism"]');
