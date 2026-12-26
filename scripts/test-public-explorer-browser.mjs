@@ -123,6 +123,11 @@ try {
     const thirdZoomDepths = await page.evaluate(() => JSON.parse(document.querySelector("#field")?.dataset.visibleEdgeDepths || "[]"));
     if (thirdZoomDepths.includes(4)) failures.push(`${viewport.name}: the third zoom step must not expose any deeper generation ${JSON.stringify(thirdZoomDepths)}`);
 
+    // Deep exploration must not stop at the old overview-only 3.2x ceiling.
+    for (let step = 0; step < 32; step++) await page.locator("#zoomIn").click();
+    const deepZoomScale = await page.locator("#field").evaluate(el => Number(el.dataset.targetScale || 0));
+    if (deepZoomScale <= 12) failures.push(`${viewport.name}: repeated zoom-in must reach deep Notion levels beyond 12x, got ${deepZoomScale}`);
+
     const clicked = await page.evaluate(() => {
       const canvas = document.querySelector("#field");
       const boxes = JSON.parse(canvas?.dataset.visibleNodeHitBoxes || "{}");
