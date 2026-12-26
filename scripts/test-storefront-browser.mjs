@@ -26,6 +26,9 @@ try {
   await page.locator(".bal-space-transition__skip").click();
   await page.waitForURL("**/store/index.html#catalogue");
   const galleryCards = page.locator("#productGrid .product-card");
+  assert.equal(await page.locator("#productGrid").getAttribute("data-spatial-gallery"), "true", "Catalogue must expose the spatial 3D gallery");
+  assert.equal(await page.locator("#productGrid").evaluate(el => ["auto", "scroll"].includes(getComputedStyle(el).overflowX)), true, "Gallery must scroll horizontally");
+  assert.ok(await page.locator("#productGrid .organism-sculpture").count() > 0, "Organisms must use illustrated 3D sculptures rather than photos");
   assert.ok(await galleryCards.count() > 0, "The public catalogue must render product cards");
   for (const card of await galleryCards.all()) {
     assert.equal(await card.locator(".specimen-gallery").count(), 1, "Every culture must have its own specimen gallery");
