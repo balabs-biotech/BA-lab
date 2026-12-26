@@ -108,11 +108,11 @@ for (const universe of publicManifest.domains) {
  assert.ok(spoke.cross && !spoke.verified && !spoke.visualOnly,
   "Primary hub cords are visual hierarchy, not fabricated Notion relations");
 }
-assert.ok(publicSpace.stats.localAnastomoses>0,"The public graph must retain Academy biological anastomoses");
-assert.ok(publicSpace.edges.some(edge=>edge.cross&&!edge.verified&&edge.localAnastomosis&&edge.a.rootId===edge.b.rootId),"Local anastomoses must remain intra-universe and distinct from documented Notion links");
+assert.equal(publicSpace.stats.localAnastomoses,0,"The public graph must not invent lateral links between nearby pages");
+assert.equal(publicSpace.edges.filter(edge=>edge.cross&&!edge.verified&&!edge.hubLink).length,0,"Every public cross-branch must be backed by a documented relation or the eight primary hub cords");
 assert.ok(publicSpace.edges.some(edge=>edge.fractal&&edge.generation>=1));
 assert.ok(publicSpace.nodes.filter(node=>node.level>0&&!node.data?.relationOnly).every(node=>node.parent&&publicSpace.byId.has(node.parent)));
-assert.ok(publicSpace.nodes.filter(node=>node.data?.relationOnly).every(node=>node.parent===null));
+assert.ok(publicSpace.nodes.filter(node=>node.data?.relationOnly).every(node=>node.parent&&publicSpace.byId.has(node.parent)),"Reference-only pages must retain their referring page as visual parent");
 for(const universe of publicManifest.domains){
  const node=publicSpace.byId.get(universe.id);
  assert.ok(node);
