@@ -573,3 +573,8 @@ body.store-page{
 [dir="rtl"] .spatial-gallery .product-code{direction:ltr;text-align:left}
 [dir="rtl"] .spatial-gallery .product-index{left:auto;right:14px}
 [dir="rtl"] .spatial-gallery .product-family{right:auto;left:14px}
+
+/* The earlier desktop card width uses !important; override it explicitly on narrow viewports. */
+@media(max-width:700px){
+ .spatial-gallery .product-card{flex-basis:82vw!important;width:82vw!important}
+}
