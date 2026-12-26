@@ -383,3 +383,31 @@ body.store-page{
  .spatial-gallery.product-grid{scroll-behavior:auto}
  .spatial-gallery .product-card{transition:none;will-change:auto}
 }
+
+
+/* Distinct physical forms for each biological collection */
+.spatial-gallery .specimen--organism .specimen-view{display:grid;place-items:center}
+.spatial-gallery .specimen--organism .petri-dish{width:min(66%,230px)}
+.spatial-gallery .organism-sculpture{z-index:5}
+.spatial-gallery .specimen--agar .specimen-view{display:grid;place-items:center}
+.spatial-gallery .petri-stack{position:relative;width:min(72%,250px);aspect-ratio:1.2;transform:perspective(760px) rotateX(57deg) rotateZ(-14deg) translateZ(18px);transform-style:preserve-3d;filter:drop-shadow(0 20px 18px #0005)}
+.spatial-gallery .petri-layer{position:absolute;left:50%;top:0;width:100%;aspect-ratio:1;border:7px solid rgba(226,237,238,.72);border-radius:50%;background:linear-gradient(145deg,rgba(250,255,250,.32),rgba(89,126,146,.18));box-shadow:inset 0 0 0 2px #fff5,inset 0 0 24px #fff3,0 8px 12px #0005;transform-style:preserve-3d}
+.spatial-gallery .petri-layer--back{z-index:1;transform:translateX(-50%) translateY(-17px) translateZ(-16px)}
+.spatial-gallery .petri-layer--middle{z-index:2;transform:translateX(-50%) translateY(-2px) translateZ(0)}
+.spatial-gallery .petri-layer--front{z-index:3;transform:translateX(-50%) translateY(13px) translateZ(16px)}
+.spatial-gallery .petri-layer-fill{position:absolute;inset:8%;border:1px solid #fff6;border-radius:50%;background:radial-gradient(ellipse at 38% 32%,#fff0c9 0%,#ead7a4 28%,#c6ae7c 62%,#9c895f 100%);box-shadow:inset 0 0 18px #8d754455}
+.spatial-gallery .petri-layer-glint{position:absolute;inset:9% 15% 58%;border-radius:50%;background:linear-gradient(180deg,#fff8,transparent);filter:blur(2px)}
+.spatial-gallery .specimen--liquid .specimen-view{display:grid;place-items:center}
+.spatial-gallery .culture-bottle{position:relative;width:126px;height:190px;transform:perspective(700px) rotateY(-17deg) rotateX(4deg) translateZ(18px);transform-style:preserve-3d;filter:drop-shadow(0 24px 20px #0006)}
+.spatial-gallery .culture-bottle__cap{position:absolute;z-index:5;left:39px;top:2px;width:50px;height:25px;border:1px solid #d4bd8a;border-radius:6px 6px 4px 4px;background:repeating-linear-gradient(90deg,#8b7045 0 4px,#b99a62 4px 6px);box-shadow:inset 0 3px 4px #fff5,0 4px 5px #0005}
+.spatial-gallery .culture-bottle__neck{position:absolute;z-index:3;left:43px;top:22px;width:42px;height:37px;border:2px solid rgba(229,241,239,.8);border-bottom:0;border-radius:5px 5px 0 0;background:linear-gradient(90deg,#ffffff30,#d8eff033 38%,#ffffff66 53%,#7394a333);box-shadow:inset 5px 0 7px #fff3,inset -5px 0 7px #071b3622}
+.spatial-gallery .culture-bottle__body{position:absolute;left:9px;top:48px;display:block;width:110px;height:132px;overflow:hidden;border:2px solid rgba(225,239,238,.86);border-radius:20px 20px 17px 17px;background:linear-gradient(105deg,#ffffff55 0%,#b9d9dd20 18%,#e5f6f455 38%,#ffffff18 58%,#668b9a44 100%);box-shadow:inset 7px 0 12px #fff4,inset -8px 0 12px #071b3633,inset 0 0 0 2px #fff2,0 9px 18px #0004;transform:translateZ(8px)}
+.spatial-gallery .culture-bottle__liquid{position:absolute;left:3px;right:3px;bottom:3px;height:57%;border-radius:7px 7px 12px 12px;background:linear-gradient(100deg,#226d7bdf 0%,#75c7c4ee 28%,#b4e5d5e8 52%,#3b91a4e8 100%);box-shadow:inset 0 7px 9px #e4fff655,inset 0 -8px 12px #123f5b66}
+.spatial-gallery .culture-bottle__liquid:before{content:"";position:absolute;left:0;right:0;top:-3px;height:7px;border-radius:50%;background:linear-gradient(90deg,#8dd8d0,#e2f6d7,#4b9eae);opacity:.9}
+.spatial-gallery .culture-bottle__bubble{position:absolute;z-index:2;bottom:35px;width:7px;height:7px;border:1px solid #e9fffa99;border-radius:50%;background:radial-gradient(circle at 30% 25%,#fff,#b5e9df88 70%);box-shadow:0 0 8px #b5e9df66}
+.spatial-gallery .culture-bottle__bubble--one{left:31px;bottom:65px;width:5px;height:5px}
+.spatial-gallery .culture-bottle__bubble--two{right:25px;bottom:44px;width:8px;height:8px}
+.spatial-gallery .culture-bottle__glint{position:absolute;z-index:3;left:9px;top:9px;width:12px;height:91px;border-radius:50%;background:linear-gradient(90deg,#fff9,transparent);filter:blur(2px)}
+.spatial-gallery .culture-bottle__label{position:absolute;z-index:4;left:17px;right:17px;top:48px;height:25px;border:1px solid #d7c9a477;border-radius:2px;background:linear-gradient(90deg,#eee5d2cc,#fff8e7e8,#c5b38ccc);box-shadow:0 2px 4px #071b3633}
+.spatial-gallery .specimen--liquid .specimen-shadow{left:24%;right:24%;bottom:4%;height:18px}
+@media(max-width:700px){.spatial-gallery .petri-stack{width:74%}.spatial-gallery .culture-bottle{transform:perspective(650px) rotateY(-15deg) scale(.92)}}
