@@ -127,8 +127,11 @@ try {
     // Opening the embedded explorer can scroll the horizontal chapter track to
     // its network chapter. Reset to the first chapter before auditing the full
     // editorial sequence.
-    await page.locator('body>.chapter-rail .neural-node').first().click();
+    const horizontalTabs = page.locator('.site-nav a');
+    assert.ok(await horizontalTabs.count() >= 7, 'Horizontal chapter tabs must remain the primary chapter navigation');
+    await horizontalTabs.first().click();
     await page.waitForFunction(() => document.querySelector('#chapter-home')?.getAttribute('aria-current') === 'page', undefined, { timeout: 15000 });
+    assert.equal(await page.locator('body>.chapter-rail.neural-rail').evaluateAll(nodes => nodes.every(node => getComputedStyle(node).display === 'none')), true, 'The experimental neural progress rail must stay hidden');
 
     // Audit real image decoding on every editorial chapter after navigation.
     const chapterImageAudits = [];
@@ -139,9 +142,8 @@ try {
       }
       await page.waitForFunction((id) => document.querySelector('#chapter-' + id)?.getAttribute('aria-current') === 'page', chapter, { timeout: 10000 });
       await page.waitForFunction((index) => { const track=document.querySelector('#experienceTrack'); return !!track && Math.abs(track.scrollLeft-index*track.clientWidth)<3; }, index, { timeout: 10000 });
-      const activeNode = await page.locator('body>.chapter-rail .neural-node.is-active').count();
-      assert.equal(activeNode,1,'Exactly one neural chapter node must be active at a time');
-      assert.equal(await page.locator('body>.chapter-rail .neural-node').nth(index).getAttribute('aria-current'),'step','The active neural node must identify the current chapter');
+      assert.equal(await page.locator('body>.chapter-rail.neural-rail').evaluateAll(nodes => nodes.every(node => getComputedStyle(node).display === 'none')), true, 'The neural progress rail must remain hidden in the no-rail experiment');
+      assert.ok(await page.locator('.site-nav a').count() >= 7, 'Horizontal chapter tabs must remain available while progressing through chapters');
       await page.waitForTimeout(650);
       if (viewport.name === 'mobile' && chapter === 'network') {
         const frame = await page.locator('#inlineExplorer').evaluate(root => {
