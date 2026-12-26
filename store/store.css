@@ -546,3 +546,23 @@ body.store-page{
 @media(min-width:701px){
  .spatial-gallery.product-grid{transform-style:flat!important}
 }
+
+/* Quiet the redundant English 3D captions; the family and reference labels already identify each specimen. */
+.spatial-gallery .specimen-view-label{display:none!important}
+.spatial-gallery .product-index{font-size:9px;letter-spacing:.14em}
+.spatial-gallery .product-family{font-size:9px;letter-spacing:.11em}
+.spatial-gallery .product-card[data-gallery-family="organism"] .product-visual--museum{
+ background:radial-gradient(ellipse at 50% 42%,#263438 0%,#17272b 45%,#0b1720 100%)!important;
+}
+.spatial-gallery .product-card[data-gallery-family="liquid"] .product-visual--museum{
+ background:radial-gradient(ellipse at 50% 42%,#263541 0%,#172634 45%,#0b1720 100%)!important;
+}
+.spatial-gallery .product-card[data-gallery-family="agar"] .product-visual--museum{
+ background:radial-gradient(ellipse at 50% 42%,#38332b 0%,#24241f 45%,#111a22 100%)!important;
+}
+.spatial-gallery .culture-bottle__label{
+ display:flex;align-items:center;justify-content:center;gap:5px;
+ font:600 7px/1 var(--store-mono);letter-spacing:.06em;color:#3d3a31;
+}
+.spatial-gallery .culture-bottle__label small{font-size:5px;letter-spacing:.13em;opacity:.7}
+.spatial-gallery .culture-bottle__label b{font-size:8px;font-weight:700}
