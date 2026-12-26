@@ -601,3 +601,11 @@ body.store-page{
 .spatial-gallery .specimen--organism .petri-dish,
 .spatial-gallery .specimen--agar .petri-stack,
 .spatial-gallery .specimen--liquid .culture-bottle{transform:none!important}
+
+/* Absolute optical anchor removes inherited 3D perspective offsets in the CSS fallback. */
+.spatial-gallery .specimen--organism .petri-dish,
+.spatial-gallery .specimen--agar .petri-stack,
+.spatial-gallery .specimen--liquid .culture-bottle{
+ position:absolute!important;left:50%!important;top:50%!important;
+ margin:0!important;transform:translate(-50%,-50%)!important;
+}
