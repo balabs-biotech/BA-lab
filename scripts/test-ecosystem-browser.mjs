@@ -256,7 +256,7 @@ try {
     await page.waitForFunction(() => document.querySelector('#selection .selection-title')?.textContent?.trim() === '🧫 Microbiologie & sciences cellulaires', undefined, { timeout: 15000 });
     const focusedHomepageUrl = new URL(originalUrl);
     focusedHomepageUrl.searchParams.set('node', 'microbiology');
-    focusedHomepageUrl.hash = '#chantiers';
+    focusedHomepageUrl.hash = '#universe';
     assert.equal(page.url(), focusedHomepageUrl.toString(), 'Selecting a universe must stay inside the BA Labs homepage, preserve the explorer anchor and expose its shareable deep link');
     assert.ok((await page.locator('#selection').innerText()).length > 0, 'Direct domain selection must focus the requested universe in the embedded scene');
     assert.equal(await page.locator('#selection .selection-title').textContent(), '🧫 Microbiologie & sciences cellulaires', 'The selected universe must be visibly named in the compact dock');
