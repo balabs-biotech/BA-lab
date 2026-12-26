@@ -77,7 +77,7 @@ function bottle(seed){
  for(let i=0;i<7;i++){const b=mesh(new T.SphereGeometry(.018+rand()*.02,12,8),new T.MeshPhysicalMaterial({color:0xc8ece8,roughness:.08,transmission:.7,transparent:true,opacity:.75}),g,false);const a=rand()*Math.PI*2;b.position.set(Math.cos(a)*(.16+rand()*.2),.34+rand()*.52,Math.sin(a)*(.16+rand()*.2));}
  g.scale.setScalar(.92);g.rotation.y=-.22;g.position.y=-.06;scene.add(g);floorShadow.scale.set(.7,1,.55);return g;
 }
-function clearModel(){if(current){scene.remove(current);current.traverse(o=>{o.geometry?.dispose?.();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material?.dispose?.();});current=null;}}
+function clearModel(){if(current){scene.remove(current);current.traverse(o=>{o.geometry?.dispose?.();if(Array.isArray(o.material))o.material.forEach(m=>{if(m!==glass&&m!==rimGlass)m.dispose();});else if(o.material&&o.material!==glass&&o.material!==rimGlass)o.material.dispose();});current=null;}}
 function resize(){if(!card)return;const view=card.querySelector(".specimen-view");if(!view)return;const r=view.getBoundingClientRect();if(r.width<2||r.height<2)return;renderer.setSize(Math.round(r.width),Math.round(r.height),false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();}
 function draw(t=0){raf=0;if(!card||document.hidden)return;const dt=Math.min(.05,(t-previous)/1000||0);previous=t;if(current)current.rotation.y+=dt*.04;renderer.render(scene,camera);raf=requestAnimationFrame(draw);}
 function stop(){if(raf)cancelAnimationFrame(raf);raf=0;}
