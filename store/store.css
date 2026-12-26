@@ -596,3 +596,8 @@ body.store-page{
 .spatial-gallery .specimen--liquid .culture-bottle{
  justify-self:center;align-self:center;margin-inline:auto;
 }
+
+/* The WebGL scene supplies the real perspective; keep the no-WebGL fallback optically centered. */
+.spatial-gallery .specimen--organism .petri-dish,
+.spatial-gallery .specimen--agar .petri-stack,
+.spatial-gallery .specimen--liquid .culture-bottle{transform:none!important}
