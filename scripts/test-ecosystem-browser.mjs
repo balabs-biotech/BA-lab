@@ -240,19 +240,16 @@ try {
     });
     await page.waitForFunction(() => {
       const chapter = document.querySelector('#chapter-store');
-      return document.querySelectorAll('body>.chapter-rail .neural-node').length === 7 &&
-        document.querySelectorAll('body>.chapter-rail .neural-node.is-active').length === 1 &&
-        document.querySelector('body>.chapter-rail .neural-node:nth-child(7)')?.getAttribute('aria-current') === 'step' &&
-        chapter?.getAttribute('aria-current') === 'page';
+      const rails = [...document.querySelectorAll('body>.chapter-rail.neural-rail')];
+      return chapter?.getAttribute('aria-current') === 'page' &&
+        rails.every(rail => getComputedStyle(rail).display === 'none');
     }, undefined, { timeout: 10000 });
     const allChapterImageAudits = chapterImageAudits.flatMap(audit => audit.images);
     assert.ok(allChapterImageAudits.length > 0, 'Editorial chapters must contain real image elements');
     const originalUrl = page.url();
-    const researchChapter = page.locator('.neural-node[data-index="1"]');
-    await researchChapter.click();
+    await page.locator('.site-nav a[data-i18n="navWork"]').click();
     await page.waitForFunction(() => document.querySelector('#chapter-research')?.getAttribute('aria-current') === 'page', undefined, { timeout: 10000 });
-    const networkChapter = page.locator('.neural-node[data-index="2"]');
-    await networkChapter.click();
+    await page.locator('.site-nav a[data-i18n="navExplore"]').click();
     await page.waitForFunction(() => document.querySelector('#chapter-network')?.getAttribute('aria-current') === 'page', undefined, { timeout: 10000 });
     await page.locator('#chapter-network a[data-domain-page="microbiology"]').click();
     await page.waitForFunction(() => document.querySelector('#selection .selection-title')?.textContent?.trim() === '🧫 Microbiologie & sciences cellulaires', undefined, { timeout: 15000 });
