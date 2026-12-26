@@ -130,6 +130,9 @@ try {
     const deepZoomDepths = await page.locator("#field").evaluate(el => JSON.parse(el.dataset.visibleEdgeDepths || "[]"));
     if (!deepZoomDepths.includes(4)) failures.push(`${viewport.name}: deep zoom must expose the fourth documented generation instead of stopping at shallow levels ${JSON.stringify(deepZoomDepths)}`);
 
+    // Return to the overview before asserting that a peripheral root label is clickable.
+    // Deep zoom may legitimately move that root outside the current camera viewport.
+    await page.locator("#reset").click();
     const clicked = await page.evaluate(() => {
       const canvas = document.querySelector("#field");
       const boxes = JSON.parse(canvas?.dataset.visibleNodeHitBoxes || "{}");
