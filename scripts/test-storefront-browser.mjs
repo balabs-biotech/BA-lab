@@ -112,6 +112,16 @@ try {
   assert.equal(await liquidCards.first().locator(".petri-dish").count(), 0, "Liquid cultures must not be shown in Petri dishes");
   assert.equal(await agarCards.first().locator(".petri-stack").count(), 1, "Agar must be displayed as a stack of Petri dishes");
   assert.equal(await agarCards.first().locator(".petri-layer").count(), 3, "Agar stack must visibly contain three Petri dishes");
+  const rendererAsset = await page.request.get(new URL("./specimen-renderer.js", page.url()).href);
+  assert.equal(rendererAsset.status(), 200, "The shared WebGL specimen renderer must be served with the Store");
+  const rendererSource = await rendererAsset.text();
+  for (const token of ["WebGLRenderer", "MeshPhysicalMaterial", "LatheGeometry", "TubeGeometry"]) {
+    assert.ok(rendererSource.includes(token), "The specimen renderer must implement physical 3D geometry: " + token);
+  }
+  await page.waitForTimeout(700);
+  const specimenCanvasCount = await page.locator("#productGrid canvas.specimen-webgl").count();
+  assert.ok(specimenCanvasCount <= 1, "The catalogue must reuse one WebGL canvas instead of creating one context per product");
+
   for (const family of ["agar", "organism", "liquid"]) {
     assert.equal(await page.locator('.filter-button[data-filter="' + family + '"]').count(), 1, "The museum gallery must expose the " + family + " collection");
   }
