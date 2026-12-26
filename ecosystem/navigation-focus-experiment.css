@@ -4,12 +4,12 @@
 html body > .chapter-rail.neural-rail {
   display: none !important;
 }
-html body .experience-page {
+html body #app.balabs-ui main .experience-page {
   padding-inline-start: clamp(18px, 2vw, 34px) !important;
   padding-inline-end: clamp(18px, 2vw, 34px) !important;
 }
 @media (max-width: 760px) {
-  html body .experience-page {
+  html body #app.balabs-ui main .experience-page {
     padding-inline: 10px !important;
   }
 }
