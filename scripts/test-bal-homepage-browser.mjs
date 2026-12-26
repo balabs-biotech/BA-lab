@@ -30,6 +30,24 @@ try{
   assert.match(brand.location,/Sétif/i);
   assert.ok(brand.bodyBackground.includes('radial-gradient'),'Brand background layers must be applied');
   assert.ok(brand.navBackground!=='rgba(0, 0, 0, 0)','Navigation must have an explicit branded surface');
+  const navigationLayout=await page.evaluate(()=>{
+   const tabs=document.querySelector('.site-nav');
+   const rail=document.querySelector('body > .chapter-rail');
+   const chapter=document.querySelector('.experience-page');
+   const tabsStyle=tabs&&getComputedStyle(tabs);
+   const chapterStyle=chapter&&getComputedStyle(chapter);
+   return {
+    tabsVisible:!!tabs&&tabsStyle.display!=='none'&&tabs.getClientRects().length>0,
+    tabCount:tabs?.querySelectorAll('a').length||0,
+    neuralRailHidden:!rail||getComputedStyle(rail).display==='none',
+    chapterStartPadding:chapterStyle?parseFloat(chapterStyle.paddingInlineStart):null,
+    chapterEndPadding:chapterStyle?parseFloat(chapterStyle.paddingInlineEnd):null
+   };
+  });
+  assert.ok(navigationLayout.tabsVisible&&navigationLayout.tabCount>=5,'Horizontal chapter tabs must remain visible');
+  assert.ok(navigationLayout.neuralRailHidden,'The experimental neural side rail must be hidden');
+  assert.ok(navigationLayout.chapterStartPadding!==null&&navigationLayout.chapterStartPadding<=34,'Chapter content must reclaim the former side-rail gutter');
+  assert.ok(navigationLayout.chapterEndPadding<=34,'Chapter content must use a balanced full-width layout');
   assert.deepEqual(errors,[],'No uncaught homepage errors');
   await page.screenshot({path:'artifacts/bal-identity/home-'+viewport.name+'.png',fullPage:true});
   await page.goto(base+'/ecosystem/explorer-2d.html?lang=fr',{waitUntil:'networkidle',timeout:45000});
