@@ -43,7 +43,7 @@ for(const lang of ["fr","en","ar","pt"]){
  assert.ok(localLinks.every(edge=>edge.a.parent===edge.b.parent&&edge.a.level===edge.b.level&&graph.byId.get(edge.parentId)?.level<=1),`${lang}: local anastomoses must be restrained sibling links, not a cross-level mesh`);
  assert.ok(new Set(localLinks.map(edge=>edge.parentId)).size===localLinks.length,`${lang}: no parent may receive more than one local anastomosis`);
  assert.ok(graph.nodes.filter(node=>node.level>0&&!node.data?.relationOnly).every(node=>node.parent&&graph.byId.has(node.parent)));
- assert.ok(graph.nodes.filter(node=>node.data?.relationOnly).every(node=>node.parent===null));
+ assert.ok(graph.nodes.filter(node=>node.data?.relationOnly).every(node=>node.parent&&graph.byId.has(node.parent)),`${lang}: reference-only pages must keep their referencing page in the visual navigation lineage`);
  console.log(`✓ ${lang}: Notion parent/child adapter connected to shared biological graph`);
 }
 const graphSource=readFileSync(new URL("../ecosystem/explorer-2d-graph.js",import.meta.url),"utf8");
@@ -51,12 +51,12 @@ const rendererSource=readFileSync(new URL("../ecosystem/explorer-2d-pixi.js",imp
 const explorerSource=readFileSync(new URL("../ecosystem/explorer-2d.js",import.meta.url),"utf8");
 const sharedRenderer=readFileSync(new URL("../ecosystem-core/explorer-2d-pixi.js",import.meta.url),"utf8");
 assert.match(graphSource,/createVernpixiNetwork/);
-assert.match(graphSource,/petriLocalAnastomoses: true/,"The public graph must use the shared renderer’s restrained sibling anastomosis rule");
+assert.match(graphSource,/petriRingAnastomoses: false/,"The public graph must not add synthetic inter-universe ring branches");
 assert.doesNotMatch(graphSource,/addPublicLocalAnastomoses/,"The public graph must not inject a dense synthetic mesh beyond the shared biological topology");
 assert.match(graphSource,/layoutMode: "petri-sphere"/,"The public website must explicitly activate exact Petri-sphere geometry");
 assert.match(graphSource,/coreRootId: hub\.id/);
 assert.match(graphSource,/startAngle: -Math\.PI \/ 2/);
-assert.match(graphSource,/edge\.interterritory/,"The adapter must retain visual-only interterritory edges");
+assert.doesNotMatch(graphSource,/petriLocalAnastomoses: true/,"The public graph must not add synthetic lateral sibling branches");
 assert.match(graphSource,/interterritoryAnastomoses: network\.stats\.interterritoryAnastomoses/);
 assert.match(sharedRenderer,/e\.anastomosis\)path\.bezierCurveTo/,"Interterritory hyphae must use tangent-aligned cubic curves");
 assert.match(sharedRenderer,/e\.anastomosis\?\.78/,"Interterritory hyphae must have a distinct filament hierarchy");
