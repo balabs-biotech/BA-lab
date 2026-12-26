@@ -214,8 +214,8 @@ try {
     if (viewport.name === 'mobile') {
       assert.ok(selectedCamera.focusY > 0 && selectedCamera.focusY < selectedCamera.height * .46,
         'Mobile selection camera must place the focused node above the bottom selection dock: ' + JSON.stringify(selectedCamera));
-      assert.ok(selectedCamera.scale <= 1.2,
-        'Mobile deep selection must preserve a readable surrounding territory instead of magnifying one isolated node: ' + JSON.stringify(selectedCamera));
+      assert.ok(selectedCamera.scale <= 2.0,
+        'Mobile deep selection must fit the selected page with its parent context instead of magnifying one isolated node: ' + JSON.stringify(selectedCamera));
     } else {
       assert.ok(selectedCamera.scale <= 2.5,
         'Desktop deep selection must retain the parent branch and nearby sibling context instead of magnifying an isolated leaf: ' + JSON.stringify(selectedCamera));

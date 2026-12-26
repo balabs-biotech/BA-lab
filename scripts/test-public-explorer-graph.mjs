@@ -93,7 +93,7 @@ for(const lang of languages){
  assert.equal(graphPages.length,actualIds.size,`${lang}: Notion pages must have exactly one spatial identity`);
  assert.ok(graphPages.every(node=>node.data.url===`https://app.notion.com/p/${node.data.notionId}`));
  const relationOnlyPages=graphPages.filter(node=>node.data.relationOnly);
- assert.ok(relationOnlyPages.every(node=>node.parent===null),`${lang}: linked pages absent from the canonical tree must not acquire false Notion parentage`);
+ assert.ok(relationOnlyPages.every(node=>node.parent&&graph.byId.has(node.parent)),`${lang}: linked pages must retain the actual page that references them as their navigable visual parent`);
  assert.ok(relationOnlyPages.every(node=>graph.edges.some(edge=>edge.verified&&edge.basis==="notion-link"&&(edge.a.id===node.id||edge.b.id===node.id))),`${lang}: every reference-only page must retain a documented Notion link`);
  assert.ok(graph.edges.filter(edge=>edge.fractal).every(edge=>edge.a.id===edge.b.parent),"Hierarchy filaments must preserve actual page parentage");
  const localReferenceEdges=graph.edges.filter(edge=>edge.localReferenceLink===true);
@@ -116,34 +116,12 @@ for(const lang of languages){
  const organismAngles=organismNodes.map(node=>((Math.atan2(node.y,node.x)+Math.PI*2)%(Math.PI*2))).sort((a,b)=>a-b);
  const organismGaps=organismAngles.map((angle,index)=>(organismAngles[(index+1)%organismAngles.length]-angle+Math.PI*2)%(Math.PI*2));
  assert.ok(organismGaps.every(gap=>Math.abs(gap-Math.PI*2/organismNodes.length)<1e-7),`${lang}: mycology organisms must be evenly distributed around their shared orbit`);
- assert.ok(graph.stats.localAnastomoses>0,"The public overview must retain the Academy engine local biological anastomoses");
- assert.equal(graph.stats.interterritoryAnastomoses,8,"The eight scientific universes must be joined by eight visual-only ring hyphae");
- assert.equal(graph.stats.interterritoryConnected,true,"The eight universe territories must form one connected mycelial network");
- const interterritory=graph.edges.filter(edge=>edge.interterritory===true);
- assert.equal(interterritory.length,8);
- assert.ok(interterritory.every(edge=>edge.visualOnly&&edge.anastomosis&&edge.cross),"Interterritory hyphae must remain visual-only anastomoses");
- assert.ok(interterritory.every(edge=>!edge.a.data?.relationOnly&&!edge.b.data?.relationOnly),"Reference-only Notion pages must not become false terminal anchors for interterritory bridges");
- assert.ok(interterritory.every(edge=>!edge.verified&&!edge.fractal),"Visual bridges must not masquerade as Notion relations or hierarchy edges");
- const parentEdgeByChild=new Map(graph.edges.filter(edge=>!edge.cross).map(edge=>[edge.b.id,edge]));
- for(const edge of interterritory){
-  for(const [node,tangent] of [[edge.a,edge.tangentA],[edge.b,edge.tangentB]]){
-   const parent=parentEdgeByChild.get(node.id)?.a;
-   assert.ok(parent&&tangent,"Every bridge endpoint must attach to a terminal hypha");
-   const dx=node.x-parent.x,dy=node.y-parent.y,length=Math.hypot(dx,dy);
-   assert.ok((dx*tangent.x+dy*tangent.y)/length>.999,"Cubic bridge tangents must align with their terminal hyphae");
-  }
- }
-
- const interterritoryAdjacency=new Map(universeIds.map(id=>[id,new Set()]));
- for(const edge of interterritory){
-  interterritoryAdjacency.get(edge.a.rootId).add(edge.b.rootId);
-  interterritoryAdjacency.get(edge.b.rootId).add(edge.a.rootId);
- }
- const connected=new Set(),queue=[universeIds[0]];
- while(queue.length){const id=queue.shift();if(connected.has(id))continue;connected.add(id);queue.push(...interterritoryAdjacency.get(id));}
- assert.equal(connected.size,8,"Eight ring bridges must connect all eight peripheral universes");
-
- assert.ok(graph.edges.filter(edge=>edge.cross&&!edge.verified&&!edge.interterritory&&!edge.hubLink).every(edge=>edge.localAnastomosis&&edge.a.rootId===edge.b.rootId),"Local anastomoses must remain inside their own Notion universe; primary hub cords are a separate structural class");
+ assert.equal(graph.stats.localAnastomoses,0,"The public map must not invent lateral branches between nearby sibling pages");
+ assert.equal(graph.stats.interterritoryAnastomoses,0,"The public map must not draw decorative bridges between unrelated universes");
+ assert.equal(graph.stats.interterritoryConnected,false,"Connectivity must come from documented parentage and relations, not a synthetic ring");
+ assert.equal(graph.edges.filter(edge=>edge.visualOnly||edge.anastomosis).length,0,"Every visible branch must represent a documented parent or relation, never a floating decorative hypha");
+ assert.ok(relationOnlyPages.every(node=>node.parent&&graph.byId.has(node.parent)),lang+": reference-only pages must retain the page that references them as their navigable parent");
+ assert.ok(graph.edges.filter(edge=>edge.cross&&!edge.verified&&!edge.hubLink).length===0,"No unverified lateral edge may be added to the public Notion graph");
  assert.equal(graph.stats.nodeCount,graph.nodes.length);
  assert.equal(graph.stats.edgeCount,graph.edges.length);
  const repeat=createPublicMycologyNetwork(manifest.domains,manifest.mycology);

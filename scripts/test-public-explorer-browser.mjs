@@ -92,9 +92,9 @@ try {
       failures.push(`${viewport.name}: explorer must not create vertical page scrolling ${JSON.stringify(metrics.document)}`);
     }
     if (!metrics.allOverviewLabelsVisible || metrics.geometry.visibleEdgeDepths.some(depth => depth !== 0) || metrics.geometry.universes !== 8 ||
-        metrics.geometry.inoculationPoints !== 8 || metrics.geometry.interterritoryAnastomoses !== 8 ||
-        metrics.geometry.connected !== "true") {
-      failures.push(`${viewport.name}: the global overview must show the MYCOLOGIE hub and eight universes without prematurely exposing descendant branches ${JSON.stringify(metrics.geometry)}`);
+        metrics.geometry.inoculationPoints !== 8 || metrics.geometry.interterritoryAnastomoses !== 0 ||
+        metrics.geometry.connected !== "false") {
+      failures.push(`${viewport.name}: the overview must show the MYCOLOGIE hub and eight universes without invented lateral bridges or prematurely exposed descendants ${JSON.stringify(metrics.geometry)}`);
     }
 
     // Verify that descendant generations appear progressively, not all at once.
@@ -123,6 +123,16 @@ try {
     const thirdZoomDepths = await page.evaluate(() => JSON.parse(document.querySelector("#field")?.dataset.visibleEdgeDepths || "[]"));
     if (thirdZoomDepths.includes(4)) failures.push(`${viewport.name}: the third zoom step must not expose any deeper generation ${JSON.stringify(thirdZoomDepths)}`);
 
+    // Deep exploration must not stop at the old overview-only 3.2x ceiling.
+    for (let step = 0; step < 32; step++) await page.locator("#zoomIn").click();
+    const deepZoomScale = await page.locator("#field").evaluate(el => Number(el.dataset.targetScale || 0));
+    if (deepZoomScale <= 12) failures.push(`${viewport.name}: repeated zoom-in must reach deep Notion levels beyond 12x, got ${deepZoomScale}`);
+    const deepZoomDepths = await page.locator("#field").evaluate(el => JSON.parse(el.dataset.visibleEdgeDepths || "[]"));
+    if (!deepZoomDepths.includes(4)) failures.push(`${viewport.name}: deep zoom must expose the fourth documented generation instead of stopping at shallow levels ${JSON.stringify(deepZoomDepths)}`);
+
+    // Return to the overview before asserting that a peripheral root label is clickable.
+    // Deep zoom may legitimately move that root outside the current camera viewport.
+    await page.locator("#reset").click();
     const clicked = await page.evaluate(() => {
       const canvas = document.querySelector("#field");
       const boxes = JSON.parse(canvas?.dataset.visibleNodeHitBoxes || "{}");
