@@ -141,6 +141,7 @@ assert.match(publicRenderer,/fullRootLabels: true/,"The desktop overview must sh
 assert.match(publicRenderer,/hub: 1\.5/,"Public hub filaments must use the Academy stroke weight");
 assert.match(publicRenderer,/primary: 1\.5/,"Public primary filaments must use the Academy stroke weight");
 assert.match(publicRenderer,/generation: \(generation\) => Math\.max\(0\.45, generation === 1 \? 1\.5 : generation === 2 \? 1\.15 : 0\.85\)/,"Public generation filaments must use Academy-scale widths");
+assert.doesNotMatch(publicRenderer,/straightenOverviewHierarchy:\s*true/,"A filament must keep the same growth geometry across zoom levels instead of snapping from straight to curved");
 assert.match(explorer,/mycologyChildren=data\.mycology\?\.children\|\|\[\]/,"The site must load MYCOLOGIE subpages from its language manifest");
 assert.doesNotMatch(explorer,/DOUBLE-CLICK|DOUBLE CLICK|e\.detail<2/,"Navigation must not require a double-click");
 assert.match(explorer,/function syncExplorerUrl\(/,"Selecting a Notion node must create a shareable deep link");

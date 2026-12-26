@@ -21,7 +21,9 @@ const PUBLIC_LINE_WIDTHS = {
 
 // The public site inherits the Academy renderer’s native hierarchy visibility.
 // Only the public palette, anchor scale and cross-universe context rules differ.
-// The Academy's level-based alpha curve controls the progressive zoom reveal.
+// Keep one deterministic growth path at every zoom: the overview must not flatten
+// hierarchy filaments and then snap them into curves when the camera crosses a threshold.
+// Directional bends stay subtle, so primary axes can remain taut without looking mechanical.
 export function createPixiRenderer(canvas) {
   return createSharedPixiRenderer(canvas, {
     palette: PUBLIC_PALETTE,
@@ -32,7 +34,7 @@ export function createPixiRenderer(canvas) {
     nodeRadiusScale: 0.78,
     nodeHaloScale: 1.55,
     hideOverviewVisualOnlyEdges: true,
-    straightenOverviewHierarchy: true,
+    showOverviewSecondaryTendrils: false,
     routeRootRelationsAlongRing: false,
     routeCrossRelationsAlongRing: false,
     backgroundColor: 0x071b36,
