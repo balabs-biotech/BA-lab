@@ -251,12 +251,18 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
       const entry = { target: target.id, label: relation.label, basis, evidence: relation.evidence };
       addRelationIndex(relationIndex, source.id, entry);
       addRelationIndex(relationIndex, target.id, { ...entry, target: source.id });
+      const relationDepth = Math.max(source.level, target.level);
+      const localReferenceLink = source.rootId === target.rootId && target.data?.relationOnly === true;
       edges.push({
         a: source,
         b: target,
-        depth: Math.max(source.level, target.level),
-        generation: Math.max(source.level, target.level) + 1,
-        cross: true,
+        depth: relationDepth,
+        generation: relationDepth + (localReferenceLink ? 0 : 1),
+        // A reference-only page is a local, documented branch of the page
+        // that links to it. It must not inherit the cross-universe visibility
+        // gate, otherwise it appears as an isolated point in the overview.
+        cross: !localReferenceLink,
+        localReferenceLink,
         verified: true,
         basis,
         label: relation.label,
@@ -278,11 +284,14 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
     verifiedRelations: relationPairs.size,
     explicitRelations,
     contentRelations,
-    crossUniverseConnections: relationPairs.size,
+    crossUniverseConnections: edges.filter((edge) => edge.cross && edge.verified).length,
     localAnastomoses,
     interterritoryAnastomoses: network.stats.interterritoryAnastomoses,
     interterritoryConnected: network.stats.interterritoryConnected,
-    canonicalNotionPageCount: nodes.filter((node) => node.data?.notionId).length
+    canonicalNotionPageCount: nodes.filter((node) => node.data?.notionId).length,
+    localReferenceConnections: edges.filter((edge) => edge.localReferenceLink).length,
+    unconnectedReferencePages: nodes.filter((node) => node.data?.relationOnly)
+      .filter((node) => !edges.some((edge) => edge.localReferenceLink && edge.b.id === node.id)).length
   };
   return { nodes, edges, byId, relationIndex, stats };
 }

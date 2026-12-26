@@ -30,11 +30,15 @@ try {
       edges: Number(el.dataset.edgeCount || 0),
       verifiedRelations: Number(el.dataset.verifiedRelations || 0),
       crossUniverseConnections: Number(el.dataset.crossUniverseConnections || 0),
-      visualInterUniverseAnastomoses: Number(el.dataset.interUniverseAnastomoses || 0)
+      visualInterUniverseAnastomoses: Number(el.dataset.interUniverseAnastomoses || 0),
+      localReferenceConnections: Number(el.dataset.localReferenceConnections || 0),
+      unconnectedReferencePages: Number(el.dataset.unconnectedReferencePages || 0)
     }));
     assert.equal(topology.universes, 8, 'The graph must retain all eight universes');
     assert.ok(topology.verifiedRelations >= 10, 'Cross-universe filaments must come from documented Notion relationships, not spatial proximity');
     assert.ok(topology.crossUniverseConnections >= 8, 'The overview must expose a connected evidence-backed universe network');
+    assert.ok(topology.localReferenceConnections > 0, 'Same-universe Notion reference pages must receive visible local filaments instead of being treated as hidden cross-universe links');
+    assert.equal(topology.unconnectedReferencePages, 0, 'Every reference-only page must have a visible local connection to the page that references it');
     const mappedTree = await page.evaluate(async () => {
       const response = await fetch('./notion-tree.fr.json');
       const tree = await response.json();
@@ -141,6 +145,9 @@ try {
     await zoomIntoBand(1.40, 1.80);
     const secondZoomDepths = JSON.parse(await page.locator('#field').getAttribute('data-visible-edge-depths') || '[]');
     assert.deepEqual(secondZoomDepths, [0, 1, 2], 'The second zoom stage must add pages inside sub-universes without exposing deeper generations');
+    await zoomIntoBand(1.80, 2.30);
+    const thirdZoomDepths = JSON.parse(await page.locator('#field').getAttribute('data-visible-edge-depths') || '[]');
+    assert.deepEqual(thirdZoomDepths, [0, 1, 2, 3], 'The third zoom stage must reveal organism/resource pages only through their exact parent page, without exposing deeper generations');
     const zoomDebug = await page.locator('#field').evaluate(el => ({ scale:el.dataset.scale,targetScale:el.dataset.targetScale,width:el.dataset.viewportWidth,height:el.dataset.viewportHeight,candidates:el.dataset.labelCandidateCount,live:el.dataset.labelLiveCount,roots:el.dataset.rootCandidateCount,visible:JSON.parse(el.dataset.visibleNodeIds||'[]').length,labels:JSON.parse(el.dataset.visibleNodeIds||'[]').slice(0,20) }));
     console.log('progressive zoom diagnostic', JSON.stringify({overviewVisibleCount,zoomDebug}));
     const zoomedMetrics = await page.locator('#field').evaluate(el => ({count:JSON.parse(el.dataset.visibleNodeIds || '[]').length,scale:Number(el.dataset.scale||0)}));

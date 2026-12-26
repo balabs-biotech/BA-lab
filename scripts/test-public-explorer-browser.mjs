@@ -112,6 +112,16 @@ try {
     } catch {
       failures.push(`${viewport.name}: the second zoom step must reveal pages connected to their sub-universe generation`);
     }
+    const secondZoomDepths = await page.evaluate(() => JSON.parse(document.querySelector("#field")?.dataset.visibleEdgeDepths || "[]"));
+    if (secondZoomDepths.includes(3)) failures.push(`${viewport.name}: the second zoom step must not reveal organism/resource descendants prematurely ${JSON.stringify(secondZoomDepths)}`);
+    await page.locator("#zoomIn").click();
+    try {
+      await page.waitForFunction(() => JSON.parse(document.querySelector("#field")?.dataset.visibleEdgeDepths || "[]").includes(3), { timeout: 5000 });
+    } catch {
+      failures.push(`${viewport.name}: the third zoom step must reveal the next nested generation under its exact parent page`);
+    }
+    const thirdZoomDepths = await page.evaluate(() => JSON.parse(document.querySelector("#field")?.dataset.visibleEdgeDepths || "[]"));
+    if (thirdZoomDepths.includes(4)) failures.push(`${viewport.name}: the third zoom step must not expose any deeper generation ${JSON.stringify(thirdZoomDepths)}`);
 
     const clicked = await page.evaluate(() => {
       const canvas = document.querySelector("#field");

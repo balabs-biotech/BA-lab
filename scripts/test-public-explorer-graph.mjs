@@ -96,7 +96,13 @@ for(const lang of languages){
  assert.ok(relationOnlyPages.every(node=>node.parent===null),`${lang}: linked pages absent from the canonical tree must not acquire false Notion parentage`);
  assert.ok(relationOnlyPages.every(node=>graph.edges.some(edge=>edge.verified&&edge.basis==="notion-link"&&(edge.a.id===node.id||edge.b.id===node.id))),`${lang}: every reference-only page must retain a documented Notion link`);
  assert.ok(graph.edges.filter(edge=>edge.fractal).every(edge=>edge.a.id===edge.b.parent),"Hierarchy filaments must preserve actual page parentage");
- const hierarchyEdges=graph.edges.filter(edge=>!edge.cross&&!edge.localAnastomosis);
+ const localReferenceEdges=graph.edges.filter(edge=>edge.localReferenceLink===true);
+ assert.equal(localReferenceEdges.length,relationOnlyPages.length,lang+": every reference-only page must have one local visible Notion-link filament");
+ assert.ok(localReferenceEdges.every(edge=>!edge.cross&&edge.verified&&edge.basis==="notion-link"&&edge.b.data?.relationOnly),lang+": same-universe reference filaments must remain local, documented and outside the cross-universe visibility gate");
+ assert.ok(localReferenceEdges.every(edge=>edge.generation===edge.b.level&&edge.depth===edge.b.level),lang+": local reference filaments must reveal at the same zoom generation as their referenced page");
+ assert.equal(graph.stats.localReferenceConnections,relationOnlyPages.length,lang+": local reference connection metrics must cover every reference-only page");
+ assert.equal(graph.stats.unconnectedReferencePages,0,lang+": no reference-only page may remain visually disconnected");
+ const hierarchyEdges=graph.edges.filter(edge=>!edge.cross&&!edge.localAnastomosis&&!edge.localReferenceLink);
  const hierarchyChildIds=new Set(hierarchyEdges.map(edge=>edge.b.id));
  const canonicalChildren=graph.nodes.filter(node=>node.parent&&!node.data?.relationOnly);
  assert.equal(hierarchyEdges.length,canonicalChildren.length,lang+": every canonical sub-universe and page must have exactly one incoming hierarchy connection");
