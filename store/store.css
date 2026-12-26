@@ -538,3 +538,11 @@ body.store-page{
 @media(prefers-reduced-motion:reduce){
  .spatial-gallery .product-card.is-gallery-active{will-change:auto}
 }
+
+/* Mobile card width and side gutters share the same optical center. */
+@media(max-width:700px){
+ .spatial-gallery.product-grid{padding-inline:9vw!important;scroll-padding-inline:9vw!important;transform-style:flat!important}
+}
+@media(min-width:701px){
+ .spatial-gallery.product-grid{transform-style:flat!important}
+}
