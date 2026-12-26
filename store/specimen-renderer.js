@@ -84,6 +84,7 @@ function stop(){if(raf)cancelAnimationFrame(raf);raf=0;}
 function show(next){
  if(!next?.isConnected)return;const view=next.querySelector(".specimen-view");if(!view)return;
  const nextFamily=next.dataset.galleryFamily;if(card===next&&family===nextFamily)return;
+ if(card&&card!==next)card.querySelector(".specimen-view")?.classList.remove("has-webgl");
  card=next;family=nextFamily;view.classList.add("has-webgl");view.append(renderer.domElement);
  clearModel();const seed=[...(next.querySelector(".product-code")?.textContent||"BAL")].reduce((n,c)=>n+c.charCodeAt(0),0);
  current=family==="organism"?organism(seed):family==="agar"?agar():bottle(seed);
