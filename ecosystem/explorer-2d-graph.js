@@ -284,7 +284,7 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
     verifiedRelations: relationPairs.size,
     explicitRelations,
     contentRelations,
-    crossUniverseConnections: relationPairs.size,
+    crossUniverseConnections: edges.filter((edge) => edge.cross && edge.verified).length,
     localAnastomoses,
     interterritoryAnastomoses: network.stats.interterritoryAnastomoses,
     interterritoryConnected: network.stats.interterritoryConnected,
