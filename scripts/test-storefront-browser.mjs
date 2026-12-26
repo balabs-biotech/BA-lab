@@ -32,8 +32,8 @@ try {
   assert.ok(await galleryCards.count() > 0, "The public catalogue must render product cards");
   for (const card of await galleryCards.all()) {
     assert.equal(await card.locator(".specimen-gallery").count(), 1, "Every culture must have its own specimen gallery");
-    assert.equal(await card.locator(".specimen-view").count(), 3, "Every culture must expose three distinct specimen views");
-    assert.equal(await card.locator(".petri-dish").count(), 3, "Each specimen view must visibly represent a Petri dish");
+    assert.equal(await card.locator(".specimen-view").count(), 1, "Every culture must be presented as one spatial specimen");
+    assert.equal(await card.locator(".petri-dish").count(), 1, "Each culture must have one dimensional Petri dish");
   }
   for (const family of ["agar", "organism", "liquid"]) {
     assert.equal(await page.locator('.filter-button[data-filter="' + family + '"]').count(), 1, "The museum gallery must expose the " + family + " collection");
