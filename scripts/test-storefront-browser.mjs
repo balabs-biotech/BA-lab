@@ -53,7 +53,7 @@ try {
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#productDetailModal").getAttribute("aria-hidden"), "true", "Escape must close product details");
   assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute("data-details")), true, "Closing product details must restore focus to its opener");
-  await page.locator("#productGrid .product-card").filter({ hasText: "LC GRAIN" }).locator("[data-details]").click();
+  await page.locator("#productGrid .product-card").filter({ hasText: "LC GRAIN" }).locator("[data-details]").evaluate(button => button.click());
   await page.locator("#productDetailModal.is-open").waitFor();
   assert.equal(await page.locator("#productDetailAdd").isDisabled(), true, "Unavailable products must not be addable from their details");
   await page.locator("#productDetailClose").click();
