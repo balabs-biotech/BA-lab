@@ -763,7 +763,7 @@ export default function App() {
                     placeholder="Répète le nouveau mot de passe"
                   />
                 </label>
-                {error && <p className="error"><CircleAlert size={15} />{error}</p>}
+                {error && <p className="error" role="alert" aria-live="assertive"><CircleAlert size={15} />{error}</p>}
                 <button className="primary wide" disabled={busy}>
                   {busy ? 'Modification…' : 'Enregistrer le nouveau mot de passe'}
                 </button>
@@ -781,8 +781,8 @@ export default function App() {
                     placeholder="nom@balabs.dz"
                   />
                 </label>
-                {error && <p className="error"><CircleAlert size={15} />{error}</p>}
-                {notice && <p className="success">{notice}</p>}
+                {error && <p className="error" role="alert" aria-live="assertive"><CircleAlert size={15} />{error}</p>}
+                {notice && <p className="success" role="status" aria-live="polite">{notice}</p>}
                 <button className="primary wide" disabled={busy}>
                   {busy ? 'Envoi…' : 'Envoyer le lien de récupération'}
                 </button>
@@ -814,8 +814,8 @@ export default function App() {
                     placeholder="••••••••••••"
                   />
                 </label>
-                {error && <p className="error"><CircleAlert size={15} />{error}</p>}
-                {notice && <p className="success">{notice}</p>}
+                {error && <p className="error" role="alert" aria-live="assertive"><CircleAlert size={15} />{error}</p>}
+                {notice && <p className="success" role="status" aria-live="polite">{notice}</p>}
                 <button className="primary wide" disabled={busy}>
                   {busy ? 'Connexion…' : 'Accéder à l’espace'}{' '}
                   <ArrowUpRight size={16} />
@@ -1133,7 +1133,7 @@ export default function App() {
             </p>
           )}
           {error && (
-            <p className="error">
+            <p className="error" role="alert" aria-live="assertive">
               <CircleAlert size={16} />
               {error}
               <button onClick={() => setError('')}>
