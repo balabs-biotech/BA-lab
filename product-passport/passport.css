@@ -45,7 +45,7 @@ a { color: inherit; }
 }
 .brand-mark-tile img { display:block; width:100%; height:100%; object-fit:contain; }
 .brand-mark-tile.small-mark { width:30px; height:30px; flex-basis:30px; padding:3px; }
-.brand-name { color:var(--ink); font: 800 13px Manrope, sans-serif; letter-spacing: .13em; }
+.brand-name { color:#f4f4eb; font: 800 13px Manrope, sans-serif; letter-spacing: .13em; }
 .brand-name small, .footer-brand small {
   display: block; margin-top: 4px; color: var(--copper);
   font: 9px "DM Mono", monospace; letter-spacing: .13em;
