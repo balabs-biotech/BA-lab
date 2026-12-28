@@ -12,6 +12,7 @@ on:
       - "ecosystem-preview/**"
       - "batch-tracker/**"
       - "store/**"
+      - "product-passport/**"
       - "scripts/test-*.mjs"
       - "scripts/verify-modern-web-guidance-report.mjs"
       - "scripts/check-modern-web-guidance-cleanups.mjs"
