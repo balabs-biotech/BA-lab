@@ -76,6 +76,11 @@ begin
     raise exception 'FAIL: RPC role policy must be explicit and fail closed';
   end if;
 
+  if position('digest(convert_to(p_canonical_payload' in lower(v_definition)) = 0
+     or position('mycology_payload_digest_mismatch' in lower(v_definition)) = 0 then
+    raise exception 'FAIL: RPC must verify SHA-256 over exact canonical UTF-8 payload bytes';
+  end if;
+
   if position('get_biological_domain' in lower(v_definition)) = 0
      or position('mycology_cycle_lineage_out_of_domain' in lower(v_definition)) = 0 then
     raise exception 'FAIL: RPC must reject lineage outside the Mycology biological domain';
