@@ -35,6 +35,8 @@ impl fmt::Display for CultivationCycleId {
 pub struct CultivationEventId(String);
 
 impl CultivationEventId {
+    pub fn as_str(&self) -> &str { &self.0 }
+
     pub fn parse(value: impl Into<String>) -> Result<Self, CultivationCycleError> {
         let value = value.into();
         if value.trim().is_empty() || value.chars().any(char::is_control) {
