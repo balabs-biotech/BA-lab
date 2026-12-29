@@ -537,7 +537,7 @@ mod tests {
             .unwrap();
         ApplicationTransaction::commit(transaction).unwrap();
 
-        let mut other_user = store.begin_local(&other_user_scope).unwrap();
+        let other_user = store.begin_local(&other_user_scope).unwrap();
         assert!(other_user
             .load_mycology_cultivation_register()
             .unwrap()
@@ -545,7 +545,7 @@ mod tests {
             .is_empty());
         ApplicationTransaction::commit(other_user).unwrap();
 
-        let mut other_organization = store.begin_local(&other_org_scope).unwrap();
+        let other_organization = store.begin_local(&other_org_scope).unwrap();
         assert!(other_organization
             .load_mycology_cultivation_register()
             .unwrap()
@@ -553,7 +553,7 @@ mod tests {
             .is_empty());
         ApplicationTransaction::commit(other_organization).unwrap();
 
-        let mut owner = store.begin_local(&owner_scope).unwrap();
+        let owner = store.begin_local(&owner_scope).unwrap();
         assert_eq!(
             owner
                 .load_mycology_cultivation_register()
@@ -615,7 +615,7 @@ mod tests {
                 .unwrap();
         }
 
-        let mut verification = store.begin_local(&scope).unwrap();
+        let verification = store.begin_local(&scope).unwrap();
         assert!(verification
             .load_mycology_cultivation_register()
             .unwrap()
