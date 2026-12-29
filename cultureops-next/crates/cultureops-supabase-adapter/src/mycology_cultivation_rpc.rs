@@ -442,6 +442,101 @@ mod tests {
     }
 
     #[test]
+    fn envelope_preparation_reads_scoped_sqlite_history_and_pins_each_event_revision() {
+        use cultureops_core::{
+            ApplicationContext, ApplicationTransaction, LocalStorageScope,
+            OrganizationId, RequestId, SyncOperationId, UserId,
+        };
+        use cultureops_mycology::{
+            CultivationCycle, CultivationCycleId, CultivationEventId, CultivationRegister,
+            CultureId, MaterialReference,
+        };
+        use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
+        use cultureops_core::LocalStorageUnitOfWork;
+        use std::sync::atomic::{AtomicU64, Ordering};
+
+        static NEXT_DB: AtomicU64 = AtomicU64::new(1);
+        let id = NEXT_DB.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "mycology-envelope-prepare-{}-{id}.sqlite",
+            std::process::id()
+        ));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = ApplicationContext::new(
+            UserId::parse("envelope-user").unwrap(),
+            OrganizationId::parse("envelope-org").unwrap(),
+            RequestId::parse("envelope-request").unwrap(),
+        );
+        let scope = LocalStorageScope::from_context(&context);
+        let mut cycle = CultivationCycle::start(
+            CultivationCycleId::parse("cycle-prepare-1").unwrap(),
+            CultureId::parse("culture-prepare-1").unwrap(),
+            MaterialReference::new("substrate-prepare-1").unwrap(),
+            CultivationEventId::parse("event-prepare-0").unwrap(),
+            100,
+        )
+        .unwrap();
+        let mut register = CultivationRegister::new();
+        register.register(cycle.clone()).unwrap();
+        let mut tx = store.begin_local(&scope).unwrap();
+        tx.save_mycology_cultivation_register(&register).unwrap();
+        tx.commit().unwrap();
+
+        let initial_payload = cultureops_core::MycologyCultivationSyncPayload::new(
+            &cycle,
+            cycle.events()[0].clone(),
+        );
+        let initial_operation = cultureops_core::mycology_cultivation_sync_operation_v1(
+            SyncOperationId::parse("cycle-prepare-op-0").unwrap(),
+            scope.clone(),
+            initial_payload,
+        )
+        .unwrap();
+        let initial = prepare_mycology_cultivation_envelope(
+            &store,
+            &store,
+            &context,
+            &initial_operation,
+        )
+        .unwrap();
+        assert_eq!(initial.envelope.expected_revision(), Some(0));
+
+        cycle
+            .begin_fruiting(CultivationEventId::parse("event-prepare-1").unwrap(), 110)
+            .unwrap();
+        let mut register = CultivationRegister::new();
+        register.register(cycle.clone()).unwrap();
+        let mut tx = store.begin_local(&scope).unwrap();
+        tx.save_mycology_cultivation_register(&register).unwrap();
+        tx.commit().unwrap();
+
+        let fruiting_payload = cultureops_core::MycologyCultivationSyncPayload::new(
+            &cycle,
+            cycle.events()[1].clone(),
+        );
+        let fruiting_operation = cultureops_core::mycology_cultivation_sync_operation_v1(
+            SyncOperationId::parse("cycle-prepare-op-1").unwrap(),
+            scope,
+            fruiting_payload,
+        )
+        .unwrap();
+        let fruiting = prepare_mycology_cultivation_envelope(
+            &store,
+            &store,
+            &context,
+            &fruiting_operation,
+        )
+        .unwrap();
+        assert_eq!(fruiting.envelope.expected_revision(), Some(1));
+
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+        let _: Option<SqliteStorageError> = None;
+    }
+
+    #[test]
     fn maps_digest_mismatch_to_a_permanent_rejection() {
         let operation_id = cultureops_core::SyncOperationId::parse("myco-op-1").unwrap();
         let response = map_rpc_error(
