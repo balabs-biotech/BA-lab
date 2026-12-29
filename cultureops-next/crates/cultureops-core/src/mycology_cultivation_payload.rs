@@ -445,7 +445,7 @@ mod tests {
     }
 
     #[test]
-    fn payload_escapes_unicode_and_control_characters_deterministically() {
+    fn payload_escapes_unicode_quotes_and_backslashes_deterministically() {
         let mut cycle = cycle();
         cycle
             .report_contamination(
