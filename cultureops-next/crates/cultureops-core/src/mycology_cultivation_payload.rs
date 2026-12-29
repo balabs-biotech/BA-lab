@@ -1,6 +1,11 @@
 //! Versioned canonical JSON payloads for Mycology cultivation events.
-use crate::{LocalStorageScope, SyncOperation, SyncOperationId, SyncPayloadMetadataError};
-use cultureops_mycology::{CultivationCycle, CultivationEvent, CultivationEventKind};
+use crate::{
+    LocalStorageScope, SyncApplyRequest, SyncOperation, SyncOperationId, SyncPayloadMetadataError,
+    SyncProtocolVersion, SyncTransportEnvelope, SyncTransportEnvelopeError,
+};
+use cultureops_mycology::{
+    CultivationCycle, CultivationEvent, CultivationEventKind, CultivationRegister,
+};
 
 pub const MYCOLOGY_CULTIVATION_PAYLOAD_KIND_V1: &str = "mycology.cultivation-event";
 pub const MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V1: u16 = 1;
@@ -166,6 +171,95 @@ pub fn mycology_cultivation_sync_operation_v1(
         &bytes,
     )
     .map_err(MycologyCultivationSyncOperationError::InvalidMetadata)
+}
+
+/// Builds a transport envelope only when the queued event is present at the
+/// expected position in the persisted, append-only cultivation history.
+/// The server revision starts at zero before the first event, so the zero-based
+/// event index is the optimistic revision expected by the RPC.
+pub fn mycology_cultivation_sync_envelope_v1(
+    request: SyncApplyRequest<String>,
+    persisted_register: &CultivationRegister,
+) -> Result<SyncTransportEnvelope, MycologyCultivationEnvelopeError> {
+    let operation = request.operation();
+    let metadata = operation
+        .payload_metadata()
+        .ok_or(MycologyCultivationEnvelopeError::UnpinnedPayload)?;
+    if metadata.payload_kind() != MYCOLOGY_CULTIVATION_PAYLOAD_KIND_V1
+        || metadata.schema_version() != MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V1
+        || metadata.canonicalization() != MYCOLOGY_CULTIVATION_CANONICALIZATION_V1
+        || metadata.digest_algorithm() != "sha256"
+    {
+        return Err(MycologyCultivationEnvelopeError::UnsupportedPayload);
+    }
+    let canonical_bytes = metadata
+        .canonical_payload_bytes()
+        .ok_or(MycologyCultivationEnvelopeError::UnpinnedPayload)?;
+    if operation.payload().as_bytes() != canonical_bytes {
+        return Err(MycologyCultivationEnvelopeError::PayloadBytesMismatch);
+    }
+    let payload: serde_json::Value = serde_json::from_slice(canonical_bytes)
+        .map_err(|_| MycologyCultivationEnvelopeError::InvalidPayload)?;
+    if payload.get("schema_version").and_then(serde_json::Value::as_u64)
+        != Some(u64::from(MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V1))
+    {
+        return Err(MycologyCultivationEnvelopeError::InvalidPayload);
+    }
+    let cycle_id = payload
+        .get("cycle_id")
+        .and_then(serde_json::Value::as_str)
+        .ok_or(MycologyCultivationEnvelopeError::InvalidPayload)?;
+    let event_id = payload
+        .get("event")
+        .and_then(|event| event.get("event_id"))
+        .and_then(serde_json::Value::as_str)
+        .ok_or(MycologyCultivationEnvelopeError::InvalidPayload)?;
+    let cycle = persisted_register
+        .cycles()
+        .iter()
+        .find(|cycle| cycle.id().as_str() == cycle_id)
+        .ok_or(MycologyCultivationEnvelopeError::CycleNotFound)?;
+    let (event_index, persisted_event) = cycle
+        .events()
+        .iter()
+        .enumerate()
+        .find(|(_, event)| event.id().as_str() == event_id)
+        .ok_or(MycologyCultivationEnvelopeError::EventNotFound)?;
+    let expected = MycologyCultivationSyncPayload::new(cycle, persisted_event.clone())
+        .canonical_bytes()
+        .map_err(MycologyCultivationEnvelopeError::Payload)?;
+    if expected.as_slice() != canonical_bytes
+        || payload
+            .get("inoculum_culture_id")
+            .and_then(serde_json::Value::as_str)
+            != Some(cycle.inoculum_culture_id().as_str())
+        || payload
+            .get("substrate_material_id")
+            .and_then(serde_json::Value::as_str)
+            != Some(cycle.substrate_material().as_str())
+    {
+        return Err(MycologyCultivationEnvelopeError::PayloadDoesNotMatchHistory);
+    }
+    SyncTransportEnvelope::from_apply_request(
+        request,
+        SyncProtocolVersion::CURRENT,
+        MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V1,
+        Some(event_index as u64),
+    )
+    .map_err(MycologyCultivationEnvelopeError::Envelope)
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MycologyCultivationEnvelopeError {
+    UnpinnedPayload,
+    UnsupportedPayload,
+    PayloadBytesMismatch,
+    InvalidPayload,
+    CycleNotFound,
+    EventNotFound,
+    PayloadDoesNotMatchHistory,
+    Payload(MycologyCultivationPayloadError),
+    Envelope(SyncTransportEnvelopeError),
 }
 
 #[cfg(test)]
