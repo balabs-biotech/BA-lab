@@ -3,6 +3,7 @@
 mod environmental_observation_reader;
 mod nasa_power_edge_function;
 mod nasa_power_gateway;
+mod mycology_cultivation_rpc;
 mod session_authentication;
 
 pub use nasa_power_edge_function::{
@@ -92,3 +93,7 @@ mod project_url_tests {
         assert!(!is_valid_project_url("http://remote.example"));
     }
 }
+
+pub use mycology_cultivation_rpc::{
+    MycologyCultivationRpcError, MycologyCultivationRpcTransport,
+};
