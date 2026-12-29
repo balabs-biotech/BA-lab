@@ -4,11 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#071B36">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://axcouwiodqsauwnsiotn.supabase.co; img-src 'self' data:; style-src 'self'; style-src-attr 'none'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
   <meta name="description" content="CultureOps Mycology — gestion des cultures, souches et productions mycicoles.">
   <title>CultureOps Mycology</title>
   <link rel="icon" href="../brand-assets/favicon.ico?v=3"><link rel="icon" type="image/png" sizes="32x32" href="../brand-assets/app-32x32.png?v=3"><link rel="apple-touch-icon" href="../brand-assets/apple-touch-icon.png?v=3">
   <link rel="stylesheet" href="../shared/product-overview.css?v=1">
   <link rel="stylesheet" href="../shared/bal-brand-identity.css?v=3">
+  <link rel="stylesheet" href="mycology.css?v=1">
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu principal</a>
@@ -29,6 +31,31 @@
         <p class="lead">Un espace de travail dédié aux souches, lignées, milieux, substrats, cycles de culture et récoltes. Vos opérations mycicoles, dans une application indépendante.</p>
         <div class="actions"><a class="action primary" href="#cultures">Voir les cultures</a><a class="action" href="#production">Voir la production</a></div>
       </section>
+      <section class="myco-auth" aria-labelledby="myco-auth-title">
+        <div class="myco-auth-copy">
+          <div class="eyebrow">IDENTITÉ / ACCÈS</div>
+          <h2 id="myco-auth-title">Connexion à Myco</h2>
+          <p id="myco-auth-message" class="myco-auth-message" role="status" aria-live="polite">Connectez-vous pour accéder à votre espace Myco.</p>
+          <p class="myco-auth-note">L’identité et l’organisation sont vérifiées auprès du serveur. Les droits de chaque opération partagée sont contrôlés côté serveur.</p>
+        </div>
+        <form id="myco-auth-form" class="myco-auth-form" method="post" action="./">
+          <label for="myco-email">Adresse e-mail</label>
+          <input id="myco-email" name="email" type="email" autocomplete="username" required>
+          <label for="myco-password">Mot de passe</label>
+          <input id="myco-password" name="password" type="password" autocomplete="current-password" required>
+          <button type="submit">Se connecter</button>
+        </form>
+        <div id="myco-auth-identity" class="myco-auth-identity" hidden>
+          <span id="myco-auth-account"></span>
+          <button id="myco-auth-logout" type="button">Se déconnecter</button>
+        </div>
+      </section>
+      <section class="myco-privacy" aria-labelledby="myco-privacy-title">
+        <div class="eyebrow">CONFIDENTIALITÉ / NAVIGATEUR</div>
+        <h2 id="myco-privacy-title">Pas de traceurs non essentiels</h2>
+        <p>Cette interface n’active aucun outil publicitaire ou analytique et ne crée aucun cookie non essentiel. La session de connexion reste en mémoire dans cet onglet ; elle est effacée à sa fermeture ou à son rechargement. Aucun jeton n’est enregistré dans les cookies, le stockage local ou l’URL.</p>
+        <p>La connexion transmet les informations nécessaires à l’authentification à l’instance Supabase de BA Labs. La région d’hébergement, les sauvegardes et les éventuels transferts internationaux doivent être confirmés dans la politique de confidentialité générale avant l’ouverture publique du service.</p>
+      </section>
       <section id="operations" aria-labelledby="operations-title">
         <div class="section-head"><h2 id="operations-title">Espaces de travail</h2><span class="section-note">Domaine mycologie · application autonome</span></div>
         <div class="workspace-grid">
@@ -43,5 +70,6 @@
     </main>
     <footer class="footer"><span>BA Labs · CultureOps Mycology</span><span>Socle Rust partagé · domaine isolé</span></footer>
   </div>
+  <script type="module" src="./app.mjs"></script>
 </body>
 </html>
