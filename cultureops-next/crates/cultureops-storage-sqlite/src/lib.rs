@@ -5,9 +5,10 @@
 //! revisions, append order, and domain validation stay explicit.
 
 use cultureops_core::{
-    ApplicationContext, ApplicationTransaction, ApplicationUnitOfWork, LocalStorageScope, LocalStorageUnitOfWork, MycologyCultivationRegisterPort,
-    MeasurementHistoryPort, MeasurementHistorySnapshot, MeasurementHistorySnapshotError,
-    MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort,
+    ApplicationContext, ApplicationTransaction, ApplicationUnitOfWork, LocalStorageScope,
+    LocalStorageUnitOfWork, MeasurementHistoryPort, MeasurementHistorySnapshot,
+    MeasurementHistorySnapshotError, MeasurementId, MeasurementRecord,
+    MycologyCultivationRegisterPort, ObservationTarget, OfflineSyncQueuePort,
     StockFulfillmentAppend, StockFulfillmentPort, SyncAcknowledgement, SyncConflict,
     SyncConflictKind, SyncConflictResolution, SyncConflictResolutionOutcome, SyncDeliveryLease,
     SyncEnqueueOutcome, SyncOperation, SyncOperationId, SyncOperationPhaseKind, SyncPayloadDigest,
