@@ -143,7 +143,7 @@ begin
   v_event_id := nullif(btrim(v_event->>'event_id'), '');
   v_event_type := v_kind->>'type';
   if v_event_id is null or jsonb_typeof(v_kind) is distinct from 'object'
-     or v_event_type not in ('inoculated','fruiting_initiated','harvest_recorded',
+     or v_event_type is null or v_event_type not in ('inoculated','fruiting_initiated','harvest_recorded',
                              'contamination_reported','closed','aborted') then
     raise exception 'invalid_mycology_event' using errcode = '22023';
   end if;
