@@ -25,7 +25,9 @@ impl SupabaseRpcTransport for FetchSupabaseRpcTransport {
             || publishable_key.trim().is_empty()
             || access_token.trim().is_empty()
         {
-            return Err("Supabase Fetch requires URL, publishable key and user access token".into());
+            return Err(
+                "Supabase Fetch requires URL, publishable key and user access token".into(),
+            );
         }
 
         let mut init = RequestInit::new();
@@ -33,8 +35,7 @@ impl SupabaseRpcTransport for FetchSupabaseRpcTransport {
         init.set_mode(RequestMode::Cors);
         init.set_body(&JsValue::from_str(body));
 
-        let request = Request::new_with_str_and_init(url, &init)
-            .map_err(js_error)?;
+        let request = Request::new_with_str_and_init(url, &init).map_err(js_error)?;
         request
             .headers()
             .set("apikey", publishable_key)
@@ -52,8 +53,7 @@ impl SupabaseRpcTransport for FetchSupabaseRpcTransport {
             .set("Accept", "application/json")
             .map_err(js_error)?;
 
-        let window = web_sys::window()
-            .ok_or_else(|| "browser window is unavailable".to_owned())?;
+        let window = web_sys::window().ok_or_else(|| "browser window is unavailable".to_owned())?;
         let response_value = JsFuture::from(window.fetch_with_request(&request))
             .await
             .map_err(js_error)?;
