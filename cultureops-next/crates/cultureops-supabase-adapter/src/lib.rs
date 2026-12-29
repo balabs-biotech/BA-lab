@@ -21,8 +21,8 @@ pub use nasa_power_edge_function::{
 pub use nasa_power_edge_function::UreqSupabaseEdgeFunctionTransport;
 
 pub use session_authentication::{
-    SupabaseAsyncSessionAuthenticationAdapter, SupabaseAuthenticatedSession, SupabaseSessionAuthenticationAdapter,
-    SupabaseSessionAuthenticationError,
+    SupabaseAsyncSessionAuthenticationAdapter, SupabaseAuthenticatedSession,
+    SupabaseSessionAuthenticationAdapter, SupabaseSessionAuthenticationError,
 };
 
 pub use nasa_power_gateway::{

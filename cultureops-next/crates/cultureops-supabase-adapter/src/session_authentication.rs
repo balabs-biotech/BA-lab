@@ -78,7 +78,11 @@ impl<T: crate::SupabaseAsyncRestTransport> SupabaseAsyncSessionAuthenticationAda
         if !crate::is_valid_project_url(&project_url) || publishable_key.trim().is_empty() {
             return Err(SupabaseSessionAuthenticationError::InvalidConfiguration);
         }
-        Ok(Self { transport, project_url, publishable_key })
+        Ok(Self {
+            transport,
+            project_url,
+            publishable_key,
+        })
     }
 
     async fn get(
@@ -103,7 +107,9 @@ impl<T: crate::SupabaseAsyncRestTransport> SupabaseAsyncSessionAuthenticationAda
             return Err(SupabaseSessionAuthenticationError::MissingCredential);
         }
 
-        let (status, body) = self.get(&format!("{}/auth/v1/user", self.project_url), token).await?;
+        let (status, body) = self
+            .get(&format!("{}/auth/v1/user", self.project_url), token)
+            .await?;
         match status {
             200 => {}
             401 => return Err(SupabaseSessionAuthenticationError::InvalidSession),
@@ -371,7 +377,6 @@ mod tests {
     const USER: &str = "123e4567-e89b-12d3-a456-426614174000";
     const ORG: &str = "123e4567-e89b-12d3-a456-426614174001";
 
-
     struct FakeAsyncTransport {
         responses: RefCell<VecDeque<(u16, String)>>,
         requests: RefCell<Vec<(String, String, String)>>,
@@ -441,9 +446,9 @@ mod tests {
         assert_eq!(requests.len(), 2);
         assert_eq!(requests[0].0, "https://project.supabase.co/auth/v1/user");
         assert!(requests[1].0.contains(&format!("user_id=eq.{USER}")));
-        assert!(requests.iter().all(|(_, key, token)| {
-            key == "publishable-key" && token == "browser-user-token"
-        }));
+        assert!(requests
+            .iter()
+            .all(|(_, key, token)| { key == "publishable-key" && token == "browser-user-token" }));
     }
 
     #[test]

@@ -95,12 +95,18 @@ impl crate::SupabaseAsyncRestTransport for FetchSupabaseRpcTransport {
         init.set_mode(RequestMode::Cors);
 
         let request = Request::new_with_str_and_init(url, &init).map_err(js_error)?;
-        request.headers().set("apikey", publishable_key).map_err(js_error)?;
+        request
+            .headers()
+            .set("apikey", publishable_key)
+            .map_err(js_error)?;
         request
             .headers()
             .set("Authorization", &format!("Bearer {access_token}"))
             .map_err(js_error)?;
-        request.headers().set("Accept", "application/json").map_err(js_error)?;
+        request
+            .headers()
+            .set("Accept", "application/json")
+            .map_err(js_error)?;
 
         let window = web_sys::window().ok_or_else(|| "browser window is unavailable".to_owned())?;
         let response_value = JsFuture::from(window.fetch_with_request(&request))
