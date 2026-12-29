@@ -154,7 +154,7 @@ class MycologySyncRunnerTest {
             "https://project.supabase.co",
             "publishable-key",
             nativeBridge = { _, _, _, _ ->
-                """{"ok":false,"error":"session_rejected"}"""
+                """{"ok":false,"error":"organization_membership_missing"}"""
             },
         )
 
@@ -162,7 +162,7 @@ class MycologySyncRunnerTest {
         worker.runNext()
         callbacks.runNext()
 
-        assertEquals(MycologySyncResult.Rejected("session_rejected"), result)
+        assertEquals(MycologySyncResult.Rejected("organization_membership_missing"), result)
     }
 
     private class QueuedExecutor : Executor {
