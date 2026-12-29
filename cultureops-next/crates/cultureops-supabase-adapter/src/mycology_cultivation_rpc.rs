@@ -3,7 +3,7 @@
 //! The shared sync runtime remains responsible for envelope validation,
 //! durable leases, retry scheduling, receipt validation and outbox acknowledgement.
 
-use crate::{SupabaseAuthenticatedSession, SupabaseEdgeFunctionTransport};
+use crate::{SupabaseAuthenticatedSession, SupabaseRpcTransport};
 use cultureops_core::{
     ApplicationContext, LocalStorageScope, SyncApplyReceipt, SyncServerAuthorizationCode,
     SyncServerConflict, SyncServerConflictCode, SyncServerRejected, SyncServerRejectionCode,
@@ -56,7 +56,7 @@ pub struct MycologyCultivationRpcTransport<T> {
     session: SupabaseAuthenticatedSession,
 }
 
-impl<T: SupabaseEdgeFunctionTransport> MycologyCultivationRpcTransport<T> {
+impl<T: SupabaseRpcTransport> MycologyCultivationRpcTransport<T> {
     pub fn new(
         transport: T,
         project_url: impl Into<String>,
@@ -76,7 +76,7 @@ impl<T: SupabaseEdgeFunctionTransport> MycologyCultivationRpcTransport<T> {
         })
     }
 
-    fn send_rpc(
+    async fn send_rpc(
         &self,
         envelope: &SyncTransportEnvelope,
     ) -> Result<SyncServerResponse, MycologyCultivationRpcError> {
@@ -121,6 +121,7 @@ impl<T: SupabaseEdgeFunctionTransport> MycologyCultivationRpcTransport<T> {
         let (status, response_body) = self
             .transport
             .post_json(&endpoint, &self.publishable_key, self.session.access_token(), &body)
+            .await
             .map_err(|error| MycologyCultivationRpcError::Transport(error.to_string()))?;
 
         if !(200..300).contains(&status) {
@@ -175,14 +176,14 @@ impl<T: SupabaseEdgeFunctionTransport> MycologyCultivationRpcTransport<T> {
     }
 }
 
-impl<T: SupabaseEdgeFunctionTransport> SyncTransportPort for MycologyCultivationRpcTransport<T> {
+impl<T: SupabaseRpcTransport> SyncTransportPort for MycologyCultivationRpcTransport<T> {
     type Error = MycologyCultivationRpcError;
 
     async fn send(
         &self,
         envelope: &SyncTransportEnvelope,
     ) -> Result<SyncServerResponse, Self::Error> {
-        self.send_rpc(envelope)
+        self.send_rpc(envelope).await
     }
 }
 
@@ -260,10 +261,10 @@ mod tests {
         response: RefCell<(u16, String)>,
     }
 
-    impl SupabaseEdgeFunctionTransport for RecordingTransport {
+    impl crate::SupabaseRpcTransport for RecordingTransport {
         type Error = &'static str;
 
-        fn post_json(
+        async fn post_json(
             &self,
             url: &str,
             key: &str,
@@ -333,7 +334,7 @@ mod tests {
             SupabaseAuthenticatedSession::from_verified_parts_for_test(context, "user-access-token"),
         )
         .unwrap();
-        let response = client.send_rpc(&envelope).unwrap();
+        let response = block_on(client.send_rpc(&envelope)).unwrap();
         assert!(matches!(response, SyncServerResponse::Applied(_)));
         let request = client.transport.request.borrow();
         let (url, key, token, body) = request.as_ref().unwrap();
@@ -362,9 +363,22 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            client.send_rpc(&envelope),
+            block_on(client.send_rpc(&envelope)),
             Err(MycologyCultivationRpcError::InvalidResponse)
         );
+    }
+
+    fn block_on<F: std::future::Future>(future: F) -> F::Output {
+        use std::task::{Context, Poll, Waker};
+        let waker = Waker::noop().clone();
+        let mut context = Context::from_waker(&waker);
+        let mut future = std::pin::pin!(future);
+        loop {
+            match future.as_mut().poll(&mut context) {
+                Poll::Ready(output) => return output,
+                Poll::Pending => std::thread::yield_now(),
+            }
+        }
     }
 
     #[test]
