@@ -420,7 +420,8 @@ mod tests {
 
         assert_eq!(envelope.expected_revision(), Some(1));
         assert_eq!(envelope.operation_id().as_str(), "myco-op-1");
-        assert_eq!(envelope.canonical_payload_bytes(), request_for_event(&cycle, 1).operation().payload().as_bytes());
+        let expected = request_for_event(&cycle, 1);
+        assert_eq!(envelope.canonical_payload_bytes(), expected.operation().payload().as_bytes());
     }
 
     #[test]
@@ -432,7 +433,7 @@ mod tests {
         let persisted = cycle();
         let mut register = CultivationRegister::new();
         register.register(persisted).unwrap();
-        let mut forged = CultivationCycle::start(
+        let forged = CultivationCycle::start(
             CultivationCycleId::parse("cycle-1").unwrap(),
             CultureId::parse("culture-1").unwrap(),
             MaterialReference::new("substrate-1").unwrap(),
@@ -446,9 +447,6 @@ mod tests {
             mycology_cultivation_sync_envelope_v1(request, &register),
             Err(MycologyCultivationEnvelopeError::EventNotFound)
         );
-        // Keep the forged value mutable in this test to ensure the API only
-        // relies on its persisted counterpart, never a caller-provided index.
-        forged.begin_fruiting(CultivationEventId::parse("event-extra").unwrap(), 110).unwrap();
     }
 
     #[test]
