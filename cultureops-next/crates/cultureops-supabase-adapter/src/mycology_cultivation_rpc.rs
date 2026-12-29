@@ -229,13 +229,12 @@ where
     let digest = operation
         .payload_metadata()
         .ok_or(MycologyCultivationEnvelopePreparationError::MissingPayloadMetadata)?
-        .digest()
-        .clone();
+        .digest();
     let request = SyncApplyRequest::new(context.clone(), operation.clone(), digest)
         .map_err(|_| MycologyCultivationEnvelopePreparationError::ScopeMismatch)?;
     let envelope = mycology_cultivation_sync_envelope_v1(request, &register)
         .map_err(MycologyCultivationEnvelopePreparationError::Envelope)?;
-    let expected_digest = envelope.payload_digest().clone();
+    let expected_digest = *envelope.payload_digest();
     Ok(SyncRuntimePreparedEnvelope {
         expected_digest,
         envelope,
@@ -380,7 +379,7 @@ impl<T: SupabaseRpcTransport> MycologyCultivationRpcTransport<T> {
         let receipt = SyncApplyReceipt::new(
             scope.clone(),
             envelope.operation_id().clone(),
-            envelope.payload_digest().clone(),
+            *envelope.payload_digest(),
             revision,
             acknowledged_at,
         );
