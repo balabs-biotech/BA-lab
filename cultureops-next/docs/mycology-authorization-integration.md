@@ -60,6 +60,14 @@ Until this sequence exists, local SQLite cultivation records are device-local wo
 
 Use the existing shared `OfflineSyncQueuePort<SqliteTransaction, String>` and `sync_outbox`; do not create a second queue or invent a parallel retry/lease lifecycle for Mycology. The string payload is a serialized, versioned JSON document. The existing core sync envelope already pins canonical bytes, SHA-256 digest, operation ID, requested organization scope, protocol version, and optional expected revision. The SQLite outbox already rejects reuse of an operation ID with different payload or metadata.
 
+### Current implementation checkpoint
+
+The core now defines the v1 payload builder for all six cultivation event variants. It emits compact JSON with the fixed RFC 8785 member order, uses the JCS binary64 decimal/exponent thresholds for harvest weights, and creates a versioned `SyncOperation<String>` with the canonical bytes and SHA-256 pinned in the existing sync metadata.
+
+The builder's unit tests cover the harvest payload shape, Unicode/control-character escaping, numeric formatting boundaries, and the operation digest contract. These tests are committed but must be considered unverified until the current GitHub CI run completes.
+
+**Not implemented yet:** the cultivation command transaction does not yet enqueue this operation alongside the local register update. The next integration change must make the register write and outbox enqueue share the same `SqliteTransaction`, then prove rollback when enqueue fails and persistence across store reopen. The server RPC and server-side acceptance tests also remain outstanding.
+
 ### Canonical payload
 
 Payload kind: `mycology.cultivation-event`
