@@ -162,6 +162,9 @@ begin
   end if;
 
   begin
+    if (v_event->>'occurred_at')::numeric <> trunc((v_event->>'occurred_at')::numeric) then
+      raise exception 'invalid_mycology_event_timestamp' using errcode = '22023';
+    end if;
     v_occurred_at := (v_event->>'occurred_at')::bigint;
     v_occurred_at_ts := to_timestamp(v_occurred_at::double precision);
   exception when others then
@@ -296,6 +299,9 @@ begin
     when 'harvest_recorded' then
       if v_status <> 'fruiting' then raise exception 'invalid_mycology_transition' using errcode = '23514'; end if;
       begin
+        if (v_kind->>'flush_number')::numeric <> trunc((v_kind->>'flush_number')::numeric) then
+          raise exception 'invalid_mycology_harvest' using errcode = '22023';
+        end if;
         v_flush := (v_kind->>'flush_number')::integer;
         v_weight := (v_kind->>'fresh_weight_g')::numeric;
       exception when others then
