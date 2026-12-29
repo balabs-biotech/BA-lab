@@ -126,6 +126,25 @@ En revanche, dans l'arbre Rust audité :
 
 **Conséquence :** avant de connecter les écrans, il faut construire une matrice agrégat Rust ↔ table/colonnes Supabase ↔ store local ↔ cas d'utilisation. Réutiliser les tables existantes quand leur sémantique est adéquate ; créer une migration additive seulement pour les concepts réellement absents. Aucune migration de production n'est incluse dans cette tranche.
 
+### Matrice initiale des correspondances
+
+| Modèle métier | Schéma Supabase existant | État de correspondance |
+|---|---|---|
+| Catalogue espèces/souches Mycology | `organisms`, `strains` | Tables disponibles ; mapping Rust/UUID et adaptateur à écrire |
+| Culture et lignée Mycology | `cultures`, `materials`, `material_relationships` | Tables disponibles ; invariants de génération et relations à faire respecter par les commandes |
+| Événements biologiques | `events` | Table générique disponible ; typage des événements et payload à cadrer |
+| Échantillons/sous-échantillons | `samples` | Table disponible ; règles de filiation à préserver |
+| Observations et mesures | `observations`, `measurements`, `variables`, `units` | Tables disponibles ; mapping des codes, unités et provenance à établir |
+| Protocoles Laboratory | `protocols`, `protocol_versions` | Tables disponibles ; la version Rust entière doit être mappée sans perdre l'identité de version |
+| Expériences et réplicats | `projects`, `experiments`, `experimental_units` | Tables disponibles ; mapping des unités et références biologiques à établir |
+| Formulations/milieux | `formulations`, `media`, `materials` | Tables disponibles ; vérifier la sémantique avant réutilisation |
+| Lots de production et QC | `batches`, `batch_stages`, `batch_qc_checks`, `batch_qc_templates` | Workflow générique existant ; compatibilité avec les états et étapes Rust à vérifier |
+| Équipements Laboratory | Aucune table équipement dédiée identifiée | Modèle de persistance à définir |
+| Lots de matières et mouvements de stock Laboratory | Pas de tables dédiées identifiées dans les migrations examinées | Modèle additif à définir après comparaison avec `materials` et `batches` |
+| Cycles mycicoles, volées et récoltes | Pas de tables spécialisées identifiées | Modèle Mycology à concevoir ; ne pas détourner les tables génériques sans preuve sémantique |
+
+Cette matrice est un premier mapping structurel, pas une preuve de compatibilité transactionnelle. Les clés UUID côté base et les identifiants typés Rust doivent être convertis dans un adaptateur explicite, avec les contraintes d'organisation et les politiques RLS conservées.
+
 ## 6. Ordre de réalisation recommandé
 
 ### Phase A — Contrats et tests de parcours
