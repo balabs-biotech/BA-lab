@@ -505,3 +505,234 @@ mod tests {
         );
     }
 }
+
+/// Commands accepted by the Mycology cultivation-cycle application service.
+/// Identifiers are explicit so callers can generate stable IDs before retrying.
+#[derive(Clone, Debug, PartialEq)]
+pub enum MycologyCultivationCommand {
+    Register(cultureops_mycology::CultivationCycle),
+    BeginFruiting {
+        cycle_id: cultureops_mycology::CultivationCycleId,
+        event_id: cultureops_mycology::CultivationEventId,
+        occurred_at: i64,
+    },
+    RecordHarvest {
+        cycle_id: cultureops_mycology::CultivationCycleId,
+        event_id: cultureops_mycology::CultivationEventId,
+        flush_number: u32,
+        fresh_weight_g: f64,
+        occurred_at: i64,
+    },
+    ReportContamination {
+        cycle_id: cultureops_mycology::CultivationCycleId,
+        event_id: cultureops_mycology::CultivationEventId,
+        observation: String,
+        occurred_at: i64,
+    },
+    Close {
+        cycle_id: cultureops_mycology::CultivationCycleId,
+        event_id: cultureops_mycology::CultivationEventId,
+        occurred_at: i64,
+    },
+    Abort {
+        cycle_id: cultureops_mycology::CultivationCycleId,
+        event_id: cultureops_mycology::CultivationEventId,
+        reason: Option<String>,
+        occurred_at: i64,
+    },
+}
+
+impl MycologyCultivationCommand {
+    fn target_id(&self) -> &str {
+        use cultureops_mycology::CultivationCycleId;
+        match self {
+            Self::Register(cycle) => cycle.id().as_str(),
+            Self::BeginFruiting { cycle_id, .. }
+            | Self::RecordHarvest { cycle_id, .. }
+            | Self::ReportContamination { cycle_id, .. }
+            | Self::Close { cycle_id, .. }
+            | Self::Abort { cycle_id, .. } => cycle_id.as_str(),
+        }
+    }
+
+    fn permission(&self) -> ApplicationPermission {
+        match self {
+            Self::Register(_) => ApplicationPermission::Create,
+            _ => ApplicationPermission::Update,
+        }
+    }
+}
+
+/// Failure stages for a protected Mycology cultivation-cycle command.
+#[derive(Debug, PartialEq)]
+pub enum MycologyCultivationServiceError<UnitOfWorkError, AuthorizationError, PortError> {
+    Begin(UnitOfWorkError),
+    AuthorizationService(AuthorizationError),
+    Authorization(AuthorizationDenialReason),
+    InvalidTarget(AuthorizationTargetError),
+    Persistence(PortError),
+    Domain(cultureops_mycology::CultivationCycleError),
+    Register(cultureops_mycology::CultivationRegisterError),
+    Commit(UnitOfWorkError),
+}
+
+/// Executes one cultivation command after authorization, using one transaction
+/// for the register read, domain transition, persistence and commit.
+#[allow(clippy::type_complexity)]
+pub fn apply_mycology_cultivation_command<U, A, P>(
+    unit_of_work: &U,
+    authorization: &A,
+    persistence: &P,
+    context: &ApplicationContext,
+    command: MycologyCultivationCommand,
+) -> Result<
+    cultureops_mycology::CultivationCycle,
+    MycologyCultivationServiceError<U::Error, A::Error, P::Error>,
+>
+where
+    U: ApplicationUnitOfWork,
+    A: crate::AuthorizationPort<U::Transaction>,
+    P: crate::MycologyCultivationRegisterPort<U::Transaction>,
+{
+    use cultureops_mycology::{CultivationRegister, CultivationRegisterError};
+
+    let target = crate::AuthorizationTarget::new(
+        crate::ProtectedResourceKind::CultivationCycle,
+        command.target_id(),
+    )
+    .map_err(MycologyCultivationServiceError::InvalidTarget)?;
+    let permission = command.permission();
+    let context = context.clone();
+
+    let operation = |transaction: &mut U::Transaction| {
+        let mut register = persistence
+            .load_cultivation_register(transaction, &context)
+            .map_err(MycologyCultivationServiceError::Persistence)?;
+        match command {
+            MycologyCultivationCommand::Register(cycle) => {
+                let result = cycle.clone();
+                register
+                    .register(cycle)
+                    .map_err(MycologyCultivationServiceError::Register)?;
+                persistence
+                    .save_cultivation_register(transaction, &context, &register)
+                    .map_err(MycologyCultivationServiceError::Persistence)?;
+                Ok(result)
+            }
+            MycologyCultivationCommand::BeginFruiting {
+                cycle_id,
+                event_id,
+                occurred_at,
+            } => {
+                let cycle = register
+                    .cycle_mut(&cycle_id)
+                    .map_err(MycologyCultivationServiceError::Register)?;
+                cycle
+                    .begin_fruiting(event_id, occurred_at)
+                    .map_err(MycologyCultivationServiceError::Domain)?;
+                let result = cycle.clone();
+                persistence
+                    .save_cultivation_register(transaction, &context, &register)
+                    .map_err(MycologyCultivationServiceError::Persistence)?;
+                Ok(result)
+            }
+            MycologyCultivationCommand::RecordHarvest {
+                cycle_id,
+                event_id,
+                flush_number,
+                fresh_weight_g,
+                occurred_at,
+            } => {
+                let cycle = register
+                    .cycle_mut(&cycle_id)
+                    .map_err(MycologyCultivationServiceError::Register)?;
+                cycle
+                    .record_harvest(event_id, flush_number, fresh_weight_g, occurred_at)
+                    .map_err(MycologyCultivationServiceError::Domain)?;
+                let result = cycle.clone();
+                persistence
+                    .save_cultivation_register(transaction, &context, &register)
+                    .map_err(MycologyCultivationServiceError::Persistence)?;
+                Ok(result)
+            }
+            MycologyCultivationCommand::ReportContamination {
+                cycle_id,
+                event_id,
+                observation,
+                occurred_at,
+            } => {
+                let cycle = register
+                    .cycle_mut(&cycle_id)
+                    .map_err(MycologyCultivationServiceError::Register)?;
+                cycle
+                    .report_contamination(event_id, observation, occurred_at)
+                    .map_err(MycologyCultivationServiceError::Domain)?;
+                let result = cycle.clone();
+                persistence
+                    .save_cultivation_register(transaction, &context, &register)
+                    .map_err(MycologyCultivationServiceError::Persistence)?;
+                Ok(result)
+            }
+            MycologyCultivationCommand::Close {
+                cycle_id,
+                event_id,
+                occurred_at,
+            } => {
+                let cycle = register
+                    .cycle_mut(&cycle_id)
+                    .map_err(MycologyCultivationServiceError::Register)?;
+                cycle
+                    .close(event_id, occurred_at)
+                    .map_err(MycologyCultivationServiceError::Domain)?;
+                let result = cycle.clone();
+                persistence
+                    .save_cultivation_register(transaction, &context, &register)
+                    .map_err(MycologyCultivationServiceError::Persistence)?;
+                Ok(result)
+            }
+            MycologyCultivationCommand::Abort {
+                cycle_id,
+                event_id,
+                reason,
+                occurred_at,
+            } => {
+                let cycle = register
+                    .cycle_mut(&cycle_id)
+                    .map_err(MycologyCultivationServiceError::Register)?;
+                cycle
+                    .abort(event_id, reason, occurred_at)
+                    .map_err(MycologyCultivationServiceError::Domain)?;
+                let result = cycle.clone();
+                persistence
+                    .save_cultivation_register(transaction, &context, &register)
+                    .map_err(MycologyCultivationServiceError::Persistence)?;
+                Ok(result)
+            }
+        }
+    };
+
+    match crate::execute_authorized(
+        unit_of_work,
+        authorization,
+        &context,
+        permission,
+        target,
+        operation,
+    ) {
+        Ok(cycle) => Ok(cycle),
+        Err(crate::ProtectedExecutionError::BeginTransaction(error)) => {
+            Err(MycologyCultivationServiceError::Begin(error))
+        }
+        Err(crate::ProtectedExecutionError::AuthorizationService(error)) => {
+            Err(MycologyCultivationServiceError::AuthorizationService(error))
+        }
+        Err(crate::ProtectedExecutionError::AccessDenied(reason)) => {
+            Err(MycologyCultivationServiceError::Authorization(reason))
+        }
+        Err(crate::ProtectedExecutionError::Operation(error)) => Err(error),
+        Err(crate::ProtectedExecutionError::Commit(error)) => {
+            Err(MycologyCultivationServiceError::Commit(error))
+        }
+    }
+}
+
