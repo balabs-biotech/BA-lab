@@ -3,7 +3,7 @@
 //! The shared sync runtime remains responsible for envelope validation,
 //! durable leases, retry scheduling, receipt validation and outbox acknowledgement.
 
-use crate::SupabaseEdgeFunctionTransport;
+use crate::{SupabaseAuthenticatedSession, SupabaseEdgeFunctionTransport};
 use cultureops_core::{
     ApplicationContext, LocalStorageScope, SyncApplyReceipt, SyncServerAuthorizationCode,
     SyncServerConflict, SyncServerConflictCode, SyncServerRejected, SyncServerRejectionCode,
@@ -53,8 +53,7 @@ pub struct MycologyCultivationRpcTransport<T> {
     transport: T,
     project_url: String,
     publishable_key: String,
-    access_token: String,
-    context: ApplicationContext,
+    session: SupabaseAuthenticatedSession,
 }
 
 impl<T: SupabaseEdgeFunctionTransport> MycologyCultivationRpcTransport<T> {
@@ -62,24 +61,18 @@ impl<T: SupabaseEdgeFunctionTransport> MycologyCultivationRpcTransport<T> {
         transport: T,
         project_url: impl Into<String>,
         publishable_key: impl Into<String>,
-        access_token: impl Into<String>,
-        context: ApplicationContext,
+        session: SupabaseAuthenticatedSession,
     ) -> Result<Self, MycologyCultivationRpcError> {
         let project_url = project_url.into().trim_end_matches('/').to_owned();
         let publishable_key = publishable_key.into();
-        let access_token = access_token.into();
         if !crate::is_valid_project_url(&project_url) || publishable_key.trim().is_empty() {
             return Err(MycologyCultivationRpcError::InvalidConfiguration);
-        }
-        if access_token.trim().is_empty() {
-            return Err(MycologyCultivationRpcError::MissingAccessToken);
         }
         Ok(Self {
             transport,
             project_url,
             publishable_key,
-            access_token,
-            context,
+            session,
         })
     }
 
@@ -87,7 +80,7 @@ impl<T: SupabaseEdgeFunctionTransport> MycologyCultivationRpcTransport<T> {
         &self,
         envelope: &SyncTransportEnvelope,
     ) -> Result<SyncServerResponse, MycologyCultivationRpcError> {
-        if envelope.organization_id().as_str() != self.context.organization_id().as_str() {
+        if envelope.organization_id().as_str() != self.session.context().organization_id().as_str() {
             return Err(MycologyCultivationRpcError::ScopeMismatch);
         }
         if envelope.payload_kind() != PAYLOAD_KIND
@@ -116,7 +109,7 @@ impl<T: SupabaseEdgeFunctionTransport> MycologyCultivationRpcTransport<T> {
         let digest = hex_digest(envelope.payload_digest().as_bytes());
 
         let body = json!({
-            "p_organization_id": self.context.organization_id().as_str(),
+            "p_organization_id": self.session.context().organization_id().as_str(),
             "p_cycle_id": cycle_id,
             "p_expected_revision": expected_revision,
             "p_operation_id": envelope.operation_id().as_str(),
@@ -127,7 +120,7 @@ impl<T: SupabaseEdgeFunctionTransport> MycologyCultivationRpcTransport<T> {
         let endpoint = format!("{}/rest/v1/rpc/{}", self.project_url, RPC_NAME);
         let (status, response_body) = self
             .transport
-            .post_json(&endpoint, &self.publishable_key, &self.access_token, &body)
+            .post_json(&endpoint, &self.publishable_key, self.session.access_token(), &body)
             .map_err(|error| MycologyCultivationRpcError::Transport(error.to_string()))?;
 
         if !(200..300).contains(&status) {
@@ -166,7 +159,7 @@ impl<T: SupabaseEdgeFunctionTransport> MycologyCultivationRpcTransport<T> {
             return Err(MycologyCultivationRpcError::InvalidResponse);
         }
 
-        let scope = LocalStorageScope::from_context(&self.context);
+        let scope = LocalStorageScope::from_context(self.session.context());
         let receipt = SyncApplyReceipt::new(
             scope.clone(),
             envelope.operation_id().clone(),
@@ -337,7 +330,7 @@ mod tests {
             "https://project.supabase.co",
             "publishable-key",
             "user-access-token",
-            context,
+            SupabaseAuthenticatedSession::from_verified_parts_for_test(context, "user-access-token"),
         )
         .unwrap();
         let response = client.send_rpc(&envelope).unwrap();
@@ -365,8 +358,7 @@ mod tests {
             transport,
             "https://project.supabase.co",
             "publishable-key",
-            "user-access-token",
-            context,
+            SupabaseAuthenticatedSession::from_verified_parts_for_test(context, "user-access-token"),
         )
         .unwrap();
         assert_eq!(
