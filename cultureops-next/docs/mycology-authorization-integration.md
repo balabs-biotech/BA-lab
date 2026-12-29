@@ -55,6 +55,6 @@ A local cached role string without a signature, expiry, and revocation policy is
 
 ## Current implementation gap
 
-The generic application service and fail-closed authorization port are present. The current Supabase session adapter does not expose membership roles, and no production adapter yet joins verified role resolution to the cultivation-cycle transaction. The SQLite adapter's context scoping is useful tenant isolation, but it does not independently prove that the current user is still a writer.
+The generic application service, fail-closed authorization port, canonical `OrganizationRole` policy, and `MycologyCultivationRoleAuthorization` adapter are present. The role adapter accepts only a transaction-bound `OrganizationRoleLookup`; it denies missing membership, unknown roles, and resource kinds without an explicit policy, and propagates lookup errors. Unit tests cover the role matrix and these denial paths. The current Supabase session adapter still does not expose membership roles, and no production lookup yet joins verified role resolution to the cultivation-cycle transaction. The SQLite adapter's context scoping is useful tenant isolation, but it does not independently prove that the current user is still a writer.
 
 This gap must be closed before presenting cultivation-cycle writes as production-authorized.
