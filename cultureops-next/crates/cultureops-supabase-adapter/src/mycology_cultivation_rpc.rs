@@ -47,6 +47,7 @@ impl fmt::Display for MycologyCultivationRpcError {
             Self::MissingExpectedRevision => f.write_str("Mycology RPC requires a pinned expected revision"),
             Self::RevisionOutOfRange => f.write_str("Mycology expected revision exceeds the PostgreSQL integer range"),
             Self::InvalidPayload => f.write_str("canonical Mycology payload is not valid UTF-8 JSON"),
+            Self::PayloadDigestMismatch => f.write_str("canonical Mycology payload digest does not match its pinned bytes"),
             Self::Transport(error) => write!(f, "Supabase Mycology RPC transport failed: {error}"),
             Self::InvalidResponse => f.write_str("Supabase Mycology RPC returned an invalid response"),
         }
@@ -260,6 +261,11 @@ impl<T: SupabaseRpcTransport> MycologyCultivationRpcTransport<T> {
             .ok_or(MycologyCultivationRpcError::MissingExpectedRevision)?;
         let expected_revision = i32::try_from(expected_revision)
             .map_err(|_| MycologyCultivationRpcError::RevisionOutOfRange)?;
+        if cultureops_core::SyncPayloadDigest::sha256(envelope.canonical_payload_bytes())
+            != *envelope.payload_digest()
+        {
+            return Err(MycologyCultivationRpcError::PayloadDigestMismatch);
+        }
         let canonical_payload = std::str::from_utf8(envelope.canonical_payload_bytes())
             .map_err(|_| MycologyCultivationRpcError::InvalidPayload)?;
         let payload: Value = serde_json::from_str(canonical_payload)
