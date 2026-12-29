@@ -156,6 +156,32 @@ mod tests {
     }
 
     #[test]
+    fn sync_operation_pins_the_exact_canonical_payload_and_sha256() {
+        use crate::{ApplicationContext, LocalStorageScope, OrganizationId, RequestId, SyncOperationId, SyncPayloadDigest, UserId};
+        let mut cycle = cycle();
+        cycle.begin_fruiting(CultivationEventId::parse("event-1").unwrap(), 110).unwrap();
+        cycle.record_harvest(CultivationEventId::parse("event-2").unwrap(), 1, 1250.0, 120).unwrap();
+        let payload = MycologyCultivationSyncPayload::new(cycle.id().clone(), cycle.events()[2].clone());
+        let expected = payload.canonical_bytes().unwrap();
+        let scope = LocalStorageScope::from_context(&ApplicationContext::new(
+            UserId::parse("user-1").unwrap(),
+            OrganizationId::parse("org-1").unwrap(),
+            RequestId::parse("request-1").unwrap(),
+        ));
+        let operation = mycology_cultivation_sync_operation_v1(
+            SyncOperationId::parse("myco-op-1").unwrap(), scope, payload,
+        ).unwrap();
+        assert_eq!(operation.payload().as_bytes(), expected.as_slice());
+        let metadata = operation.payload_metadata().unwrap();
+        assert_eq!(metadata.payload_kind(), MYCOLOGY_CULTIVATION_PAYLOAD_KIND_V1);
+        assert_eq!(metadata.schema_version(), MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V1);
+        assert_eq!(metadata.canonicalization(), MYCOLOGY_CULTIVATION_CANONICALIZATION_V1);
+        assert_eq!(metadata.canonical_payload_bytes(), Some(expected.as_slice()));
+        assert_eq!(metadata.digest(), &SyncPayloadDigest::sha256(&expected));
+        assert!(metadata.canonical_bytes_verified());
+    }
+
+    #[test]
     fn payload_escapes_unicode_and_control_characters_deterministically() {
         let mut cycle = cycle();
         cycle.report_contamination(CultivationEventId::parse("event-1").unwrap(), "moisissure-é\n", 110).unwrap();
