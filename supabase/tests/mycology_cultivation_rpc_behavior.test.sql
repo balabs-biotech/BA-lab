@@ -31,6 +31,13 @@ select '00000000-0000-0000-0000-0000000000a1',
 from public.material_types mt
 order by mt.code
 limit 1;
+insert into private.biological_domain_classifications (
+  organization_id,target_type,target_id,domain,classified_by,reason
+) values (
+  '00000000-0000-0000-0000-0000000000a1','material',
+  '00000000-0000-0000-0000-0000000000e1','mycology',
+  '00000000-0000-0000-0000-0000000000b2','fixture for Mycology RPC'
+);
 insert into public.cultures(organization_id, id, code, culture_type, material_id)
 values ('00000000-0000-0000-0000-0000000000a1',
         '00000000-0000-0000-0000-0000000000f1',
