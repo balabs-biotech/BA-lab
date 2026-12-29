@@ -39,7 +39,7 @@ create table public.mycology_cultivation_events (
   actor_user_id uuid not null references auth.users(id),
   accepted_at timestamptz not null default now(),
   primary key (organization_id, event_id),
-  constraint mycology_cultivation_events_operation_unique unique (organization_id, operation_id),
+  constraint mycology_cultivation_events_operation_unique unique (organization_id, actor_user_id, operation_id),
   constraint mycology_cultivation_events_revision_unique unique (organization_id, cycle_id, revision),
   constraint mycology_cultivation_events_cycle_fk
     foreign key (organization_id, cycle_id)
@@ -204,6 +204,7 @@ begin
     into v_existing
     from public.mycology_cultivation_events e
    where e.organization_id = p_organization_id
+     and e.actor_user_id = v_user_id
      and e.operation_id = p_operation_id;
   if found then
     if v_existing.canonical_payload is distinct from p_canonical_payload then
