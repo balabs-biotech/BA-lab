@@ -226,7 +226,7 @@ where
         .commit()
         .map_err(MycologyCultivationEnvelopePreparationError::StorageCommit)?;
 
-    let digest = operation
+    let digest = *operation
         .payload_metadata()
         .ok_or(MycologyCultivationEnvelopePreparationError::MissingPayloadMetadata)?
         .digest();
