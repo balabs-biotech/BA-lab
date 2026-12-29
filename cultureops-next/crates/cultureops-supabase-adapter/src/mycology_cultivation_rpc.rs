@@ -85,7 +85,7 @@ pub async fn run_one_mycology_cultivation_sync_worker<
     MycologyCultivationWorkerError<
         U::Error,
         TokenError,
-        Http::Error,
+        MycologyCultivationRpcError,
     >,
 >
 where
