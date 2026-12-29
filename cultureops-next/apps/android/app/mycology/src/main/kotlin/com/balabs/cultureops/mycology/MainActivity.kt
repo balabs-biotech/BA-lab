@@ -8,8 +8,6 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.balabs.cultureops.shared.AndroidMycologySyncFactory
-import com.balabs.cultureops.shared.MycologySyncResult
 import com.balabs.cultureops.shared.PasswordSignInResult
 import com.balabs.cultureops.shared.ProductShellActivity
 import com.balabs.cultureops.shared.ProductSection
@@ -34,7 +32,7 @@ class MainActivity : ProductShellActivity() {
 
     private val worker = Executors.newSingleThreadExecutor()
     private val callbackExecutor = Executor { command -> runOnUiThread(command) }
-    private var syncComponents: com.balabs.cultureops.shared.AndroidMycologySyncComponents? = null
+    private var syncComponents: AndroidMycologySyncComponents? = null
     private var statusView: TextView? = null
     private var emailInput: EditText? = null
     private var passwordInput: EditText? = null
