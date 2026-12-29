@@ -110,6 +110,22 @@ Garde-fous à maintenir :
 6. Aucun changement de schéma ou de données Supabase de production dans cette phase sans migration testée et décision explicite.
 7. GreenTech reste hors des changements fonctionnels de cette phase.
 
+
+
+## 5 bis. Vérification du schéma Supabase et des adaptateurs
+
+L'audit a également vérifié les migrations versionnées et les arbres des adaptateurs. **Le schéma partagé contient déjà des tables génériques utiles aux deux produits** : organisations/membres, organismes, souches, matériaux, emplacements, environnements, protocoles et versions, formulations, milieux, projets, expériences, unités expérimentales, cultures, échantillons, événements, résultats, mesures, observations, analyses et provenance. La migration de suivi de lots ajoute aussi `batches` et `batch_stages`.
+
+Il ne faut donc pas conclure que la base est vide ou qu'il faut recréer ces tables.
+
+En revanche, dans l'arbre Rust audité :
+
+- `cultureops-supabase-adapter` contient surtout les adaptateurs de session/authentification et les intégrations environnementales/NASA POWER ; aucun adaptateur de persistance dédié aux agrégats Mycology ou Laboratory n'a été identifié.
+- `cultureops-storage-sqlite` contient des stores pour la cultivation générique, les appareils/observations environnementales et les indices satellite ; aucun store dédié aux protocoles, expériences, équipements, lots de laboratoire, récoltes mycologiques ou cycles de fructification n'a été identifié.
+- Les tables génériques existantes ne garantissent pas à elles seules une correspondance fidèle avec les invariants des registres Rust. Les mappings, transactions, RLS, conversions d'identifiants et tests de frontière restent à établir.
+
+**Conséquence :** avant de connecter les écrans, il faut construire une matrice agrégat Rust ↔ table/colonnes Supabase ↔ store local ↔ cas d'utilisation. Réutiliser les tables existantes quand leur sémantique est adéquate ; créer une migration additive seulement pour les concepts réellement absents. Aucune migration de production n'est incluse dans cette tranche.
+
 ## 6. Ordre de réalisation recommandé
 
 ### Phase A — Contrats et tests de parcours
