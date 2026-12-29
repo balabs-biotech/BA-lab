@@ -1,0 +1,324 @@
+//! Authenticated PostgREST transport for Mycology cultivation events.
+//!
+//! The shared sync runtime remains responsible for envelope validation,
+//! durable leases, retry scheduling, receipt validation and outbox acknowledgement.
+
+use crate::SupabaseEdgeFunctionTransport;
+use cultureops_core::{
+    ApplicationContext, LocalStorageScope, SyncApplyReceipt, SyncServerAuthorizationCode,
+    SyncServerConflict, SyncServerConflictCode, SyncServerRejected, SyncServerRejectionCode,
+    SyncServerResponse, SyncServerRetryableFailure, SyncServerTransientCode,
+    SyncServerUnauthorized, SyncTransportEnvelope,
+};
+use cultureops_sync_runtime::SyncTransportPort;
+use serde_json::{json, Value};
+use std::fmt;
+
+const RPC_NAME: &str = "accept_mycology_cultivation_event";
+const PAYLOAD_KIND: &str = "mycology.cultivation-event";
+const PAYLOAD_SCHEMA_VERSION: u16 = 1;
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MycologyCultivationRpcError {
+    InvalidConfiguration,
+    MissingAccessToken,
+    ScopeMismatch,
+    UnsupportedEnvelope,
+    MissingExpectedRevision,
+    InvalidPayload,
+    Transport(String),
+    InvalidResponse,
+}
+
+impl fmt::Display for MycologyCultivationRpcError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidConfiguration => f.write_str("invalid Supabase RPC configuration"),
+            Self::MissingAccessToken => f.write_str("authenticated Supabase access token is required"),
+            Self::ScopeMismatch => f.write_str("RPC context and envelope organization do not match"),
+            Self::UnsupportedEnvelope => f.write_str("unsupported Mycology sync envelope"),
+            Self::MissingExpectedRevision => f.write_str("Mycology RPC requires a pinned expected revision"),
+            Self::InvalidPayload => f.write_str("canonical Mycology payload is not valid UTF-8 JSON"),
+            Self::Transport(error) => write!(f, "Supabase Mycology RPC transport failed: {error}"),
+            Self::InvalidResponse => f.write_str("Supabase Mycology RPC returned an invalid response"),
+        }
+    }
+}
+
+impl std::error::Error for MycologyCultivationRpcError {}
+
+/// One authenticated Mycology RPC client, scoped to the verified app session
+/// and active organization. Recreate it when the access token or scope changes.
+pub struct MycologyCultivationRpcTransport<T> {
+    transport: T,
+    project_url: String,
+    publishable_key: String,
+    access_token: String,
+    context: ApplicationContext,
+}
+
+impl<T: SupabaseEdgeFunctionTransport> MycologyCultivationRpcTransport<T> {
+    pub fn new(
+        transport: T,
+        project_url: impl Into<String>,
+        publishable_key: impl Into<String>,
+        access_token: impl Into<String>,
+        context: ApplicationContext,
+    ) -> Result<Self, MycologyCultivationRpcError> {
+        let project_url = project_url.into().trim_end_matches('/').to_owned();
+        let publishable_key = publishable_key.into();
+        let access_token = access_token.into();
+        if !crate::is_valid_project_url(&project_url) || publishable_key.trim().is_empty() {
+            return Err(MycologyCultivationRpcError::InvalidConfiguration);
+        }
+        if access_token.trim().is_empty() {
+            return Err(MycologyCultivationRpcError::MissingAccessToken);
+        }
+        Ok(Self {
+            transport,
+            project_url,
+            publishable_key,
+            access_token,
+            context,
+        })
+    }
+
+    fn send_rpc(
+        &self,
+        envelope: &SyncTransportEnvelope,
+    ) -> Result<SyncServerResponse, MycologyCultivationRpcError> {
+        if envelope.organization_id().as_str() != self.context.organization_id().as_str() {
+            return Err(MycologyCultivationRpcError::ScopeMismatch);
+        }
+        if envelope.payload_kind() != PAYLOAD_KIND
+            || envelope.payload_schema_version() != PAYLOAD_SCHEMA_VERSION
+            || envelope.digest_algorithm() != "sha256"
+            || envelope.canonicalization() != "rfc8785-jcs"
+        {
+            return Err(MycologyCultivationRpcError::UnsupportedEnvelope);
+        }
+        let expected_revision = envelope
+            .expected_revision()
+            .ok_or(MycologyCultivationRpcError::MissingExpectedRevision)?;
+        let canonical_payload = std::str::from_utf8(envelope.canonical_payload_bytes())
+            .map_err(|_| MycologyCultivationRpcError::InvalidPayload)?;
+        let payload: Value = serde_json::from_str(canonical_payload)
+            .map_err(|_| MycologyCultivationRpcError::InvalidPayload)?;
+        let cycle_id = payload
+            .get("cycle_id")
+            .and_then(Value::as_str)
+            .ok_or(MycologyCultivationRpcError::InvalidPayload)?;
+        let event_id = payload
+            .get("event")
+            .and_then(|event| event.get("event_id"))
+            .and_then(Value::as_str)
+            .ok_or(MycologyCultivationRpcError::InvalidPayload)?;
+        let digest = hex_digest(envelope.payload_digest().as_bytes());
+
+        let body = json!({
+            "p_organization_id": self.context.organization_id().as_str(),
+            "p_cycle_id": cycle_id,
+            "p_expected_revision": expected_revision,
+            "p_operation_id": envelope.operation_id().as_str(),
+            "p_canonical_payload": canonical_payload,
+            "p_payload_sha256": digest,
+        })
+        .to_string();
+        let endpoint = format!("{}/rest/v1/rpc/{}", self.project_url, RPC_NAME);
+        let (status, response_body) = self
+            .transport
+            .post_json(&endpoint, &self.publishable_key, &self.access_token, &body)
+            .map_err(|error| MycologyCultivationRpcError::Transport(error.to_string()))?;
+
+        if !(200..300).contains(&status) {
+            return Ok(map_rpc_error(status, &response_body, envelope.operation_id().clone()));
+        }
+
+        let receipt: Value = serde_json::from_str(&response_body)
+            .map_err(|_| MycologyCultivationRpcError::InvalidResponse)?;
+        let operation_id = receipt
+            .get("operation_id")
+            .and_then(Value::as_str)
+            .ok_or(MycologyCultivationRpcError::InvalidResponse)?;
+        let returned_event_id = receipt
+            .get("event_id")
+            .and_then(Value::as_str)
+            .ok_or(MycologyCultivationRpcError::InvalidResponse)?;
+        let revision = receipt
+            .get("cycle_revision")
+            .and_then(Value::as_u64)
+            .filter(|value| *value > 0)
+            .ok_or(MycologyCultivationRpcError::InvalidResponse)?;
+        let acknowledged_at = receipt
+            .get("server_timestamp")
+            .and_then(Value::as_i64)
+            .filter(|value| *value >= 0)
+            .ok_or(MycologyCultivationRpcError::InvalidResponse)?;
+        let returned_digest = receipt
+            .get("payload_sha256")
+            .and_then(Value::as_str)
+            .ok_or(MycologyCultivationRpcError::InvalidResponse)?;
+
+        if operation_id != envelope.operation_id().as_str()
+            || returned_event_id != event_id
+            || returned_digest != digest
+        {
+            return Err(MycologyCultivationRpcError::InvalidResponse);
+        }
+
+        let scope = LocalStorageScope::from_context(&self.context);
+        let receipt = SyncApplyReceipt::new(
+            scope.clone(),
+            envelope.operation_id().clone(),
+            envelope.payload_digest().clone(),
+            revision,
+            acknowledged_at,
+        );
+        let response = SyncServerResponse::Applied(receipt);
+        response
+            .validate_receipt_for(&scope, envelope.operation_id(), envelope.payload_digest())
+            .map_err(|_| MycologyCultivationRpcError::InvalidResponse)?;
+        Ok(response)
+    }
+}
+
+impl<T: SupabaseEdgeFunctionTransport> SyncTransportPort for MycologyCultivationRpcTransport<T> {
+    type Error = MycologyCultivationRpcError;
+
+    async fn send(
+        &self,
+        envelope: &SyncTransportEnvelope,
+    ) -> Result<SyncServerResponse, Self::Error> {
+        self.send_rpc(envelope)
+    }
+}
+
+fn hex_digest(bytes: &[u8; 32]) -> String {
+    let mut output = String::with_capacity(64);
+    for byte in bytes {
+        use fmt::Write as _;
+        let _ = write!(&mut output, "{byte:02x}");
+    }
+    output
+}
+
+fn map_rpc_error(
+    status: u16,
+    body: &str,
+    operation_id: cultureops_core::SyncOperationId,
+) -> SyncServerResponse {
+    let message = body.to_ascii_lowercase();
+    if status == 401 {
+        return SyncServerResponse::Unauthorized(SyncServerUnauthorized::new(
+            SyncServerAuthorizationCode::SessionExpired,
+            true,
+        ));
+    }
+    if status == 403 || message.contains("mycology_write_forbidden") {
+        return SyncServerResponse::Unauthorized(SyncServerUnauthorized::new(
+            SyncServerAuthorizationCode::ActionForbidden,
+            false,
+        ));
+    }
+    if status == 429 {
+        return SyncServerResponse::RetryableFailure(
+            SyncServerRetryableFailure::new(SyncServerTransientCode::RateLimited, None, None)
+                .expect("no retry delay is always valid"),
+        );
+    }
+    if status >= 500 {
+        return SyncServerResponse::RetryableFailure(
+            SyncServerRetryableFailure::new(
+                SyncServerTransientCode::TemporarilyUnavailable,
+                None,
+                None,
+            )
+            .expect("no retry delay is always valid"),
+        );
+    }
+    if message.contains("mycology_revision_conflict")
+        || message.contains("mycology_cycle_not_found_or_revision_conflict")
+    {
+        return SyncServerResponse::Conflict(SyncServerConflict::new(
+            operation_id,
+            SyncServerConflictCode::ConcurrentModification,
+            None,
+            None,
+        ));
+    }
+    let code = if message.contains("mycology_payload_digest_mismatch") {
+        SyncServerRejectionCode::PayloadDigestMismatch
+    } else if message.contains("mycology_operation_payload_mismatch") {
+        SyncServerRejectionCode::OperationIdPayloadMismatch
+    } else {
+        SyncServerRejectionCode::InvalidEnvelope
+    };
+    SyncServerResponse::Rejected(SyncServerRejected::new(code, None))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    #[derive(Default)]
+    struct RecordingTransport {
+        request: RefCell<Option<(String, String, String, Value)>>,
+        response: RefCell<(u16, String)>,
+    }
+
+    impl SupabaseEdgeFunctionTransport for RecordingTransport {
+        type Error = &'static str;
+
+        fn post_json(
+            &self,
+            url: &str,
+            key: &str,
+            token: &str,
+            body: &str,
+        ) -> Result<(u16, String), Self::Error> {
+            *self.request.borrow_mut() = Some((
+                url.to_owned(),
+                key.to_owned(),
+                token.to_owned(),
+                serde_json::from_str(body).unwrap(),
+            ));
+            Ok(self.response.borrow().clone())
+        }
+    }
+
+    #[test]
+    fn maps_digest_mismatch_to_a_permanent_rejection() {
+        let operation_id = cultureops_core::SyncOperationId::parse("myco-op-1").unwrap();
+        let response = map_rpc_error(
+            400,
+            r#"{"message":"mycology_payload_digest_mismatch"}"#,
+            operation_id,
+        );
+        assert!(matches!(
+            response,
+            SyncServerResponse::Rejected(ref rejected)
+                if rejected.code() == SyncServerRejectionCode::PayloadDigestMismatch
+        ));
+    }
+
+    #[test]
+    fn maps_revision_conflict_to_a_conflict_not_a_retryable_transport_error() {
+        let operation_id = cultureops_core::SyncOperationId::parse("myco-op-2").unwrap();
+        let response = map_rpc_error(
+            400,
+            r#"{"message":"mycology_revision_conflict"}"#,
+            operation_id,
+        );
+        assert!(matches!(
+            response,
+            SyncServerResponse::Conflict(ref conflict)
+                if conflict.code() == SyncServerConflictCode::ConcurrentModification
+        ));
+    }
+
+    #[test]
+    fn digest_hex_encoding_is_lowercase_and_fixed_width() {
+        assert_eq!(hex_digest(&[0xab; 32]), "ab".repeat(32));
+    }
+}
