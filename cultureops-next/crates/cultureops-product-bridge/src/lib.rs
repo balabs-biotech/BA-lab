@@ -4,13 +4,19 @@
 //! Returned strings are allocated by Rust and must be released with
 //! `cultureops_string_free`. A null pointer indicates an invalid product code.
 
-use cultureops_core::{SessionAuthenticationPort, SessionCredential};
+use cultureops_core::{
+    SessionAuthenticationPort, SessionCredential, SyncCapabilityDocument,
+    SyncDeliveryOwnerToken, SyncDigestCapability, SyncPayloadSchemaCapability, SyncRetryPolicy,
+};
 use cultureops_product_config::{Capability, ProductId, ProductProfile};
 use cultureops_product_runtime::ProductRuntimePolicy;
 use cultureops_storage_sqlite::SqliteLocalStore;
 use cultureops_supabase_adapter::{
+    run_one_mycology_cultivation_sync_worker, MycologyCultivationRpcTransport,
     SupabaseSessionAuthenticationAdapter, UreqSupabaseEdgeFunctionTransport,
+    UreqSupabaseRpcTransport,
 };
+use cultureops_sync_runtime::{SyncRuntimePolicy, SyncRuntimeWorkerOutcome};
 use std::ffi::{c_char, CStr, CString};
 use std::path::Path;
 
@@ -216,6 +222,132 @@ fn authenticate_supabase_session_json(
     match result {
         Ok(payload) => payload.to_string(),
         Err(error) => serde_json::json!({ "ok": false, "error": error }).to_string(),
+    }
+}
+
+/// Runs one authenticated Mycology outbox delivery using the existing shared runtime.
+///
+/// This function is synchronous because the native ureq transport performs blocking
+/// HTTP. Android must call it from its background Executor, not from the UI thread.
+fn run_mycology_sync_once_json(
+    database_path: &str,
+    project_url: &str,
+    publishable_key: &str,
+    access_token: &str,
+) -> String {
+    let result = (|| {
+        if access_token.trim().is_empty() {
+            return Err("missing_access_token");
+        }
+        if ProductRuntimePolicy::for_product(ProductId::Mycology)
+            .require(Capability::Mycology)
+            .is_err()
+        {
+            return Err("product_capability_denied");
+        }
+
+        let auth = SupabaseSessionAuthenticationAdapter::new(
+            UreqSupabaseEdgeFunctionTransport::default(),
+            project_url,
+            publishable_key,
+        )
+        .map_err(|_| "invalid_configuration")?;
+        let session = auth
+            .authenticate_session(&SessionCredential::new(access_token))
+            .map_err(|_| "session_rejected")?;
+        let context = session.context().clone();
+
+        let store =
+            SqliteLocalStore::open(Path::new(database_path)).map_err(|_| "local_storage_unavailable")?;
+        let transport = MycologyCultivationRpcTransport::new(
+            UreqSupabaseRpcTransport::default(),
+            project_url,
+            publishable_key,
+            session,
+        )
+        .map_err(|_| "invalid_rpc_configuration")?;
+
+        let capabilities = SyncCapabilityDocument::new(
+            1,
+            vec![1],
+            vec![SyncPayloadSchemaCapability::new(
+                "mycology.cultivation-event",
+                vec![1],
+            )
+            .map_err(|_| "invalid_sync_capabilities")?],
+            false,
+            1,
+            4096,
+            2048,
+            vec![SyncDigestCapability::new("sha256", "rfc8785-jcs")
+                .map_err(|_| "invalid_sync_capabilities")?],
+            vec!["per-item-results".into()],
+        )
+        .map_err(|_| "invalid_sync_capabilities")?;
+        let retry_policy =
+            SyncRetryPolicy::new(5, 60).map_err(|_| "invalid_sync_retry_policy")?;
+        let runtime_policy =
+            SyncRuntimePolicy::new(120, 60, 10).map_err(|_| "invalid_sync_runtime_policy")?;
+        let now = unix_time_seconds();
+        let owner = format!(
+            "myco-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        );
+        let owner = SyncDeliveryOwnerToken::parse(owner)
+            .map_err(|_| "invalid_delivery_owner_token")?;
+
+        let outcome = block_on(run_one_mycology_cultivation_sync_worker(
+            &store,
+            &store,
+            &store,
+            &transport,
+            &context,
+            &capabilities,
+            8,
+            now,
+            &retry_policy,
+            None,
+            &runtime_policy,
+            90,
+            || Ok::<_, &'static str>(owner),
+            unix_time_seconds,
+        ))
+        .map_err(|_| "sync_worker_failed")?;
+
+        Ok::<_, &'static str>(serde_json::json!({
+            "ok": true,
+            "outcome": format!("{outcome:?}"),
+        }))
+    })();
+
+    match result {
+        Ok(payload) => payload.to_string(),
+        Err(code) => serde_json::json!({ "ok": false, "error": code }).to_string(),
+    }
+}
+
+fn unix_time_seconds() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+        .min(i64::MAX as u64) as i64
+}
+
+fn block_on<F: std::future::Future>(future: F) -> F::Output {
+    use std::task::{Context, Poll, Waker};
+    let waker = Waker::noop().clone();
+    let mut context = Context::from_waker(&waker);
+    let mut future = std::pin::pin!(future);
+    loop {
+        match future.as_mut().poll(&mut context) {
+            Poll::Ready(output) => return output,
+            Poll::Pending => std::thread::yield_now(),
+        }
     }
 }
 
