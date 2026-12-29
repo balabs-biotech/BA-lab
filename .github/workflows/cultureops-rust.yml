@@ -33,6 +33,8 @@ jobs:
         run: bash scripts/check-domain-boundaries.sh
       - name: Run domain tests
         run: cargo test --workspace --all-targets
+      - name: Compile the browser Supabase Fetch transport
+        run: cargo check -p cultureops-supabase-adapter --target wasm32-unknown-unknown
       - name: Run Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
       - uses: actions/setup-java@v4
