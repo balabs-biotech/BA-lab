@@ -29,7 +29,6 @@ const PAYLOAD_SCHEMA_VERSION: u16 = 1;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MycologyCultivationRpcError {
     InvalidConfiguration,
-    MissingAccessToken,
     ScopeMismatch,
     UnsupportedEnvelope,
     MissingExpectedRevision,
@@ -42,7 +41,6 @@ impl fmt::Display for MycologyCultivationRpcError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidConfiguration => f.write_str("invalid Supabase RPC configuration"),
-            Self::MissingAccessToken => f.write_str("authenticated Supabase access token is required"),
             Self::ScopeMismatch => f.write_str("RPC context and envelope organization do not match"),
             Self::UnsupportedEnvelope => f.write_str("unsupported Mycology sync envelope"),
             Self::MissingExpectedRevision => f.write_str("Mycology RPC requires a pinned expected revision"),
