@@ -743,7 +743,7 @@ mod tests {
         let payload: Value = serde_json::from_str(operation.payload()).unwrap();
         let event_id = payload["event"]["event_id"].as_str().unwrap();
         let response = format!(
-            r#"{{"operation_id":"{operation_id}","event_id":"{event_id}","cycle_revision":1,"server_timestamp":1700000000,"payload_sha256":"{digest}"}}"#
+            r#"{{"operation_id":"{operation_id}","event_id":"{event_id}","cycle_revision":1,"server_timestamp":110,"payload_sha256":"{digest}"}}"#
         );
 
         let transport = RecordingTransport::default();
@@ -824,7 +824,7 @@ mod tests {
         assert_eq!(
             outcome,
             SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::Accepted {
-                acknowledged_at: 1_700_000_000,
+                acknowledged_at: 110,
                 server_revision: 1,
             })
         );
