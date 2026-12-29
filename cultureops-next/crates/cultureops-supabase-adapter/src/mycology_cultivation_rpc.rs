@@ -740,6 +740,34 @@ mod tests {
         .unwrap();
         let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
         let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+        let mismatched_context = ApplicationContext::new(
+            UserId::parse("different-user").unwrap(),
+            OrganizationId::parse("worker-org").unwrap(),
+            RequestId::parse("different-request").unwrap(),
+        );
+        let mismatch = block_on(run_one_mycology_cultivation_sync_worker(
+            &store,
+            &store,
+            &store,
+            &client,
+            &mismatched_context,
+            &capabilities,
+            8,
+            100,
+            &retry_policy,
+            None,
+            &runtime_policy,
+            90,
+            || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("unused-owner").unwrap()),
+            || 110,
+        ))
+        .unwrap_err();
+        assert_eq!(mismatch, MycologyCultivationWorkerError::SessionScopeMismatch);
+        let mut tx = store.begin_local(&scope).unwrap();
+        let still_pending = store.pending_entries(&mut tx, &scope, 8).unwrap();
+        tx.commit().unwrap();
+        assert_eq!(still_pending.len(), 1);
+
         let outcome = block_on(run_one_mycology_cultivation_sync_worker(
             &store,
             &store,
