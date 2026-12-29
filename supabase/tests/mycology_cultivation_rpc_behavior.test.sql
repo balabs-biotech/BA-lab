@@ -72,6 +72,15 @@ begin
   v_duplicate := public.accept_mycology_cultivation_event(
     v_org, 'CYC-RPC-1', 0, 'OP-RPC-1', v_payload, encode(digest(convert_to(v_payload, 'UTF8'), 'sha256'), 'hex')
   );
+
+  begin
+    perform public.accept_mycology_cultivation_event(
+      v_org, 'CYC-RPC-1', 0, 'OP-RPC-BAD-DIGEST', v_payload, repeat('0', 64)
+    );
+    raise exception 'FAIL: incorrect canonical payload digest was accepted';
+  exception when invalid_parameter_value then
+    null;
+  end;
   if v_duplicate is distinct from v_receipt then
     raise exception 'FAIL: identical operation retry did not return the original receipt';
   end if;
