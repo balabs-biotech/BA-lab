@@ -451,7 +451,7 @@ mod tests {
             CultivationCycle, CultivationCycleId, CultivationEventId, CultivationRegister,
             CultureId, MaterialReference,
         };
-        use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
+        use cultureops_storage_sqlite::SqliteLocalStore;
         use cultureops_core::LocalStorageUnitOfWork;
         use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -533,7 +533,6 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
         let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
-        let _: Option<SqliteStorageError> = None;
     }
 
     #[test]
