@@ -62,7 +62,7 @@ begin
   );
 
   v_receipt := public.accept_mycology_cultivation_event(
-    v_org, 'CYC-RPC-1', 0, 'OP-RPC-1', v_payload
+    v_org, 'CYC-RPC-1', 0, 'OP-RPC-1', v_payload, encode(digest(convert_to(v_payload, 'UTF8'), 'sha256'), 'hex')
   );
   if v_receipt->>'cycle_revision' <> '1'
      or v_receipt->>'event_id' <> 'EVT-RPC-1' then
@@ -70,7 +70,7 @@ begin
   end if;
 
   v_duplicate := public.accept_mycology_cultivation_event(
-    v_org, 'CYC-RPC-1', 0, 'OP-RPC-1', v_payload
+    v_org, 'CYC-RPC-1', 0, 'OP-RPC-1', v_payload, encode(digest(convert_to(v_payload, 'UTF8'), 'sha256'), 'hex')
   );
   if v_duplicate is distinct from v_receipt then
     raise exception 'FAIL: identical operation retry did not return the original receipt';
@@ -79,7 +79,8 @@ begin
   begin
     perform public.accept_mycology_cultivation_event(
       v_org, 'CYC-RPC-1', 0, 'OP-RPC-1',
-      replace(v_payload, '"occurred_at":100', '"occurred_at":101')
+      replace(v_payload, '"occurred_at":100', '"occurred_at":101'),
+      encode(digest(convert_to(replace(v_payload, '"occurred_at":100', '"occurred_at":101'), 'UTF8'), 'sha256'), 'hex')
     );
     raise exception 'FAIL: changed payload reused an existing operation ID';
   exception when invalid_parameter_value then
@@ -91,7 +92,7 @@ begin
     v_culture, v_material
   );
   v_receipt := public.accept_mycology_cultivation_event(
-    v_org, 'CYC-RPC-1', 1, 'OP-RPC-2', v_payload
+    v_org, 'CYC-RPC-1', 1, 'OP-RPC-2', v_payload, encode(digest(convert_to(v_payload, 'UTF8'), 'sha256'), 'hex')
   );
   if v_receipt->>'cycle_revision' <> '2' then
     raise exception 'FAIL: fruiting transition did not increment revision: %', v_receipt;
@@ -102,7 +103,7 @@ begin
     v_culture, v_material
   );
   v_receipt := public.accept_mycology_cultivation_event(
-    v_org, 'CYC-RPC-1', 2, 'OP-RPC-3', v_payload
+    v_org, 'CYC-RPC-1', 2, 'OP-RPC-3', v_payload, encode(digest(convert_to(v_payload, 'UTF8'), 'sha256'), 'hex')
   );
   if v_receipt->>'cycle_revision' <> '3' then
     raise exception 'FAIL: first harvest did not increment revision: %', v_receipt;
@@ -110,7 +111,7 @@ begin
 
   begin
     perform public.accept_mycology_cultivation_event(
-      v_org, 'CYC-RPC-1', 2, 'OP-RPC-STALE', v_payload
+      v_org, 'CYC-RPC-1', 2, 'OP-RPC-STALE', v_payload, encode(digest(convert_to(v_payload, 'UTF8'), 'sha256'), 'hex')
     );
     raise exception 'FAIL: stale expected revision was accepted';
   exception when serialization_failure then
@@ -128,7 +129,7 @@ begin
   begin
     perform public.accept_mycology_cultivation_event(
       '00000000-0000-0000-0000-0000000000a1',
-      'CYC-VIEWER', 0, 'OP-VIEWER', v_payload
+      'CYC-VIEWER', 0, 'OP-VIEWER', v_payload, encode(digest(convert_to(v_payload, 'UTF8'), 'sha256'), 'hex')
     );
     raise exception 'FAIL: viewer accepted a cultivation write';
   exception when insufficient_privilege then
