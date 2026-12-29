@@ -21,7 +21,7 @@ pub use nasa_power_edge_function::{
 pub use nasa_power_edge_function::UreqSupabaseEdgeFunctionTransport;
 
 pub use session_authentication::{
-    SupabaseAuthenticatedSession, SupabaseSessionAuthenticationAdapter,
+    SupabaseAsyncSessionAuthenticationAdapter, SupabaseAuthenticatedSession, SupabaseSessionAuthenticationAdapter,
     SupabaseSessionAuthenticationError,
 };
 
@@ -48,6 +48,19 @@ pub trait SupabaseRpcTransport {
         publishable_key: &str,
         access_token: &str,
         body: &str,
+    ) -> Result<(u16, String), Self::Error>;
+}
+
+/// Browser-compatible asynchronous authenticated PostgREST GET boundary.
+#[allow(async_fn_in_trait)]
+pub trait SupabaseAsyncRestTransport {
+    type Error: std::fmt::Display;
+
+    async fn get_json(
+        &self,
+        url: &str,
+        publishable_key: &str,
+        access_token: &str,
     ) -> Result<(u16, String), Self::Error>;
 }
 
