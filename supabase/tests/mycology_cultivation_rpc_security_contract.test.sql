@@ -75,6 +75,15 @@ begin
      or position('owner' in lower(v_definition)) = 0 then
     raise exception 'FAIL: RPC role policy must be explicit and fail closed';
   end if;
+
+  if position('get_biological_domain' in lower(v_definition)) = 0
+     or position('mycology_cycle_lineage_out_of_domain' in lower(v_definition)) = 0 then
+    raise exception 'FAIL: RPC must reject lineage outside the Mycology biological domain';
+  end if;
+  if position('occurred_at' in lower(v_definition)) = 0
+     or position('timestamp_out_of_order' in lower(v_definition)) = 0 then
+    raise exception 'FAIL: RPC must preserve chronological cultivation event history';
+  end if;
 end
 $$;
 
