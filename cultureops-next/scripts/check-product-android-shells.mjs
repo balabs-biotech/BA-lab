@@ -21,6 +21,16 @@ assert.ok(bridgeText.includes('System.loadLibrary("cultureops_product_bridge")')
 assert.ok(bridgeText.includes("external fun nativeProfileJson(productCode: Int): String?"), "Kotlin must expose the Rust product profile method");
 assert.ok(bridgeText.includes("external fun nativeCanAccess(productCode: Int, capabilityCode: Int): Boolean"), "Kotlin must expose the Rust capability policy method");
 assert.ok(bridgeText.includes("external fun nativeOpenLocalStore(path: String): Boolean"), "Kotlin must expose Rust-owned SQLite initialization");
+
+const mycologyRuntime = new URL("app/mycology/src/main/kotlin/com/balabs/cultureops/mycology/MycologySyncRunner.kt", root);
+const mycologyFactory = new URL("app/mycology/src/main/kotlin/com/balabs/cultureops/mycology/AndroidMycologySyncFactory.kt", root);
+const mycologyTests = new URL("app/mycology/src/test/kotlin/com/balabs/cultureops/mycology/MycologySyncRunnerTest.kt", root);
+assert.ok(existsSync(mycologyRuntime), "Mycology sync orchestration must be owned by the Mycology application module");
+assert.ok(existsSync(mycologyFactory), "Mycology sync composition must be owned by the Mycology application module");
+assert.ok(existsSync(mycologyTests), "Mycology sync contract tests must live with the Mycology application");
+assert.ok(!existsSync(new URL("shared-shell/src/main/kotlin/com/balabs/cultureops/shared/MycologySyncRunner.kt", root)), "shared shell must not own Mycology sync policy");
+assert.ok(!existsSync(new URL("shared-shell/src/main/kotlin/com/balabs/cultureops/shared/AndroidMycologySyncFactory.kt", root)), "shared shell must not compose the Mycology runtime");
+assert.ok(!existsSync(new URL("shared-shell/src/test/kotlin/com/balabs/cultureops/shared/MycologySyncRunnerTest.kt", root)), "Mycology sync tests must not be coupled to shared shell tests");
 const shellActivity = readFileSync(new URL("shared-shell/src/main/kotlin/com/balabs/cultureops/shared/ProductShellActivity.kt", root), "utf8");
 assert.ok(shellActivity.includes("filesDir.resolve(\"cultureops-next.sqlite\")"), "SQLite must be stored in the private Android files directory");
 assert.ok(shellActivity.includes("STOCKAGE LOCAL SQLITE"), "the shell must expose local storage readiness");
