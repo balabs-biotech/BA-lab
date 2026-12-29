@@ -321,6 +321,29 @@ pub trait MeasurementHistoryPort<T: ApplicationTransaction> {
     ) -> Result<u64, Self::Error>;
 }
 
+
+/// Persistence boundary for the Mycology cultivation-cycle register.
+///
+/// Implementations must use the supplied verified application context for
+/// every read and write, and must keep the operation inside the caller's
+/// transaction. A missing register is represented by an empty register.
+pub trait MycologyCultivationRegisterPort<T: ApplicationTransaction> {
+    type Error;
+
+    fn load_cultivation_register(
+        &self,
+        transaction: &mut T,
+        context: &ApplicationContext,
+    ) -> Result<cultureops_mycology::CultivationRegister, Self::Error>;
+
+    fn save_cultivation_register(
+        &self,
+        transaction: &mut T,
+        context: &ApplicationContext,
+        register: &cultureops_mycology::CultivationRegister,
+    ) -> Result<(), Self::Error>;
+}
+
 /// A validated view of the complete stock commitment ledger for one
 /// application scope. The revision is an adapter-managed concurrency token.
 #[derive(Clone, Debug, PartialEq)]
