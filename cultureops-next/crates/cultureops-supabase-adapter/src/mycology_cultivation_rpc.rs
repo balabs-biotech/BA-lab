@@ -499,8 +499,8 @@ mod tests {
 
     fn test_envelope() -> (ApplicationContext, SyncTransportEnvelope, String) {
         use cultureops_core::{
-            ApplicationContext, OrganizationId, RequestId, SyncApplyRequest,
-            SyncOperationId, SyncPayloadDigest, SyncProtocolVersion, UserId,
+            ApplicationContext, OrganizationId, RequestId, SyncApplyRequest, SyncOperationId,
+            SyncPayloadDigest, SyncProtocolVersion, UserId,
         };
         let context = ApplicationContext::new(
             UserId::parse("rpc-user").unwrap(),
@@ -689,9 +689,9 @@ mod tests {
     #[test]
     fn mycology_worker_claims_dispatches_and_acknowledges_through_shared_runtime() {
         use cultureops_core::{
-            ApplicationContext, ApplicationTransaction, LocalStorageScope, OfflineSyncQueuePort, OrganizationId, RequestId, SyncCapabilityDocument,
-            SyncDeliveryOwnerToken, SyncDigestCapability, SyncPayloadSchemaCapability,
-            SyncRetryPolicy, UserId,
+            ApplicationContext, ApplicationTransaction, LocalStorageScope, OfflineSyncQueuePort,
+            OrganizationId, RequestId, SyncCapabilityDocument, SyncDeliveryOwnerToken,
+            SyncDigestCapability, SyncPayloadSchemaCapability, SyncRetryPolicy, UserId,
         };
         use cultureops_mycology::{
             CultivationCycle, CultivationCycleId, CultivationEventId, CultivationRegister,
