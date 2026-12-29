@@ -33,6 +33,7 @@ test("Mycology browser session does not persist credentials in browser storage o
   assert.match(session, /cache:\s*"no-store"/);
   assert.match(session, /referrerPolicy:\s*"no-referrer"/);
   assert.match(session, /credentials\s+deliberately\s+live\s+only\s+in\s+this\s+closure/i);
+  assert.doesNotMatch(session, /refresh_token|refreshToken/);
 });
 
 test("Mycology privacy disclosure explains ephemeral sessions and no non-essential trackers", () => {
