@@ -35,6 +35,27 @@ Therefore:
 - Do not treat RLS as a substitute for local application authorization; RLS only protects operations that actually reach Supabase.
 - Keep the service fail-closed until a concrete authorization strategy is selected and tested.
 
+## Recommended product decision: provisional offline work, authoritative server sync
+
+For the current offline-first product, use a two-state write model rather than pretending a cached role is continuously authoritative:
+
+- **Local / pending:** a cultivation operation may be recorded in the device-local SQLite store as an explicitly pending, device-local change. It is not yet an organization-authoritative record and must be visibly distinguishable in the application.
+- **Server accepted:** the pending operation becomes shared/authoritative only after a Supabase-side mutation endpoint validates the current session, current organization membership and role, tenant ownership, domain transition, and idempotency key in one database transaction protected by RLS.
+- **Rejected:** if the user is now a viewer, no longer a member, the target belongs to another organization, the transition is invalid, or the server cannot validate the request, the operation remains rejected/pending-conflict locally. It must not be silently marked synchronized or discarded.
+- **Offline visibility:** the device may show its own pending work, but must not present it as server-confirmed organization data. Shared records already synchronized may remain readable according to the local data-retention policy; sensitive revocation and account-disable behavior must be defined separately.
+
+This is the recommended path for Mycology because it preserves offline data capture without weakening server-side authorization. The core authorization port protects operations that are treated as committed within a given backend. The local SQLite adapter must not claim that a local role snapshot authorizes a shared write. The sync boundary must re-authorize each mutation on the server.
+
+### Implementation sequence
+
+1. Add an explicit pending/sync state to cultivation-cycle commands and their local persistence representation; keep event history append-only.
+2. Define a versioned sync payload with operation ID, cycle ID, expected revision, event payload, and idempotency key. Never trust user ID, organization ID, or role copied from the payload; derive them from the authenticated server session.
+3. Implement one Supabase RPC for accepting a cultivation event. In one database transaction it must check membership role, organization scope, current cycle revision/state, and append the event exactly once.
+4. Return a typed accepted/rejected receipt. Apply the receipt locally in a transaction; handle retries idempotently.
+5. Test viewer revocation between offline capture and sync, duplicate delivery, stale revision, cross-organization identifiers, invalid transitions, and transport failure.
+
+Until this sequence exists, local SQLite cultivation records are device-local work-in-progress and the feature is not ready to claim server-authorized multi-user operation.
+
 ## Acceptable implementation paths
 
 1. **Supabase-native transaction path:** authorization and the protected read/write execute within one server-side database transaction/RPC. Lock or serialize the membership/permission state so a concurrent revocation has a deterministic order. Keep RLS enabled as defense in depth.
