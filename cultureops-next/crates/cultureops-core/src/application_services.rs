@@ -4,7 +4,7 @@
 //! HTTP framework, UI runtime or identity provider.
 
 use crate::{
-    ApplicationContext, ApplicationUnitOfWork, AuthorizationDenialReason, AuthorizationTargetError,
+    ApplicationContext, ApplicationPermission, ApplicationUnitOfWork, AuthorizationDenialReason, AuthorizationTargetError,
     IdempotentSyncApplyPort, SyncApplyOutcome, SyncApplyRequest,
 };
 
