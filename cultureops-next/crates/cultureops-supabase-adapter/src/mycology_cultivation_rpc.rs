@@ -472,7 +472,6 @@ mod tests {
             transport,
             "https://project.supabase.co",
             "publishable-key",
-            "user-access-token",
             SupabaseAuthenticatedSession::from_verified_parts_for_test(context, "user-access-token"),
         )
         .unwrap();
@@ -752,7 +751,7 @@ mod tests {
         assert_eq!(key, "publishable-key");
         assert_eq!(token, "worker-access-token");
         assert_eq!(body["p_expected_revision"], 0);
-        assert_eq!(body["p_operation_id"], operation_id);
+        assert_eq!(body["p_operation_id"].as_str(), Some(operation_id.as_str()));
 
         drop(store);
         let _ = std::fs::remove_file(&path);
