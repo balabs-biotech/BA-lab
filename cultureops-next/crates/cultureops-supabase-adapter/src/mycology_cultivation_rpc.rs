@@ -137,6 +137,39 @@ where
     .map_err(MycologyCultivationWorkerError::Runtime)
 }
 
+/// Native HTTP implementation for the Mycology RPC boundary.
+///
+/// This adapter uses the repository's bounded-timeout ureq agent. Its network
+/// call is blocking by design; Android callers must invoke the worker from the
+/// supplied background Executor, never from the main thread. Web builds should
+/// implement SupabaseRpcTransport with Fetch instead.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Default)]
+pub struct UreqSupabaseRpcTransport {
+    inner: crate::UreqSupabaseEdgeFunctionTransport,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl crate::SupabaseRpcTransport for UreqSupabaseRpcTransport {
+    type Error = String;
+
+    async fn post_json(
+        &self,
+        url: &str,
+        publishable_key: &str,
+        access_token: &str,
+        body: &str,
+    ) -> Result<(u16, String), Self::Error> {
+        crate::SupabaseEdgeFunctionTransport::post_json(
+            &self.inner,
+            url,
+            publishable_key,
+            access_token,
+            body,
+        )
+    }
+}
+
 /// Failures before or during a one-item Mycology worker invocation.
 #[derive(Debug, Eq, PartialEq)]
 pub enum MycologyCultivationWorkerError<StorageError, TokenError, TransportError> {
