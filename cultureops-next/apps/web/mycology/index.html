@@ -38,12 +38,14 @@
           <p id="myco-auth-message" class="myco-auth-message" role="status" aria-live="polite">Connectez-vous pour accéder à votre espace Myco.</p>
           <p class="myco-auth-note">L’identité et l’organisation sont vérifiées auprès du serveur. Les droits de chaque opération partagée sont contrôlés côté serveur.</p>
         </div>
-        <form id="myco-auth-form" class="myco-auth-form" method="post" action="./">
-          <label for="myco-email">Adresse e-mail</label>
-          <input id="myco-email" name="email" type="email" autocomplete="username" required>
-          <label for="myco-password">Mot de passe</label>
-          <input id="myco-password" name="password" type="password" autocomplete="current-password" required>
-          <button type="submit">Se connecter</button>
+        <form id="myco-auth-form" class="myco-auth-form" method="post" action="./" aria-label="Connexion Myco">
+          <fieldset disabled>
+            <label for="myco-email">Adresse e-mail</label>
+            <input id="myco-email" name="email" type="email" autocomplete="username" required>
+            <label for="myco-password">Mot de passe</label>
+            <input id="myco-password" name="password" type="password" autocomplete="current-password" required>
+            <button type="submit">Se connecter</button>
+          </fieldset>
         </form>
         <div id="myco-auth-identity" class="myco-auth-identity" hidden>
           <span id="myco-auth-account"></span>
