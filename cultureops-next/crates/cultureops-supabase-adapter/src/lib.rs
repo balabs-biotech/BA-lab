@@ -6,6 +6,12 @@ mod nasa_power_edge_function;
 mod nasa_power_gateway;
 mod session_authentication;
 
+#[cfg(target_arch = "wasm32")]
+mod fetch_transport;
+
+#[cfg(target_arch = "wasm32")]
+pub use fetch_transport::FetchSupabaseRpcTransport;
+
 pub use nasa_power_edge_function::{
     NasaPowerEdgeFunctionClient, NasaPowerEdgeFunctionError, NasaPowerRefreshReceipt,
     SupabaseEdgeFunctionTransport,
@@ -29,9 +35,9 @@ pub use environmental_observation_reader::{
 };
 
 /// Injectable authenticated PostgREST RPC boundary.
-/// The browser implementation should use Fetch asynchronously. The native
-/// ureq adapter is intentionally blocking and must be invoked only from a
-/// platform background executor (never an Android UI thread).
+/// Native callers use the bounded-timeout ureq adapter from a background
+/// executor. Browser callers use FetchSupabaseRpcTransport and the browser
+/// Fetch API; both preserve the same request and response contract.
 #[allow(async_fn_in_trait)]
 pub trait SupabaseRpcTransport {
     type Error: std::fmt::Display;
