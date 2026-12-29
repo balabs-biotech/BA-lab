@@ -62,10 +62,20 @@ pub struct SupabaseSessionAuthenticationAdapter<T> {
 
 /// A session whose access token and application scope were validated together
 /// by Supabase Auth and the RLS-protected membership lookup.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct SupabaseAuthenticatedSession {
     context: ApplicationContext,
     access_token: String,
+}
+
+impl std::fmt::Debug for SupabaseAuthenticatedSession {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("SupabaseAuthenticatedSession")
+            .field("context", &self.context)
+            .field("access_token", &"[REDACTED]")
+            .finish()
+    }
 }
 
 impl SupabaseAuthenticatedSession {
