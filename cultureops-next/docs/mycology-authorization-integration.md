@@ -66,7 +66,9 @@ The core now defines the v1 payload builder for all six cultivation event varian
 
 The builder's unit tests cover the harvest payload shape, Unicode/control-character escaping, numeric formatting boundaries, and the operation digest contract. These tests are committed but must be considered unverified until the current GitHub CI run completes.
 
-**Not implemented yet:** the cultivation command transaction does not yet enqueue this operation alongside the local register update. The next integration change must make the register write and outbox enqueue share the same `SqliteTransaction`, then prove rollback when enqueue fails and persistence across store reopen. The server RPC and server-side acceptance tests also remain outstanding.
+**Implemented locally:** `SqliteLocalStore` now compares the previously persisted cultivation register with the proposed register, rejects rewrites/removals of existing event history, and enqueues every newly appended event through the existing `OfflineSyncQueuePort` before saving the register. Both operations use the same `SqliteTransaction`; an enqueue error therefore prevents the register save and causes the enclosing application transaction to roll back. The operation ID is derived deterministically from the cycle/event identity, and the existing outbox detects a reused ID with a different payload. Tests now cover first-event enqueue, appended-event enqueue, and rollback on an operation-ID payload mismatch. These tests remain unverified until CI completes.
+
+**Still outstanding:** a process-reopen recovery test for the Mycology-specific outbox path, the server RPC and server-side acceptance tests, and final CI validation.
 
 ### Canonical payload
 
