@@ -33,6 +33,7 @@ pub enum MycologyCultivationRpcError {
     MissingExpectedRevision,
     RevisionOutOfRange,
     InvalidPayload,
+    PayloadDigestMismatch,
     Transport(String),
     InvalidResponse,
 }
