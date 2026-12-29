@@ -6,13 +6,19 @@
 use crate::{SupabaseAuthenticatedSession, SupabaseRpcTransport};
 use cultureops_core::{
     mycology_cultivation_sync_envelope_v1, ApplicationContext, ApplicationTransaction,
-    LocalStorageScope, MycologyCultivationEnvelopeError, MycologyCultivationRegisterPort,
-    SyncApplyReceipt, SyncApplyRequest, SyncOperation, SyncServerAuthorizationCode,
-    SyncServerConflict, SyncServerConflictCode, SyncServerRejected, SyncServerRejectionCode,
-    SyncServerResponse, SyncServerRetryableFailure, SyncServerTransientCode,
-    SyncServerUnauthorized, SyncTransportEnvelope,
+    LocalStorageScope, LocalStorageUnitOfWork, MycologyCultivationEnvelopeError,
+    MycologyCultivationRegisterPort, OfflineSyncQueuePort, SyncApplyReceipt, SyncApplyRequest,
+    SyncCapabilityDocument, SyncDeliveryOwnerToken, SyncOperation, SyncRetryPolicy,
+    SyncServerAuthorizationCode, SyncServerConflict, SyncServerConflictCode,
+    SyncServerRejected, SyncServerRejectionCode, SyncServerResponse,
+    SyncServerRetryableFailure, SyncServerTransientCode, SyncServerUnauthorized,
+    SyncTransportEnvelope,
 };
-use cultureops_sync_runtime::{SyncRuntimePreparedEnvelope, SyncTransportPort};
+use cultureops_sync_runtime::{
+    run_one_sync_worker_invocation, SyncRuntimePolicy, SyncRuntimePreparedEnvelope,
+    SyncRuntimeTokenClaimRequest, SyncRuntimeWorkerOutcome, SyncRuntimeWorkerRequest,
+    SyncTransportPort,
+};
 use serde_json::{json, Value};
 use std::fmt;
 
@@ -48,6 +54,82 @@ impl fmt::Display for MycologyCultivationRpcError {
 }
 
 impl std::error::Error for MycologyCultivationRpcError {}
+
+/// Runs one FIFO delivery for the authenticated Mycology user/organization.
+/// The caller supplies platform scheduling, secure lease-token generation and
+/// an async transport; the shared runtime owns claim, retry, receipt and ack.
+#[allow(clippy::too_many_arguments)]
+pub async fn run_one_mycology_cultivation_sync_worker<
+    U,
+    Q,
+    P,
+    T,
+    TokenProvider,
+    TokenError,
+    Clock,
+>(
+    unit_of_work: &U,
+    queue: &Q,
+    persistence: &P,
+    transport: &T,
+    context: &ApplicationContext,
+    capabilities: &SyncCapabilityDocument,
+    read_limit: usize,
+    now: i64,
+    retry_policy: &SyncRetryPolicy,
+    server_minimum_delay_seconds: Option<u64>,
+    runtime_policy: &SyncRuntimePolicy,
+    lease_duration_seconds: i64,
+    token_provider: TokenProvider,
+    clock: Clock,
+) -> Result<
+    SyncRuntimeWorkerOutcome,
+    cultureops_sync_runtime::SyncRuntimeWorkerError<
+        U::Error,
+        TokenError,
+        MycologyCultivationEnvelopePreparationError<U::Error>,
+        T::Error,
+    >,
+>
+where
+    U: LocalStorageUnitOfWork,
+    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+    P: MycologyCultivationRegisterPort<U::Transaction, Error = U::Error>,
+    U::Transaction: ApplicationTransaction,
+    T: SyncTransportPort,
+    TokenProvider: FnOnce() -> Result<SyncDeliveryOwnerToken, TokenError>,
+    Clock: FnMut() -> i64,
+{
+    let scope = LocalStorageScope::from_context(context);
+    run_one_sync_worker_invocation(
+        unit_of_work,
+        queue,
+        transport,
+        SyncRuntimeWorkerRequest {
+            claim: SyncRuntimeTokenClaimRequest {
+                scope: &scope,
+                read_limit,
+                now,
+                retry_policy,
+                server_minimum_delay_seconds,
+                policy: runtime_policy,
+                lease_duration_seconds,
+            },
+            capabilities,
+        },
+        token_provider,
+        |operation| {
+            prepare_mycology_cultivation_envelope(
+                unit_of_work,
+                persistence,
+                context,
+                operation,
+            )
+        },
+        clock,
+    )
+    .await
+}
 
 /// Errors while preparing a Mycology envelope from the durable local register.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
