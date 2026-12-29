@@ -7,6 +7,8 @@ sealed interface MycologySyncResult {
     data class Completed(val outcome: String) : MycologySyncResult
     data class Rejected(val code: String) : MycologySyncResult
     data object SessionUnavailable : MycologySyncResult
+    data object ReauthenticationRequired : MycologySyncResult
+    data object Offline : MycologySyncResult
     data class Failure(val cause: Exception) : MycologySyncResult
 }
 
@@ -36,6 +38,13 @@ class MycologySyncRunner internal constructor(
         },
 ) {
     fun runOnce(callback: (MycologySyncResult) -> Unit) {
+        runAttempt(0, callback)
+    }
+
+    private fun runAttempt(
+        attempt: Int,
+        callback: (MycologySyncResult) -> Unit,
+    ) {
         sessionRunner.executeAuthenticated(
             operation = { accessToken ->
                 val response = nativeBridge.run(
@@ -57,16 +66,39 @@ class MycologySyncRunner internal constructor(
                     )
                 }
             },
-        ) { result ->
-            callback(
-                when (result) {
-                    is ProtectedOperationResult.Success -> result.value
-                    ProtectedOperationResult.SessionUnavailable ->
-                        MycologySyncResult.SessionUnavailable
-                    is ProtectedOperationResult.Failure ->
-                        MycologySyncResult.Failure(result.cause)
-                },
-            )
+        ) { protectedResult ->
+            val result = when (protectedResult) {
+                is ProtectedOperationResult.Success -> protectedResult.value
+                ProtectedOperationResult.SessionUnavailable ->
+                    MycologySyncResult.SessionUnavailable
+                is ProtectedOperationResult.Failure ->
+                    MycologySyncResult.Failure(protectedResult.cause)
+            }
+            val expired = result == MycologySyncResult.Rejected("session_expired") ||
+                result == MycologySyncResult.Completed("reauthentication_required")
+            if (expired && attempt == 0) {
+                refreshSessionAndRetry(callback)
+            } else if (expired) {
+                callback(MycologySyncResult.ReauthenticationRequired)
+            } else {
+                callback(result)
+            }
+        }
+    }
+
+    private fun refreshSessionAndRetry(callback: (MycologySyncResult) -> Unit) {
+        sessionRunner.restore { refreshResult ->
+            when (refreshResult) {
+                is SessionOperationResult.Failure ->
+                    callback(MycologySyncResult.Failure(refreshResult.cause))
+                is SessionOperationResult.Success -> when (refreshResult.state) {
+                    is SessionState.Authenticated -> runAttempt(1, callback)
+                    SessionState.Offline -> callback(MycologySyncResult.Offline)
+                    SessionState.ReauthenticationRequired ->
+                        callback(MycologySyncResult.ReauthenticationRequired)
+                    SessionState.SignedOut -> callback(MycologySyncResult.SessionUnavailable)
+                }
+            }
         }
     }
 }
