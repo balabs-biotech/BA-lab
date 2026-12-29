@@ -156,9 +156,7 @@ fn enqueue_new_cultivation_events(
     previous: &CultivationRegister,
     next: &CultivationRegister,
 ) -> Result<(), SqliteStorageError> {
-    use cultureops_core::{
-        LocalStorageScope, OfflineSyncQueuePort, SyncOperationId,
-    };
+    use cultureops_core::{LocalStorageScope, OfflineSyncQueuePort, SyncOperationId};
 
     // Existing cycles and their event histories are append-only. A local update
     // may add events, but it may not rewrite or remove previously stored facts.
@@ -192,10 +190,7 @@ fn enqueue_new_cultivation_events(
                 SyncOperationId::parse(operation_id)
                     .map_err(|_| SqliteStorageError::InvalidStoredCultivationRegister)?,
                 scope.clone(),
-                cultureops_core::MycologyCultivationSyncPayload::new(
-                    cycle,
-                    event.clone(),
-                ),
+                cultureops_core::MycologyCultivationSyncPayload::new(cycle, event.clone()),
             )
             .map_err(|_| SqliteStorageError::InvalidStoredCultivationRegister)?;
             <crate::SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::enqueue(
@@ -256,9 +251,9 @@ mod tests {
     fn enqueue_payload_mismatch_rolls_back_the_register_write() {
         use crate::SqliteLocalStore;
         use cultureops_core::{
-            ApplicationContext, ApplicationTransaction, ApplicationUnitOfWork,
-            LocalStorageScope, MycologyCultivationRegisterPort, OfflineSyncQueuePort,
-            OrganizationId, RequestId, SyncOperation, SyncOperationId, UserId,
+            ApplicationContext, ApplicationTransaction, ApplicationUnitOfWork, LocalStorageScope,
+            MycologyCultivationRegisterPort, OfflineSyncQueuePort, OrganizationId, RequestId,
+            SyncOperation, SyncOperationId, UserId,
         };
 
         let path = std::env::temp_dir().join(format!(
@@ -276,9 +271,8 @@ mod tests {
             RequestId::parse("outbox-rollback-request").unwrap(),
         );
         let scope = LocalStorageScope::from_context(&context);
-        let operation_id = SyncOperationId::parse(
-            "myco-cultivation:12:CYC-ROLLBACK:EVT-ROLLBACK",
-        ).unwrap();
+        let operation_id =
+            SyncOperationId::parse("myco-cultivation:12:CYC-ROLLBACK:EVT-ROLLBACK").unwrap();
 
         let mut seed = store.begin(&context).unwrap();
         <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::enqueue(
@@ -290,17 +284,23 @@ mod tests {
                 scope.clone(),
                 "deliberately-different-payload".to_owned(),
             ),
-        ).unwrap();
+        )
+        .unwrap();
         ApplicationTransaction::commit(seed).unwrap();
 
         let mut register = CultivationRegister::new();
-        register.register(CultivationCycle::start(
-            CultivationCycleId::parse("CYC-ROLLBACK").unwrap(),
-            CultureId::parse("CUL-ROLLBACK").unwrap(),
-            MaterialReference::new("MAT-ROLLBACK").unwrap(),
-            CultivationEventId::parse("EVT-ROLLBACK").unwrap(),
-            10,
-        ).unwrap()).unwrap();
+        register
+            .register(
+                CultivationCycle::start(
+                    CultivationCycleId::parse("CYC-ROLLBACK").unwrap(),
+                    CultureId::parse("CUL-ROLLBACK").unwrap(),
+                    MaterialReference::new("MAT-ROLLBACK").unwrap(),
+                    CultivationEventId::parse("EVT-ROLLBACK").unwrap(),
+                    10,
+                )
+                .unwrap(),
+            )
+            .unwrap();
 
         {
             let mut transaction = store.begin(&context).unwrap();
@@ -311,11 +311,19 @@ mod tests {
         }
 
         let mut verify = store.begin(&context).unwrap();
-        assert!(store.load_cultivation_register(&mut verify, &context)
-            .unwrap().cycles().is_empty());
-        let pending = <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::pending(
-            &store, &mut verify, &scope, 10,
-        ).unwrap();
+        assert!(store
+            .load_cultivation_register(&mut verify, &context)
+            .unwrap()
+            .cycles()
+            .is_empty());
+        let pending =
+            <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::pending(
+                &store,
+                &mut verify,
+                &scope,
+                10,
+            )
+            .unwrap();
         assert_eq!(pending.len(), 1);
         assert_eq!(pending[0].payload(), "deliberately-different-payload");
         ApplicationTransaction::commit(verify).unwrap();
@@ -336,9 +344,9 @@ mod tests {
     fn application_port_round_trips_register_inside_context_bound_transaction() {
         use crate::SqliteLocalStore;
         use cultureops_core::{
-            ApplicationContext, ApplicationTransaction, ApplicationUnitOfWork,
-            MycologyCultivationRegisterPort, OfflineSyncQueuePort, LocalStorageScope,
-            OrganizationId, RequestId, UserId,
+            ApplicationContext, ApplicationTransaction, ApplicationUnitOfWork, LocalStorageScope,
+            MycologyCultivationRegisterPort, OfflineSyncQueuePort, OrganizationId, RequestId,
+            UserId,
         };
 
         let path = std::env::temp_dir().join(format!(
@@ -382,9 +390,11 @@ mod tests {
         assert_eq!(loaded.cycles().len(), 1);
         assert_eq!(loaded.cycles()[0].id().as_str(), "CYC-PORT");
         let scope = LocalStorageScope::from_context(&context);
-        let queued = <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::pending(
-            &store, &mut read, &scope, 10,
-        ).unwrap();
+        let queued =
+            <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::pending(
+                &store, &mut read, &scope, 10,
+            )
+            .unwrap();
         assert_eq!(queued.len(), 1);
         assert!(queued[0].payload().contains("EVT-PORT"));
         assert_eq!(
@@ -399,10 +409,11 @@ mod tests {
         store
             .save_cultivation_register(&mut read, &context, &loaded)
             .unwrap();
-        let queued_after_update =
-            <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::pending(
-                &store, &mut read, &scope, 10,
-            ).unwrap();
+        let queued_after_update = <SqliteLocalStore as OfflineSyncQueuePort<
+            SqliteTransaction,
+            String,
+        >>::pending(&store, &mut read, &scope, 10)
+        .unwrap();
         assert_eq!(queued_after_update.len(), 2);
         assert!(queued_after_update[1].payload().contains("EVT-PORT-2"));
         ApplicationTransaction::commit(read).unwrap();
@@ -410,9 +421,14 @@ mod tests {
         drop(store);
         let reopened = SqliteLocalStore::open(&path).unwrap();
         let mut recovery = reopened.begin(&context).unwrap();
-        let recovered = <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::pending(
-            &reopened, &mut recovery, &scope, 10,
-        ).unwrap();
+        let recovered =
+            <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::pending(
+                &reopened,
+                &mut recovery,
+                &scope,
+                10,
+            )
+            .unwrap();
         assert_eq!(recovered.len(), 2);
         assert!(recovered[0].payload().contains("EVT-PORT"));
         assert!(recovered[1].payload().contains("EVT-PORT-2"));
