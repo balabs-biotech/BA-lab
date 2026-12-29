@@ -36,6 +36,11 @@ test("Mycology browser session does not persist credentials in browser storage o
   assert.doesNotMatch(session, /refresh_token|refreshToken/);
 });
 
+test("credential submission is impossible until the first-party session handler is ready", () => {
+  assert.match(html, /<fieldset disabled>/);
+  assert.match(app, /form\.querySelector\("fieldset"\)\.disabled = false/);
+});
+
 test("Mycology privacy disclosure explains ephemeral sessions and no non-essential trackers", () => {
   assert.match(html, /Pas de traceurs non essentiels/);
   assert.match(html, /aucun cookie non essentiel/i);
