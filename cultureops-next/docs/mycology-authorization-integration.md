@@ -74,7 +74,6 @@ Required top-level fields:
 {
   "schema_version": 1,
   "cycle_id": "CYC-2026-0001",
-  "expected_cycle_revision": 3,
   "event": {
     "event_id": "EVT-2026-0008",
     "occurred_at": 1798542000,
@@ -90,7 +89,7 @@ Supported event `kind` variants must mirror the existing Rust domain and remain 
 - The outbox `operation_id` is the idempotency key. The same key plus the same canonical digest returns the original accepted receipt; the same key with a different digest is a permanent integrity rejection.
 - `cycle_id`, event ID, expected revision, and event payload are client intent, not proof of ownership. The server derives the authenticated user from the verified Supabase session and derives organization membership from current database state.
 - The organization in the sync envelope is only a requested tenant scope. The RPC must verify current membership in that organization and must never accept a client-supplied user ID or role.
-- The RPC validates `expected_cycle_revision` and the domain transition before appending exactly one event and incrementing the cycle revision. A stale revision returns a typed conflict; it must not overwrite newer events.
+- The RPC validates the envelope `expected_revision` and the domain transition before appending exactly one event and incrementing the cycle revision. A stale revision returns a typed conflict; it must not overwrite newer events.
 - Duplicate event IDs under a different operation ID are rejected or returned as a domain conflict; they are never appended twice.
 - A successful RPC response returns operation ID, accepted event ID, resulting cycle revision, and server timestamp. The local outbox is acknowledged only after that receipt is validated and durably applied.
 - Authorization denial, removed membership, `viewer` write attempt, cross-tenant scope, malformed payload, or invalid transition is terminal rejection. Transient transport/server availability errors remain pending and use the existing retry policy.
