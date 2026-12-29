@@ -150,3 +150,20 @@ A local cached role string without a signature, expiry, and revocation policy is
 The generic application service, fail-closed authorization port, canonical `OrganizationRole` policy, and `MycologyCultivationRoleAuthorization` adapter are present. The role adapter accepts only a transaction-bound `OrganizationRoleLookup`; it denies missing membership, unknown roles, and resource kinds without an explicit policy, and propagates lookup errors. Unit tests cover the role matrix and these denial paths. The current Supabase session adapter still does not expose membership roles, and no production lookup yet joins verified role resolution to the cultivation-cycle transaction. The SQLite adapter's context scoping is useful tenant isolation, but it does not independently prove that the current user is still a writer.
 
 This gap must be closed before presenting cultivation-cycle writes as production-authorized.
+
+## Android periodic synchronization
+
+The Mycology Android app registers one unique WorkManager periodic job after Supabase public
+configuration is present. Android enforces the 15-minute minimum interval; the worker also
+requires a connected network and uses exponential backoff for transient failures.
+
+Each run restores the encrypted refresh-token session before invoking the same
+`MycologySyncRunner` and Rust sync runtime used by the foreground action. The worker does
+not inspect or mutate the SQLite outbox itself and does not introduce a second queue.
+Signed-out or reauthentication-required states wait for a user action instead of creating
+a retry loop. Offline and transient failures are retried by WorkManager. The publishable
+key and project URL are worker input configuration only; no service-role credential is used.
+
+Automated coverage now includes the periodic result/retry policy. Device-level WorkManager
+execution, process-death behavior, and end-to-end sync still require Android instrumentation
+and CI validation.
