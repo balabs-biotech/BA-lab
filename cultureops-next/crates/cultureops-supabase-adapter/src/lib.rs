@@ -28,9 +28,10 @@ pub use environmental_observation_reader::{
     SupabaseEnvironmentalReadError,
 };
 
-/// Injectable asynchronous authenticated PostgREST RPC boundary.
-/// Platform adapters should implement this with their native async HTTP stack
-/// (Fetch on Web, an async client on Android) rather than blocking an executor.
+/// Injectable authenticated PostgREST RPC boundary.
+/// The browser implementation should use Fetch asynchronously. The native
+/// ureq adapter is intentionally blocking and must be invoked only from a
+/// platform background executor (never an Android UI thread).
 #[allow(async_fn_in_trait)]
 pub trait SupabaseRpcTransport {
     type Error: std::fmt::Display;
