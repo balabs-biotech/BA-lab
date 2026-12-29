@@ -47,5 +47,8 @@ logout.addEventListener("click", async () => {
   render(await session.signOut());
 });
 
+// Keep the credential form inert if the module fails before event handlers are attached.
+form.querySelector("fieldset").disabled = false;
+
 window.addEventListener("pagehide", () => session.dispose(), { once: true });
 render(session.getState());
