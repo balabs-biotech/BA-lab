@@ -292,6 +292,27 @@ mod tests {
     }
 
     #[test]
+    fn authenticated_session_binds_the_verified_context_to_the_same_access_token() {
+        let transport = FakeTransport::new(vec![
+            (200, format!(r#"{{"id":"{USER}"}}"#)),
+            (200, format!(r#"[{{"organization_id":"{ORG}"}}]"#)),
+        ]);
+        let adapter = SupabaseSessionAuthenticationAdapter::new(
+            transport,
+            "https://project.supabase.co",
+            "publishable-key",
+        )
+        .unwrap();
+
+        let session = adapter
+            .authenticate_session(&SessionCredential::new("verified-user-token"))
+            .unwrap();
+        assert_eq!(session.context().user_id().as_str(), USER);
+        assert_eq!(session.context().organization_id().as_str(), ORG);
+        assert_eq!(session.access_token(), "verified-user-token");
+    }
+
+    #[test]
     fn invalid_session_stops_before_membership_lookup() {
         let transport =
             FakeTransport::new(vec![(401, r#"{"message":"invalid token"}"#.to_owned())]);
