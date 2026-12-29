@@ -56,6 +56,56 @@ This is the recommended path for Mycology because it preserves offline data capt
 
 Until this sequence exists, local SQLite cultivation records are device-local work-in-progress and the feature is not ready to claim server-authorized multi-user operation.
 
+## Mycology cultivation sync payload contract (v1)
+
+Use the existing shared `OfflineSyncQueuePort<SqliteTransaction, String>` and `sync_outbox`; do not create a second queue or invent a parallel retry/lease lifecycle for Mycology. The string payload is a serialized, versioned JSON document. The existing core sync envelope already pins canonical bytes, SHA-256 digest, operation ID, requested organization scope, protocol version, and optional expected revision. The SQLite outbox already rejects reuse of an operation ID with different payload or metadata.
+
+### Canonical payload
+
+Payload kind: `mycology.cultivation-event`
+
+Schema version: `1`
+
+Canonicalization identifier: `rfc8785-jcs` (RFC 8785 JSON Canonicalization Scheme). Canonical bytes are produced once at enqueue time; retries must reuse those exact bytes and digest. Do not reserialize a payload differently on retry.
+
+Required top-level fields:
+
+```json
+{
+  "schema_version": 1,
+  "cycle_id": "CYC-2026-0001",
+  "expected_cycle_revision": 3,
+  "event": {
+    "event_id": "EVT-2026-0008",
+    "occurred_at": 1798542000,
+    "kind": { "type": "harvest", "flush_number": 2, "fresh_weight_g": 1250.0 }
+  }
+}
+```
+
+Supported event `kind` variants must mirror the existing Rust domain and remain explicit: `inoculated`, `fruiting_initiated`, `harvest_recorded` (`flush_number`, `fresh_weight_g`), `contamination_reported` (`observation`), `closed`, and `aborted` (`reason`, nullable only if the domain permits it). Reject unknown fields or variants unless a future schema version explicitly introduces them. Numeric values must be finite; timestamps are Unix seconds; event IDs are stable across retries.
+
+### Identity, idempotency and revision rules
+
+- The outbox `operation_id` is the idempotency key. The same key plus the same canonical digest returns the original accepted receipt; the same key with a different digest is a permanent integrity rejection.
+- `cycle_id`, event ID, expected revision, and event payload are client intent, not proof of ownership. The server derives the authenticated user from the verified Supabase session and derives organization membership from current database state.
+- The organization in the sync envelope is only a requested tenant scope. The RPC must verify current membership in that organization and must never accept a client-supplied user ID or role.
+- The RPC validates `expected_cycle_revision` and the domain transition before appending exactly one event and incrementing the cycle revision. A stale revision returns a typed conflict; it must not overwrite newer events.
+- Duplicate event IDs under a different operation ID are rejected or returned as a domain conflict; they are never appended twice.
+- A successful RPC response returns operation ID, accepted event ID, resulting cycle revision, and server timestamp. The local outbox is acknowledged only after that receipt is validated and durably applied.
+- Authorization denial, removed membership, `viewer` write attempt, cross-tenant scope, malformed payload, or invalid transition is terminal rejection. Transient transport/server availability errors remain pending and use the existing retry policy.
+
+### Minimum server-side acceptance tests
+
+1. Deliver the same operation ID and digest twice: exactly one event exists and both calls return the same receipt.
+2. Reuse an operation ID with a changed digest: reject without changing the cycle.
+3. Revoke a member or change the role to `viewer` after local capture but before sync: reject the write.
+4. Submit an envelope requesting another organization: reject even if the cycle ID is guessed correctly.
+5. Submit a stale expected revision: return conflict and preserve the current cycle history.
+6. Deliver two distinct operations concurrently against the same revision: at most one can append; the other receives a conflict.
+7. Retry after a simulated lost response: idempotency returns the original receipt without duplicating the harvest.
+8. Invalid transition or invalid harvest values: reject without incrementing the revision.
+
 ## Acceptable implementation paths
 
 1. **Supabase-native transaction path:** authorization and the protected read/write execute within one server-side database transaction/RPC. Lock or serialize the membership/permission state so a concurrent revocation has a deterministic order. Keep RLS enabled as defense in depth.
