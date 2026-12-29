@@ -5,8 +5,8 @@
 //! `cultureops_string_free`. A null pointer indicates an invalid product code.
 
 use cultureops_core::{
-    SessionAuthenticationPort, SessionCredential, SyncCapabilityDocument,
-    SyncDeliveryOwnerToken, SyncDigestCapability, SyncPayloadSchemaCapability, SyncRetryPolicy,
+    SessionAuthenticationPort, SessionCredential, SyncCapabilityDocument, SyncDeliveryOwnerToken,
+    SyncDigestCapability, SyncPayloadSchemaCapability, SyncRetryPolicy,
 };
 use cultureops_product_config::{Capability, ProductId, ProductProfile};
 use cultureops_product_runtime::ProductRuntimePolicy;
@@ -14,8 +14,7 @@ use cultureops_storage_sqlite::SqliteLocalStore;
 use cultureops_supabase_adapter::{
     run_one_mycology_cultivation_sync_worker, MycologyCultivationRpcTransport,
     SupabaseSessionAuthenticationAdapter, SupabaseSessionAuthenticationError,
-    UreqSupabaseEdgeFunctionTransport,
-    UreqSupabaseRpcTransport,
+    UreqSupabaseEdgeFunctionTransport, UreqSupabaseRpcTransport,
 };
 use cultureops_sync_runtime::{
     SyncRuntimeApplyResult, SyncRuntimePolicy, SyncRuntimeWorkerOutcome,
@@ -271,8 +270,8 @@ fn run_mycology_sync_once_json(
             })?;
         let context = session.context().clone();
 
-        let store =
-            SqliteLocalStore::open(Path::new(database_path)).map_err(|_| "local_storage_unavailable")?;
+        let store = SqliteLocalStore::open(Path::new(database_path))
+            .map_err(|_| "local_storage_unavailable")?;
         let transport = MycologyCultivationRpcTransport::new(
             UreqSupabaseRpcTransport::default(),
             project_url,
@@ -284,11 +283,10 @@ fn run_mycology_sync_once_json(
         let capabilities = SyncCapabilityDocument::new(
             1,
             vec![1],
-            vec![SyncPayloadSchemaCapability::new(
-                "mycology.cultivation-event",
-                vec![1],
-            )
-            .map_err(|_| "invalid_sync_capabilities")?],
+            vec![
+                SyncPayloadSchemaCapability::new("mycology.cultivation-event", vec![1])
+                    .map_err(|_| "invalid_sync_capabilities")?,
+            ],
             false,
             1,
             4096,
@@ -298,8 +296,7 @@ fn run_mycology_sync_once_json(
             vec!["per-item-results".into()],
         )
         .map_err(|_| "invalid_sync_capabilities")?;
-        let retry_policy =
-            SyncRetryPolicy::new(5, 60).map_err(|_| "invalid_sync_retry_policy")?;
+        let retry_policy = SyncRetryPolicy::new(5, 60).map_err(|_| "invalid_sync_retry_policy")?;
         let runtime_policy =
             SyncRuntimePolicy::new(120, 60, 10).map_err(|_| "invalid_sync_runtime_policy")?;
         let now = unix_time_seconds();
@@ -311,8 +308,8 @@ fn run_mycology_sync_once_json(
                 .unwrap_or_default()
                 .as_nanos()
         );
-        let owner = SyncDeliveryOwnerToken::parse(owner)
-            .map_err(|_| "invalid_delivery_owner_token")?;
+        let owner =
+            SyncDeliveryOwnerToken::parse(owner).map_err(|_| "invalid_delivery_owner_token")?;
 
         let outcome = block_on(run_one_mycology_cultivation_sync_worker(
             &store,
@@ -339,9 +336,9 @@ fn run_mycology_sync_once_json(
             SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::Accepted { .. }) => {
                 ("delivered", false)
             }
-            SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::ConflictRecorded { .. }) => {
-                ("conflict_recorded", false)
-            }
+            SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::ConflictRecorded {
+                ..
+            }) => ("conflict_recorded", false),
             SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::Unauthorized {
                 reauthentication_required,
                 ..
@@ -353,9 +350,9 @@ fn run_mycology_sync_once_json(
                 },
                 *reauthentication_required,
             ),
-            SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::RetryableFailure { .. }) => {
-                ("retry_scheduled", false)
-            }
+            SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::RetryableFailure {
+                ..
+            }) => ("retry_scheduled", false),
             SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::Rejected { .. }) => {
                 ("rejected", false)
             }
@@ -365,9 +362,7 @@ fn run_mycology_sync_once_json(
             SyncRuntimeWorkerOutcome::RecoveredAcknowledgement => {
                 ("recovered_acknowledgement", false)
             }
-            SyncRuntimeWorkerOutcome::RecoveredRetrySchedule => {
-                ("recovered_retry_schedule", false)
-            }
+            SyncRuntimeWorkerOutcome::RecoveredRetrySchedule => ("recovered_retry_schedule", false),
             SyncRuntimeWorkerOutcome::ReevaluateQueue => ("reevaluate_queue", false),
             SyncRuntimeWorkerOutcome::Paused => ("paused", false),
         };

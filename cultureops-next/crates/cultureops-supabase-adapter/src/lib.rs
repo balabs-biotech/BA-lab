@@ -1,9 +1,9 @@
 //! Infrastructure adapters for existing Supabase Edge Functions.
 
 mod environmental_observation_reader;
+mod mycology_cultivation_rpc;
 mod nasa_power_edge_function;
 mod nasa_power_gateway;
-mod mycology_cultivation_rpc;
 mod session_authentication;
 
 pub use nasa_power_edge_function::{

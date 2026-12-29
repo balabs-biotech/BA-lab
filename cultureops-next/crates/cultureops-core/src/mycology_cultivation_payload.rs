@@ -200,7 +200,9 @@ pub fn mycology_cultivation_sync_envelope_v1(
     }
     let payload: serde_json::Value = serde_json::from_slice(canonical_bytes)
         .map_err(|_| MycologyCultivationEnvelopeError::InvalidPayload)?;
-    if payload.get("schema_version").and_then(serde_json::Value::as_u64)
+    if payload
+        .get("schema_version")
+        .and_then(serde_json::Value::as_u64)
         != Some(u64::from(MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V1))
     {
         return Err(MycologyCultivationEnvelopeError::InvalidPayload);
@@ -373,10 +375,8 @@ mod tests {
             ApplicationContext, LocalStorageScope, OrganizationId, RequestId, SyncOperationId,
             SyncPayloadDigest, UserId,
         };
-        let payload = MycologyCultivationSyncPayload::new(
-            cycle,
-            cycle.events()[event_index].clone(),
-        );
+        let payload =
+            MycologyCultivationSyncPayload::new(cycle, cycle.events()[event_index].clone());
         let bytes = payload.canonical_bytes().unwrap();
         let serialized = String::from_utf8(bytes.clone()).unwrap();
         let context = ApplicationContext::new(
@@ -394,17 +394,12 @@ mod tests {
             &bytes,
         )
         .unwrap();
-        crate::SyncApplyRequest::new(
-            context,
-            operation,
-            SyncPayloadDigest::sha256(&bytes),
-        )
-        .unwrap()
+        crate::SyncApplyRequest::new(context, operation, SyncPayloadDigest::sha256(&bytes)).unwrap()
     }
 
     #[test]
     fn envelope_factory_derives_expected_revision_from_persisted_event_position() {
-        use cultureops_mycology::{CultivationRegister, CultivationEventId};
+        use cultureops_mycology::{CultivationEventId, CultivationRegister};
         let mut cycle = cycle();
         cycle
             .begin_fruiting(CultivationEventId::parse("event-1").unwrap(), 110)
@@ -412,16 +407,16 @@ mod tests {
         let mut register = CultivationRegister::new();
         register.register(cycle.clone()).unwrap();
 
-        let envelope = mycology_cultivation_sync_envelope_v1(
-            request_for_event(&cycle, 1),
-            &register,
-        )
-        .unwrap();
+        let envelope =
+            mycology_cultivation_sync_envelope_v1(request_for_event(&cycle, 1), &register).unwrap();
 
         assert_eq!(envelope.expected_revision(), Some(1));
         assert_eq!(envelope.operation_id().as_str(), "myco-op-1");
         let expected = request_for_event(&cycle, 1);
-        assert_eq!(envelope.canonical_payload_bytes(), expected.operation().payload().as_bytes());
+        assert_eq!(
+            envelope.canonical_payload_bytes(),
+            expected.operation().payload().as_bytes()
+        );
     }
 
     #[test]

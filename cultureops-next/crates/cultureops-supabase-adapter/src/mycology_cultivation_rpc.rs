@@ -9,10 +9,9 @@ use cultureops_core::{
     LocalStorageScope, LocalStorageUnitOfWork, MycologyCultivationEnvelopeError,
     MycologyCultivationRegisterPort, OfflineSyncQueuePort, SyncApplyReceipt, SyncApplyRequest,
     SyncCapabilityDocument, SyncDeliveryOwnerToken, SyncOperation, SyncRetryPolicy,
-    SyncServerAuthorizationCode, SyncServerConflict, SyncServerConflictCode,
-    SyncServerRejected, SyncServerRejectionCode, SyncServerResponse,
-    SyncServerRetryableFailure, SyncServerTransientCode, SyncServerUnauthorized,
-    SyncTransportEnvelope,
+    SyncServerAuthorizationCode, SyncServerConflict, SyncServerConflictCode, SyncServerRejected,
+    SyncServerRejectionCode, SyncServerResponse, SyncServerRetryableFailure,
+    SyncServerTransientCode, SyncServerUnauthorized, SyncTransportEnvelope,
 };
 use cultureops_sync_runtime::{
     run_one_sync_worker_invocation, SyncRuntimePolicy, SyncRuntimePreparedEnvelope,
@@ -42,14 +41,26 @@ impl fmt::Display for MycologyCultivationRpcError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidConfiguration => f.write_str("invalid Supabase RPC configuration"),
-            Self::ScopeMismatch => f.write_str("RPC context and envelope organization do not match"),
+            Self::ScopeMismatch => {
+                f.write_str("RPC context and envelope organization do not match")
+            }
             Self::UnsupportedEnvelope => f.write_str("unsupported Mycology sync envelope"),
-            Self::MissingExpectedRevision => f.write_str("Mycology RPC requires a pinned expected revision"),
-            Self::RevisionOutOfRange => f.write_str("Mycology expected revision exceeds the PostgreSQL integer range"),
-            Self::InvalidPayload => f.write_str("canonical Mycology payload is not valid UTF-8 JSON"),
-            Self::PayloadDigestMismatch => f.write_str("canonical Mycology payload digest does not match its pinned bytes"),
+            Self::MissingExpectedRevision => {
+                f.write_str("Mycology RPC requires a pinned expected revision")
+            }
+            Self::RevisionOutOfRange => {
+                f.write_str("Mycology expected revision exceeds the PostgreSQL integer range")
+            }
+            Self::InvalidPayload => {
+                f.write_str("canonical Mycology payload is not valid UTF-8 JSON")
+            }
+            Self::PayloadDigestMismatch => {
+                f.write_str("canonical Mycology payload digest does not match its pinned bytes")
+            }
             Self::Transport(error) => write!(f, "Supabase Mycology RPC transport failed: {error}"),
-            Self::InvalidResponse => f.write_str("Supabase Mycology RPC returned an invalid response"),
+            Self::InvalidResponse => {
+                f.write_str("Supabase Mycology RPC returned an invalid response")
+            }
         }
     }
 }
@@ -85,11 +96,7 @@ pub async fn run_one_mycology_cultivation_sync_worker<
     clock: Clock,
 ) -> Result<
     SyncRuntimeWorkerOutcome,
-    MycologyCultivationWorkerError<
-        U::Error,
-        TokenError,
-        MycologyCultivationRpcError,
-    >,
+    MycologyCultivationWorkerError<U::Error, TokenError, MycologyCultivationRpcError>,
 >
 where
     U: LocalStorageUnitOfWork,
@@ -124,12 +131,7 @@ where
         },
         token_provider,
         |operation| {
-            prepare_mycology_cultivation_envelope(
-                unit_of_work,
-                persistence,
-                context,
-                operation,
-            )
+            prepare_mycology_cultivation_envelope(unit_of_work, persistence, context, operation)
         },
         clock,
     )
@@ -203,10 +205,7 @@ pub fn prepare_mycology_cultivation_envelope<U, P>(
     persistence: &P,
     context: &ApplicationContext,
     operation: &SyncOperation<String>,
-) -> Result<
-    SyncRuntimePreparedEnvelope,
-    MycologyCultivationEnvelopePreparationError<U::Error>,
->
+) -> Result<SyncRuntimePreparedEnvelope, MycologyCultivationEnvelopePreparationError<U::Error>>
 where
     U: cultureops_core::LocalStorageUnitOfWork,
     P: MycologyCultivationRegisterPort<U::Transaction, Error = U::Error>,
@@ -279,7 +278,8 @@ impl<T: SupabaseRpcTransport> MycologyCultivationRpcTransport<T> {
         &self,
         envelope: &SyncTransportEnvelope,
     ) -> Result<SyncServerResponse, MycologyCultivationRpcError> {
-        if envelope.organization_id().as_str() != self.session.context().organization_id().as_str() {
+        if envelope.organization_id().as_str() != self.session.context().organization_id().as_str()
+        {
             return Err(MycologyCultivationRpcError::ScopeMismatch);
         }
         if envelope.payload_kind() != PAYLOAD_KIND
@@ -326,12 +326,21 @@ impl<T: SupabaseRpcTransport> MycologyCultivationRpcTransport<T> {
         let endpoint = format!("{}/rest/v1/rpc/{}", self.project_url, RPC_NAME);
         let (status, response_body) = self
             .transport
-            .post_json(&endpoint, &self.publishable_key, self.session.access_token(), &body)
+            .post_json(
+                &endpoint,
+                &self.publishable_key,
+                self.session.access_token(),
+                &body,
+            )
             .await
             .map_err(|error| MycologyCultivationRpcError::Transport(error.to_string()))?;
 
         if !(200..300).contains(&status) {
-            return Ok(map_rpc_error(status, &response_body, envelope.operation_id().clone()));
+            return Ok(map_rpc_error(
+                status,
+                &response_body,
+                envelope.operation_id().clone(),
+            ));
         }
 
         let receipt: Value = serde_json::from_str(&response_body)
@@ -536,14 +545,20 @@ mod tests {
             transport,
             "https://project.supabase.co",
             "publishable-key",
-            SupabaseAuthenticatedSession::from_verified_parts_for_test(context, "user-access-token"),
+            SupabaseAuthenticatedSession::from_verified_parts_for_test(
+                context,
+                "user-access-token",
+            ),
         )
         .unwrap();
         let response = block_on(client.send_rpc(&envelope)).unwrap();
         assert!(matches!(response, SyncServerResponse::Applied(_)));
         let request = client.transport.request.borrow();
         let (url, key, token, body) = request.as_ref().unwrap();
-        assert_eq!(url, "https://project.supabase.co/rest/v1/rpc/accept_mycology_cultivation_event");
+        assert_eq!(
+            url,
+            "https://project.supabase.co/rest/v1/rpc/accept_mycology_cultivation_event"
+        );
         assert_eq!(key, "publishable-key");
         assert_eq!(token, "user-access-token");
         assert_eq!(body["p_canonical_payload"], canonical);
@@ -564,7 +579,10 @@ mod tests {
             transport,
             "https://project.supabase.co",
             "publishable-key",
-            SupabaseAuthenticatedSession::from_verified_parts_for_test(context, "user-access-token"),
+            SupabaseAuthenticatedSession::from_verified_parts_for_test(
+                context,
+                "user-access-token",
+            ),
         )
         .unwrap();
         assert_eq!(
@@ -588,16 +606,16 @@ mod tests {
 
     #[test]
     fn envelope_preparation_reads_scoped_sqlite_history_and_pins_each_event_revision() {
+        use cultureops_core::LocalStorageUnitOfWork;
         use cultureops_core::{
-            ApplicationContext, ApplicationTransaction, LocalStorageScope,
-            OrganizationId, RequestId, SyncOperationId, UserId,
+            ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId,
+            RequestId, SyncOperationId, UserId,
         };
         use cultureops_mycology::{
             CultivationCycle, CultivationCycleId, CultivationEventId, CultivationRegister,
             CultureId, MaterialReference,
         };
         use cultureops_storage_sqlite::SqliteLocalStore;
-        use cultureops_core::LocalStorageUnitOfWork;
         use std::sync::atomic::{AtomicU64, Ordering};
 
         static NEXT_DB: AtomicU64 = AtomicU64::new(1);
@@ -627,23 +645,17 @@ mod tests {
         tx.save_mycology_cultivation_register(&register).unwrap();
         tx.commit().unwrap();
 
-        let initial_payload = cultureops_core::MycologyCultivationSyncPayload::new(
-            &cycle,
-            cycle.events()[0].clone(),
-        );
+        let initial_payload =
+            cultureops_core::MycologyCultivationSyncPayload::new(&cycle, cycle.events()[0].clone());
         let initial_operation = cultureops_core::mycology_cultivation_sync_operation_v1(
             SyncOperationId::parse("cycle-prepare-op-0").unwrap(),
             scope.clone(),
             initial_payload,
         )
         .unwrap();
-        let initial = prepare_mycology_cultivation_envelope(
-            &store,
-            &store,
-            &context,
-            &initial_operation,
-        )
-        .unwrap();
+        let initial =
+            prepare_mycology_cultivation_envelope(&store, &store, &context, &initial_operation)
+                .unwrap();
         assert_eq!(initial.envelope.expected_revision(), Some(0));
 
         cycle
@@ -655,23 +667,17 @@ mod tests {
         tx.save_mycology_cultivation_register(&register).unwrap();
         tx.commit().unwrap();
 
-        let fruiting_payload = cultureops_core::MycologyCultivationSyncPayload::new(
-            &cycle,
-            cycle.events()[1].clone(),
-        );
+        let fruiting_payload =
+            cultureops_core::MycologyCultivationSyncPayload::new(&cycle, cycle.events()[1].clone());
         let fruiting_operation = cultureops_core::mycology_cultivation_sync_operation_v1(
             SyncOperationId::parse("cycle-prepare-op-1").unwrap(),
             scope,
             fruiting_payload,
         )
         .unwrap();
-        let fruiting = prepare_mycology_cultivation_envelope(
-            &store,
-            &store,
-            &context,
-            &fruiting_operation,
-        )
-        .unwrap();
+        let fruiting =
+            prepare_mycology_cultivation_envelope(&store, &store, &context, &fruiting_operation)
+                .unwrap();
         assert_eq!(fruiting.envelope.expected_revision(), Some(1));
 
         drop(store);
@@ -723,10 +729,7 @@ mod tests {
         register.register(cycle).unwrap();
         let mut tx = store.begin_local(&scope).unwrap();
         cultureops_core::MycologyCultivationRegisterPort::save_cultivation_register(
-            &store,
-            &mut tx,
-            &context,
-            &register,
+            &store, &mut tx, &context, &register,
         )
         .unwrap();
         tx.commit().unwrap();
@@ -737,13 +740,7 @@ mod tests {
         assert_eq!(pending.len(), 1);
         let operation = pending[0].operation();
         let operation_id = operation.id().as_str().to_owned();
-        let digest = hex_digest(
-            operation
-                .payload_metadata()
-                .unwrap()
-                .digest()
-                .as_bytes(),
-        );
+        let digest = hex_digest(operation.payload_metadata().unwrap().digest().as_bytes());
         let payload: Value = serde_json::from_str(operation.payload()).unwrap();
         let event_id = payload["event"]["event_id"].as_str().unwrap();
         let response = format!(
@@ -766,11 +763,7 @@ mod tests {
         let capabilities = SyncCapabilityDocument::new(
             1,
             vec![1],
-            vec![SyncPayloadSchemaCapability::new(
-                "mycology.cultivation-event",
-                vec![1],
-            )
-            .unwrap()],
+            vec![SyncPayloadSchemaCapability::new("mycology.cultivation-event", vec![1]).unwrap()],
             false,
             1,
             4096,
@@ -803,7 +796,10 @@ mod tests {
             || 110,
         ))
         .unwrap_err();
-        assert_eq!(mismatch, MycologyCultivationWorkerError::SessionScopeMismatch);
+        assert_eq!(
+            mismatch,
+            MycologyCultivationWorkerError::SessionScopeMismatch
+        );
         let mut tx = store.begin_local(&scope).unwrap();
         let still_pending = store.pending_entries(&mut tx, &scope, 8).unwrap();
         tx.commit().unwrap();
@@ -905,7 +901,9 @@ mod tests {
                 }
                 request.extend_from_slice(&buffer[..read]);
                 if header_end.is_none() {
-                    if let Some(position) = request.windows(4).position(|window| window == b"\r\n\r\n") {
+                    if let Some(position) =
+                        request.windows(4).position(|window| window == b"\r\n\r\n")
+                    {
                         header_end = Some(position + 4);
                         let headers = String::from_utf8_lossy(&request[..position]);
                         content_length = headers
@@ -934,14 +932,12 @@ mod tests {
         });
 
         let url = format!("http://{address}/rest/v1/rpc/accept_mycology_cultivation_event");
-        let (status, body) = block_on(
-            UreqSupabaseRpcTransport::default().post_json(
-                &url,
-                "public-key",
-                "short-lived-access-token",
-                r#"{"p_operation_id":"op-1"}"#,
-            ),
-        )
+        let (status, body) = block_on(UreqSupabaseRpcTransport::default().post_json(
+            &url,
+            "public-key",
+            "short-lived-access-token",
+            r#"{"p_operation_id":"op-1"}"#,
+        ))
         .unwrap();
 
         assert_eq!(status, 200);
