@@ -169,3 +169,29 @@ test("a late membership response cannot resurrect a session after sign-out", asy
   assert.equal(session.hasSession(), false);
   assert.equal(session.getState().status, "signed_out");
 });
+
+test("local sign-out does not wait for remote token revocation", async () => {
+  let call = 0;
+  const fetchImpl = async () => {
+    call += 1;
+    if (call === 1) return response(200, {
+      access_token: "access-secret",
+      user: { id: USER_ID, email: "lab@example.test" },
+    });
+    if (call === 2) return response(200, [{ organization_id: ORG_ID }]);
+    return new Promise(() => {});
+  };
+  const session = createMycologyBrowserSession({
+    projectUrl: PROJECT_URL,
+    publishableKey: PUBLISHABLE_KEY,
+    fetchImpl,
+  });
+  await session.signIn("lab@example.test", "password");
+
+  const state = await Promise.race([
+    session.signOut(),
+    new Promise((_, reject) => setTimeout(() => reject(new Error("local sign-out waited for remote revocation")), 100)),
+  ]);
+  assert.equal(state.status, "signed_out");
+  assert.equal(session.hasSession(), false);
+});
