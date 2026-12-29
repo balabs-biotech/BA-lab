@@ -117,7 +117,9 @@ begin
      or p_expected_revision is null or p_expected_revision < 0
      or nullif(btrim(coalesce(p_operation_id, '')), '') is null
      or nullif(btrim(coalesce(p_canonical_payload, '')), '') is null
-     or p_payload_sha256 !~ '^[0-9a-fA-F]{64}
+     or p_payload_sha256 is null
+     or length(p_payload_sha256) <> 64
+     or p_payload_sha256 ~ '[^0-9a-fA-F]' then
     raise exception 'invalid_mycology_sync_envelope' using errcode = '22023';
   end if;
 
@@ -133,7 +135,7 @@ begin
   end if;
 
   -- Verify the exact UTF-8 bytes before parsing or applying the payload.
-  if encode(digest(convert_to(p_canonical_payload, 'UTF8'), 'sha256'), 'hex')
+  if encode(public.digest(convert_to(p_canonical_payload, 'UTF8'), 'sha256'), 'hex')
        <> lower(p_payload_sha256) then
     raise exception 'mycology_payload_digest_mismatch' using errcode = '22023';
   end if;
