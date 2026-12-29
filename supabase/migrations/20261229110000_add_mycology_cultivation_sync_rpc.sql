@@ -91,6 +91,8 @@ declare
   v_payload_cycle_id text;
   v_culture_id uuid;
   v_material_id uuid;
+  v_payload_culture_id uuid;
+  v_payload_material_id uuid;
   v_culture_domain text;
   v_material_domain text;
   v_occurred_at bigint;
@@ -227,22 +229,33 @@ begin
     if v_event_type <> 'inoculated' or p_expected_revision <> 0 then
       raise exception 'mycology_cycle_not_found_or_revision_conflict' using errcode = '40001';
     end if;
-    begin
-      v_culture_id := (v_payload->>'inoculum_culture_id')::uuid;
-      v_material_id := (v_payload->>'substrate_material_id')::uuid;
-    exception when others then
-      raise exception 'mycology_cycle_lineage_required' using errcode = '22023';
-    end;
+    select c.id into v_culture_id
+      from public.cultures c
+     where c.organization_id = p_organization_id
+       and (c.id::text = v_payload->>'inoculum_culture_id'
+            or c.code = v_payload->>'inoculum_culture_id');
+    if not found then
+      raise exception 'mycology_inoculum_culture_not_found' using errcode = '22023';
+    end if;
+
+    select m.id into v_material_id
+      from public.materials m
+     where m.organization_id = p_organization_id
+       and (m.id::text = v_payload->>'substrate_material_id'
+            or m.material_code = v_payload->>'substrate_material_id');
+    if not found then
+      raise exception 'mycology_substrate_material_not_found' using errcode = '22023';
+    end if;
+
     select
       private.get_biological_domain(p_organization_id, 'culture', c.id, c.metadata ->> 'domain'),
       private.get_biological_domain(p_organization_id, 'material', m.id, m.metadata ->> 'domain')
       into v_culture_domain, v_material_domain
       from public.cultures c
-      join public.materials m
-        on m.organization_id = c.organization_id
-       and m.id = c.material_id
+      cross join public.materials m
      where c.organization_id = p_organization_id
        and c.id = v_culture_id
+       and m.organization_id = p_organization_id
        and m.id = v_material_id;
     if not found or v_culture_domain is distinct from 'mycology'
        or v_material_domain is distinct from 'mycology' then
@@ -266,14 +279,24 @@ begin
     if v_status in ('closed','aborted') then
       raise exception 'mycology_cycle_terminal' using errcode = '23514';
     end if;
-    begin
-      if (v_payload->>'inoculum_culture_id')::uuid is distinct from v_culture_id
-         or (v_payload->>'substrate_material_id')::uuid is distinct from v_material_id then
-        raise exception 'mycology_cycle_lineage_mismatch' using errcode = '23514';
-      end if;
-    exception when invalid_text_representation then
+    select c.id into v_payload_culture_id
+      from public.cultures c
+     where c.organization_id = p_organization_id
+       and (c.id::text = v_payload->>'inoculum_culture_id'
+            or c.code = v_payload->>'inoculum_culture_id');
+    if not found then
       raise exception 'mycology_cycle_lineage_mismatch' using errcode = '23514';
-    end;
+    end if;
+
+    select m.id into v_payload_material_id
+      from public.materials m
+     where m.organization_id = p_organization_id
+       and (m.id::text = v_payload->>'substrate_material_id'
+            or m.material_code = v_payload->>'substrate_material_id');
+    if not found or v_payload_culture_id is distinct from v_culture_id
+       or v_payload_material_id is distinct from v_material_id then
+      raise exception 'mycology_cycle_lineage_mismatch' using errcode = '23514';
+    end if;
   end if;
 
   select max(e.occurred_at) into v_last_occurred_at
