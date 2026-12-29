@@ -244,6 +244,77 @@ pub trait AuthorizationPort<T: ApplicationTransaction> {
     ) -> Result<AuthorizationDecision, Self::Error>;
 }
 
+
+/// Transaction-bound lookup of the caller's current organization role.
+///
+/// Implementations must resolve the role from authoritative membership data
+/// using the same transaction supplied to the authorization port. A role
+/// copied from a client session or an unrelated REST preflight is not valid.
+pub trait OrganizationRoleLookup<T: ApplicationTransaction> {
+    type Error;
+
+    fn organization_role(
+        &self,
+        transaction: &mut T,
+        context: &ApplicationContext,
+    ) -> Result<Option<String>, Self::Error>;
+}
+
+/// Applies the canonical organization-role policy to Mycology cultivation cycles.
+///
+/// This adapter deliberately supports only the cultivation-cycle resource.
+/// Other resource kinds are denied until they receive their own explicit policy.
+pub struct MycologyCultivationRoleAuthorization<L> {
+    role_lookup: L,
+}
+
+impl<L> MycologyCultivationRoleAuthorization<L> {
+    pub fn new(role_lookup: L) -> Self {
+        Self { role_lookup }
+    }
+
+    pub fn into_inner(self) -> L {
+        self.role_lookup
+    }
+}
+
+impl<T, L> AuthorizationPort<T> for MycologyCultivationRoleAuthorization<L>
+where
+    T: ApplicationTransaction,
+    L: OrganizationRoleLookup<T>,
+{
+    type Error = L::Error;
+
+    fn authorize(
+        &self,
+        transaction: &mut T,
+        request: &AuthorizationRequest,
+    ) -> Result<AuthorizationDecision, Self::Error> {
+        if request.target().kind() != ProtectedResourceKind::CultivationCycle {
+            return Ok(AuthorizationDecision::Denied(
+                AuthorizationDenialReason::PermissionMissing,
+            ));
+        }
+
+        let Some(role) = self
+            .role_lookup
+            .organization_role(transaction, request.context())?
+        else {
+            return Ok(AuthorizationDecision::Denied(
+                AuthorizationDenialReason::NotMember,
+            ));
+        };
+
+        if organization_role_allows_cultivation_cycle(&role, request.permission()) {
+            Ok(AuthorizationDecision::Allowed)
+        } else {
+            Ok(AuthorizationDecision::Denied(
+                AuthorizationDenialReason::PermissionMissing,
+            ))
+        }
+    }
+}
+
 /// Failure stages for one protected application operation.
 #[derive(Debug, Eq, PartialEq)]
 pub enum ProtectedExecutionError<TransactionError, AuthorizationError, OperationError> {
