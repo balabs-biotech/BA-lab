@@ -16,6 +16,7 @@ import com.balabs.cultureops.shared.ProductSection
 import com.balabs.cultureops.shared.SessionOperationResult
 import com.balabs.cultureops.shared.SessionState
 import com.balabs.cultureops.shared.SupabasePasswordAuthClient
+import androidx.work.WorkManager
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
@@ -44,6 +45,11 @@ class MainActivity : ProductShellActivity() {
         val configured = BuildConfig.SUPABASE_URL.isNotBlank() &&
             BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()
         if (configured) {
+            MycologyPeriodicSyncScheduler.ensureScheduled(
+                applicationContext,
+                BuildConfig.SUPABASE_URL,
+                BuildConfig.SUPABASE_PUBLISHABLE_KEY,
+            )
             syncComponents = AndroidMycologySyncFactory.create(
                 applicationContext,
                 BuildConfig.SUPABASE_URL,
