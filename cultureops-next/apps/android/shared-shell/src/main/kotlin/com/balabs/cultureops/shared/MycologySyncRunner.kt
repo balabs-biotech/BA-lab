@@ -31,7 +31,9 @@ class MycologySyncRunner internal constructor(
     private val projectUrl: String,
     private val publishableKey: String,
     private val nativeBridge: MycologySyncNativeBridge =
-        MycologySyncNativeBridge(NativeProductBridge::nativeRunMycologySyncOnce),
+        MycologySyncNativeBridge { path, url, key, token ->
+            NativeProductBridge.nativeRunMycologySyncOnce(path, url, key, token)
+        },
 ) {
     fun runOnce(callback: (MycologySyncResult) -> Unit) {
         sessionRunner.executeAuthenticated(
