@@ -16,7 +16,6 @@ import com.balabs.cultureops.shared.ProductSection
 import com.balabs.cultureops.shared.SessionOperationResult
 import com.balabs.cultureops.shared.SessionState
 import com.balabs.cultureops.shared.SupabasePasswordAuthClient
-import androidx.work.WorkManager
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
