@@ -31,8 +31,7 @@ impl MycologyCultivationSyncPayload {
                 if !fresh_weight_g.is_finite() || *fresh_weight_g <= 0.0 || *flush_number == 0 {
                     return Err(MycologyCultivationPayloadError::InvalidEvent);
                 }
-                let number = serde_json::Number::from_f64(*fresh_weight_g)
-                    .ok_or(MycologyCultivationPayloadError::InvalidEvent)?;
+                let number = canonical_jcs_number(*fresh_weight_g)?;
                 format!(r#"{{"flush_number":{},"fresh_weight_g":{},"type":"harvest_recorded"}}"#,
                     flush_number, number)
             }
@@ -61,6 +60,45 @@ fn json_string(value: &str) -> String {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MycologyCultivationPayloadError { InvalidEvent }
 
+/// Formats a finite binary64 using the ECMAScript/JCS decimal thresholds.
+fn canonical_jcs_number(value: f64) -> Result<String, MycologyCultivationPayloadError> {
+    if !value.is_finite() {
+        return Err(MycologyCultivationPayloadError::InvalidEvent);
+    }
+    if value == 0.0 {
+        return Ok("0".to_owned());
+    }
+    let scientific = format!("{:e}", value.abs());
+    let (mantissa, exponent) = scientific
+        .split_once('e')
+        .ok_or(MycologyCultivationPayloadError::InvalidEvent)?;
+    let exponent: i32 = exponent.parse()
+        .map_err(|_| MycologyCultivationPayloadError::InvalidEvent)?;
+    let digits: String = mantissa.chars().filter(|character| *character != '.').collect();
+    let sign = if value.is_sign_negative() { "-" } else { "" };
+    if (-6..21).contains(&exponent) {
+        let decimal_position = exponent + 1;
+        let body = if decimal_position <= 0 {
+            format!("0.{}{}", "0".repeat((-decimal_position) as usize), digits)
+        } else if decimal_position as usize >= digits.len() {
+            format!("{}{}", digits, "0".repeat(decimal_position as usize - digits.len()))
+        } else {
+            let split = decimal_position as usize;
+            format!("{}.{}", &digits[..split], &digits[split..])
+        };
+        Ok(format!("{sign}{body}"))
+    } else {
+        let fraction = digits.get(1..).unwrap_or_default();
+        let significand = if fraction.is_empty() {
+            digits[..1].to_owned()
+        } else {
+            format!("{}.{}", &digits[..1], fraction)
+        };
+        let exponent_sign = if exponent >= 0 { "+" } else { "" };
+        Ok(format!("{sign}{significand}e{exponent_sign}{exponent}"))
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MycologyCultivationSyncOperationError {
     InvalidPayload(MycologyCultivationPayloadError),
@@ -71,10 +109,11 @@ pub fn mycology_cultivation_sync_operation_v1(
     operation_id: SyncOperationId,
     scope: LocalStorageScope,
     payload: MycologyCultivationSyncPayload,
-) -> Result<SyncOperation<MycologyCultivationSyncPayload>, MycologyCultivationSyncOperationError> {
+) -> Result<SyncOperation<String>, MycologyCultivationSyncOperationError> {
     let bytes = payload.canonical_bytes().map_err(MycologyCultivationSyncOperationError::InvalidPayload)?;
+    let serialized = String::from_utf8(bytes.clone()).map_err(|_| MycologyCultivationSyncOperationError::InvalidPayload(MycologyCultivationPayloadError::InvalidEvent))?;
     SyncOperation::new_versioned_from_canonical_bytes(
-        operation_id, scope, payload, MYCOLOGY_CULTIVATION_PAYLOAD_KIND_V1,
+        operation_id, scope, serialized, MYCOLOGY_CULTIVATION_PAYLOAD_KIND_V1,
         MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V1,
         MYCOLOGY_CULTIVATION_CANONICALIZATION_V1, &bytes,
     ).map_err(MycologyCultivationSyncOperationError::InvalidMetadata)
@@ -103,7 +142,7 @@ mod tests {
         let payload = MycologyCultivationSyncPayload::new(cycle.id().clone(), cycle.events()[2].clone());
         let bytes = payload.canonical_bytes().unwrap();
         assert_eq!(String::from_utf8(bytes).unwrap(),
-            r#"{"cycle_id":"cycle-1","event":{"event_id":"event-2","kind":{"flush_number":1,"fresh_weight_g":1250.0,"type":"harvest_recorded"},"occurred_at":120},"schema_version":1}"#);
+            r#"{"cycle_id":"cycle-1","event":{"event_id":"event-2","kind":{"flush_number":1,"fresh_weight_g":1250,"type":"harvest_recorded"},"occurred_at":120},"schema_version":1}"#);
     }
 
     #[test]
