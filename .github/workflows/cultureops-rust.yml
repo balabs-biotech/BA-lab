@@ -26,7 +26,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-          targets: aarch64-linux-android
+          targets: aarch64-linux-android, wasm32-unknown-unknown
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Check bounded-context dependencies
