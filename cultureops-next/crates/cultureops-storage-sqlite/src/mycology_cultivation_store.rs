@@ -143,8 +143,70 @@ impl cultureops_core::MycologyCultivationRegisterPort<SqliteTransaction>
         register: &CultivationRegister,
     ) -> Result<(), Self::Error> {
         ensure_cultivation_context(transaction, context)?;
+        let previous = transaction.load_mycology_cultivation_register()?;
+        enqueue_new_cultivation_events(self, transaction, context, &previous, register)?;
         transaction.save_mycology_cultivation_register(register)
     }
+}
+
+fn enqueue_new_cultivation_events(
+    store: &crate::SqliteLocalStore,
+    transaction: &mut SqliteTransaction,
+    context: &cultureops_core::ApplicationContext,
+    previous: &CultivationRegister,
+    next: &CultivationRegister,
+) -> Result<(), SqliteStorageError> {
+    use cultureops_core::{
+        LocalStorageScope, OfflineSyncQueuePort, SyncOperationId,
+    };
+
+    // Existing cycles and their event histories are append-only. A local update
+    // may add events, but it may not rewrite or remove previously stored facts.
+    for old_cycle in previous.cycles() {
+        let new_cycle = next.cycle(old_cycle.id()).map_err(|_| invalid())?;
+        if new_cycle.events().len() < old_cycle.events().len()
+            || !new_cycle.events().starts_with(old_cycle.events())
+        {
+            return Err(invalid());
+        }
+    }
+
+    let scope = LocalStorageScope::from_context(context);
+    for cycle in next.cycles() {
+        let previous_event_count = previous
+            .cycle(cycle.id())
+            .map(|old_cycle| old_cycle.events().len())
+            .unwrap_or(0);
+        for event in cycle.events().iter().skip(previous_event_count) {
+            let cycle_id = cycle.id().as_str();
+            let event_id = event.id().as_str();
+            // Length-prefixing makes the derived id collision-free even when
+            // either caller-provided identifier contains punctuation.
+            let operation_id = format!(
+                "myco-cultivation:{}:{}:{}",
+                cycle_id.len(),
+                cycle_id,
+                event_id
+            );
+            let operation = cultureops_core::mycology_cultivation_sync_operation_v1(
+                SyncOperationId::parse(operation_id)
+                    .map_err(|_| SqliteStorageError::InvalidStoredCultivationRegister)?,
+                scope.clone(),
+                cultureops_core::MycologyCultivationSyncPayload::new(
+                    cycle.id().clone(),
+                    event.clone(),
+                ),
+            )
+            .map_err(|_| SqliteStorageError::InvalidStoredCultivationRegister)?;
+            <crate::SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::enqueue(
+                store,
+                transaction,
+                &scope,
+                operation,
+            )?;
+        }
+    }
+    Ok(())
 }
 
 fn ensure_cultivation_context(
