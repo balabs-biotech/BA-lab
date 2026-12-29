@@ -98,7 +98,3 @@ mod project_url_tests {
 pub use mycology_cultivation_rpc::{
     MycologyCultivationRpcError, MycologyCultivationRpcTransport,
 };
-
-pub use mycology_cultivation_rpc::{
-    MycologyCultivationRpcError, MycologyCultivationRpcTransport,
-};
