@@ -64,6 +64,7 @@ The Android shell confirms that the coupling is not only inside Rust:
 - Mycology, Laboratory, and GreenTech all depend on the Android `:shared-shell` module.
 - `:shared-shell` contains generic product-shell/session UI as well as Mycology-specific `AndroidMycologySyncFactory`, `MycologySyncRunner`, and `NativeProductBridge`.
 - `NativeProductBridge` loads `cultureops_product_bridge` and exposes both generic product-profile/session functions and the Mycology-only `nativeRunMycologySyncOnce`.
+- The Rust JNI exports are named for the exact Kotlin class `com.balabs.cultureops.shared.NativeProductBridge`; moving the Kotlin declaration without changing the Rust JNI symbol (or introducing a registered JNI binding) would break native calls. The product-profile/session JNI entry points should remain stable during the first extraction.
 - Mycology's `MainActivity` composes the Mycology worker from `:shared-shell`.
 - Laboratory's current `MainActivity` only renders the generic product shell; its Gradle module nevertheless includes the entire `:shared-shell` module.
 - GreenTech also depends on `:shared-shell`; it has its own Kotlin environmental readers and is explicitly excluded from this workstream.
