@@ -957,6 +957,12 @@ mod mycology_cultivation_service_tests {
 }
 
 
+/// Read operations exposed by the Mycology cultivation application boundary.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MycologyCultivationQuery {
+    GetCycle(cultureops_mycology::CultivationCycleId),
+}
+
 /// Ready-to-compose Mycology command handler. The host supplies the transaction,
 /// authorization and persistence adapters; this service never invents grants.
 pub struct MycologyCultivationApplicationService<U, A, P> {
@@ -1009,6 +1015,33 @@ where
             &context,
             command,
         )
+    }
+}
+
+impl<U, A, P> crate::ApplicationHandler<MycologyCultivationQuery>
+    for MycologyCultivationApplicationService<U, A, P>
+where
+    U: ApplicationUnitOfWork,
+    A: crate::AuthorizationPort<U::Transaction>,
+    P: crate::MycologyCultivationRegisterPort<U::Transaction>,
+{
+    type Output = cultureops_mycology::CultivationCycle;
+    type Error = MycologyCultivationServiceError<U::Error, A::Error, P::Error>;
+
+    fn handle(
+        &self,
+        request: crate::ApplicationRequest<MycologyCultivationQuery>,
+    ) -> Result<Self::Output, Self::Error> {
+        let (context, query) = request.into_parts();
+        match query {
+            MycologyCultivationQuery::GetCycle(cycle_id) => get_mycology_cultivation_cycle(
+                &self.unit_of_work,
+                &self.authorization,
+                &self.persistence,
+                &context,
+                cycle_id,
+            ),
+        }
     }
 }
 
