@@ -1,10 +1,6 @@
 package com.balabs.cultureops.mycology
 
 import com.balabs.cultureops.shared.NativeProductBridge
-import com.balabs.cultureops.shared.ProtectedOperationResult
-import com.balabs.cultureops.shared.SessionOperationResult
-import com.balabs.cultureops.shared.SessionState
-import com.balabs.cultureops.shared.SupabaseSessionOperationRunner
 import org.json.JSONObject
 
 /** Result of one Mycology-specific synchronization invocation. */
@@ -24,7 +20,7 @@ internal fun interface MycologySyncNativeBridge {
 
 /** Mycology owns its worker policy; the shared shell supplies only the authenticated session boundary. */
 class MycologySyncRunner internal constructor(
-    private val sessionRunner: SupabaseSessionOperationRunner,
+    private val sessionRunner: MycologySessionPort,
     private val databasePath: String,
     private val projectUrl: String,
     private val publishableKey: String,
@@ -51,9 +47,9 @@ class MycologySyncRunner internal constructor(
             },
         ) { protectedResult ->
             val result = when (protectedResult) {
-                is ProtectedOperationResult.Success -> protectedResult.value
-                ProtectedOperationResult.SessionUnavailable -> MycologySyncResult.SessionUnavailable
-                is ProtectedOperationResult.Failure -> MycologySyncResult.Failure(protectedResult.cause)
+                is MycologyProtectedResult.Success -> protectedResult.value
+                MycologyProtectedResult.SessionUnavailable -> MycologySyncResult.SessionUnavailable
+                is MycologyProtectedResult.Failure -> MycologySyncResult.Failure(protectedResult.cause)
             }
             val expired = result == MycologySyncResult.Rejected("session_expired") ||
                 result == MycologySyncResult.Completed("reauthentication_required")
@@ -66,7 +62,7 @@ class MycologySyncRunner internal constructor(
     private fun refreshSessionAndRetry(callback: (MycologySyncResult) -> Unit) {
         sessionRunner.restore { refreshResult ->
             when (refreshResult) {
-                is SessionOperationResult.Failure -> callback(MycologySyncResult.Failure(refreshResult.cause))
+                is MycologySessionRestoreResult.Failure -> callback(MycologySyncResult.Failure(refreshResult.cause))
                 is SessionOperationResult.Success -> when (refreshResult.state) {
                     is SessionState.Authenticated -> runAttempt(1, callback)
                     SessionState.Offline -> callback(MycologySyncResult.Offline)
