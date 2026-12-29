@@ -100,6 +100,61 @@ pub enum ApplicationPermission {
     Synchronize,
 }
 
+/// Organization membership roles recognized by the shared authorization policy.
+///
+/// Unknown values must fail parsing rather than being treated as a member.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OrganizationRole {
+    Viewer,
+    Member,
+    Admin,
+    Owner,
+}
+
+impl OrganizationRole {
+    /// Parses the canonical role values stored in `organization_members.role`.
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "viewer" => Some(Self::Viewer),
+            "member" => Some(Self::Member),
+            "admin" => Some(Self::Admin),
+            "owner" => Some(Self::Owner),
+            _ => None,
+        }
+    }
+
+    /// Applies the current Supabase role ceiling to Mycology cultivation cycles.
+    ///
+    /// Read access is available to all four known roles. Cycle creation and
+    /// updates require a writer role. Other permissions are deliberately not
+    /// inferred from the broad tenant-write policy.
+    pub fn allows_cultivation_cycle(self, permission: ApplicationPermission) -> bool {
+        match permission {
+            ApplicationPermission::Read => true,
+            ApplicationPermission::Create | ApplicationPermission::Update => {
+                matches!(self, Self::Member | Self::Admin | Self::Owner)
+            }
+            ApplicationPermission::Delete
+            | ApplicationPermission::Export
+            | ApplicationPermission::ManageMembers
+            | ApplicationPermission::ManageOrganization
+            | ApplicationPermission::Synchronize => false,
+        }
+    }
+}
+
+/// Converts an untrusted database role string into an explicit role policy.
+/// Unknown, absent, or malformed roles return `None` and must fail closed.
+pub fn organization_role_allows_cultivation_cycle(
+    role: &str,
+    permission: ApplicationPermission,
+) -> bool {
+    OrganizationRole::parse(role)
+        .map(|parsed| parsed.allows_cultivation_cycle(permission))
+        .unwrap_or(false)
+}
+
+
 /// Reasons why an otherwise authenticated request is not authorized.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AuthorizationDenialReason {
@@ -281,6 +336,63 @@ mod tests {
             AuthorizationTarget::new(ProtectedResourceKind::Culture, identifier),
             Err(AuthorizationTargetError::IdentifierTooLong)
         );
+    }
+
+    #[test]
+    fn organization_roles_follow_the_supabase_cultivation_permission_matrix() {
+        let cases = [
+            ("viewer", true, false),
+            ("member", true, true),
+            ("admin", true, true),
+            ("owner", true, true),
+        ];
+
+        for (role, can_read, can_write) in cases {
+            assert_eq!(
+                organization_role_allows_cultivation_cycle(role, ApplicationPermission::Read),
+                can_read,
+                "unexpected read policy for {role}"
+            );
+            for permission in [ApplicationPermission::Create, ApplicationPermission::Update] {
+                assert_eq!(
+                    organization_role_allows_cultivation_cycle(role, permission),
+                    can_write,
+                    "unexpected write policy for {role} and {permission:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn unknown_or_missing_organization_roles_fail_closed() {
+        for role in ["", "Viewer", "administrator", "service_role", "unknown"] {
+            assert!(!organization_role_allows_cultivation_cycle(
+                role,
+                ApplicationPermission::Read
+            ));
+            assert!(!organization_role_allows_cultivation_cycle(
+                role,
+                ApplicationPermission::Create
+            ));
+        }
+    }
+
+    #[test]
+    fn tenant_writer_role_does_not_implicitly_grant_unmodeled_permissions() {
+        for role in ["member", "admin", "owner"] {
+            for permission in [
+                ApplicationPermission::Delete,
+                ApplicationPermission::Export,
+                ApplicationPermission::ManageMembers,
+                ApplicationPermission::ManageOrganization,
+                ApplicationPermission::Synchronize,
+            ] {
+                assert!(
+                    !organization_role_allows_cultivation_cycle(role, permission),
+                    "{role} must not receive implicit {permission:?} access"
+                );
+            }
+        }
     }
 
     #[test]
