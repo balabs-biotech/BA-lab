@@ -146,6 +146,16 @@ mod tests {
     }
 
     #[test]
+    fn jcs_numbers_follow_ecmascript_decimal_and_exponent_thresholds() {
+        assert_eq!(canonical_jcs_number(1.0).unwrap(), "1");
+        assert_eq!(canonical_jcs_number(1_250.0).unwrap(), "1250");
+        assert_eq!(canonical_jcs_number(0.000001).unwrap(), "0.000001");
+        assert_eq!(canonical_jcs_number(0.0000001).unwrap(), "1e-7");
+        assert_eq!(canonical_jcs_number(1e20).unwrap(), "100000000000000000000");
+        assert_eq!(canonical_jcs_number(1e21).unwrap(), "1e+21");
+    }
+
+    #[test]
     fn payload_escapes_unicode_and_control_characters_deterministically() {
         let mut cycle = cycle();
         cycle.report_contamination(CultivationEventId::parse("event-1").unwrap(), "moisissure-é\n", 110).unwrap();
