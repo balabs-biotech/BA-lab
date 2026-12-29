@@ -4,8 +4,8 @@
 //! HTTP framework, UI runtime or identity provider.
 
 use crate::{
-    ApplicationContext, ApplicationUnitOfWork, AuthorizationDenialReason,
-    AuthorizationTargetError, IdempotentSyncApplyPort, SyncApplyOutcome, SyncApplyRequest,
+    ApplicationContext, ApplicationUnitOfWork, AuthorizationDenialReason, AuthorizationTargetError,
+    IdempotentSyncApplyPort, SyncApplyOutcome, SyncApplyRequest,
 };
 
 /// Failure boundary for one server-side synchronization application.
@@ -736,20 +736,22 @@ where
     }
 }
 
-
 #[cfg(test)]
 mod mycology_cultivation_service_tests {
     use super::*;
     use crate::{
         ApplicationContext, ApplicationTransaction, ApplicationUnitOfWork, AuthorizationDecision,
-        AuthorizationPort, AuthorizationRequest, MycologyCultivationRegisterPort,
-        OrganizationId, ProtectedResourceKind, RequestId, UserId,
+        AuthorizationPort, AuthorizationRequest, MycologyCultivationRegisterPort, OrganizationId,
+        ProtectedResourceKind, RequestId, UserId,
     };
     use cultureops_mycology::{
-        CultureId, CultivationCycle, CultivationCycleId, CultivationCycleStatus,
-        CultivationEventId, CultivationRegister, MaterialReference,
+        CultivationCycle, CultivationCycleId, CultivationCycleStatus, CultivationEventId,
+        CultivationRegister, CultureId, MaterialReference,
     };
-    use std::sync::{atomic::{AtomicUsize, Ordering}, Arc, Mutex};
+    use std::sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc, Mutex,
+    };
 
     struct TestTransaction(Arc<AtomicUsize>);
     impl ApplicationTransaction for TestTransaction {
@@ -777,7 +779,10 @@ mod mycology_cultivation_service_tests {
             _transaction: &mut TestTransaction,
             request: &AuthorizationRequest,
         ) -> Result<AuthorizationDecision, Self::Error> {
-            assert_eq!(request.target().kind(), ProtectedResourceKind::CultivationCycle);
+            assert_eq!(
+                request.target().kind(),
+                ProtectedResourceKind::CultivationCycle
+            );
             Ok(self.0)
         }
     }
@@ -819,9 +824,9 @@ mod mycology_cultivation_service_tests {
             MaterialReference::new("MAT-SERVICE").unwrap(),
             CultivationEventId::parse("EVT-SERVICE-1").unwrap(),
             10,
-        ).unwrap()
+        )
+        .unwrap()
     }
-
 
     #[test]
     fn application_handler_uses_the_verified_request_context() {
@@ -843,8 +848,6 @@ mod mycology_cultivation_service_tests {
         assert!(result.is_ok());
         assert_eq!(commits.load(Ordering::SeqCst), 1);
     }
-
-
 
     #[test]
     fn denied_cycle_query_never_loads_or_commits_the_register() {
@@ -902,33 +905,57 @@ mod mycology_cultivation_service_tests {
         let persistence = TestPersistence::default();
         let context = context();
 
-        apply_mycology_cultivation_command(&uow, &auth, &persistence, &context,
-            MycologyCultivationCommand::Register(cycle())).unwrap();
-        apply_mycology_cultivation_command(&uow, &auth, &persistence, &context,
+        apply_mycology_cultivation_command(
+            &uow,
+            &auth,
+            &persistence,
+            &context,
+            MycologyCultivationCommand::Register(cycle()),
+        )
+        .unwrap();
+        apply_mycology_cultivation_command(
+            &uow,
+            &auth,
+            &persistence,
+            &context,
             MycologyCultivationCommand::BeginFruiting {
                 cycle_id: CultivationCycleId::parse("CYC-SERVICE").unwrap(),
                 event_id: CultivationEventId::parse("EVT-SERVICE-2").unwrap(),
                 occurred_at: 20,
-            }).unwrap();
-        let first = apply_mycology_cultivation_command(&uow, &auth, &persistence, &context,
+            },
+        )
+        .unwrap();
+        let first = apply_mycology_cultivation_command(
+            &uow,
+            &auth,
+            &persistence,
+            &context,
             MycologyCultivationCommand::RecordHarvest {
                 cycle_id: CultivationCycleId::parse("CYC-SERVICE").unwrap(),
                 event_id: CultivationEventId::parse("EVT-SERVICE-3").unwrap(),
                 flush_number: 1,
                 fresh_weight_g: 1250.0,
                 occurred_at: 30,
-            }).unwrap();
+            },
+        )
+        .unwrap();
         assert_eq!(first.status(), CultivationCycleStatus::Fruiting);
         assert_eq!(first.last_flush_number(), 1);
 
-        let second = apply_mycology_cultivation_command(&uow, &auth, &persistence, &context,
+        let second = apply_mycology_cultivation_command(
+            &uow,
+            &auth,
+            &persistence,
+            &context,
             MycologyCultivationCommand::RecordHarvest {
                 cycle_id: CultivationCycleId::parse("CYC-SERVICE").unwrap(),
                 event_id: CultivationEventId::parse("EVT-SERVICE-4").unwrap(),
                 flush_number: 2,
                 fresh_weight_g: 850.0,
                 occurred_at: 40,
-            }).unwrap();
+            },
+        )
+        .unwrap();
         assert_eq!(second.last_flush_number(), 2);
         assert_eq!(commits.load(Ordering::SeqCst), 4);
     }
@@ -942,12 +969,20 @@ mod mycology_cultivation_service_tests {
         ));
         let persistence = TestPersistence::default();
 
-        let result = apply_mycology_cultivation_command(&uow, &auth, &persistence, &context(),
-            MycologyCultivationCommand::Register(cycle()));
+        let result = apply_mycology_cultivation_command(
+            &uow,
+            &auth,
+            &persistence,
+            &context(),
+            MycologyCultivationCommand::Register(cycle()),
+        );
 
-        assert_eq!(result, Err(MycologyCultivationServiceError::Authorization(
-            crate::AuthorizationDenialReason::PermissionMissing,
-        )));
+        assert_eq!(
+            result,
+            Err(MycologyCultivationServiceError::Authorization(
+                crate::AuthorizationDenialReason::PermissionMissing,
+            ))
+        );
         assert!(persistence.0.lock().unwrap().cycles().is_empty());
         assert_eq!(commits.load(Ordering::SeqCst), 0);
     }
@@ -962,27 +997,40 @@ mod mycology_cultivation_service_tests {
         initial.register(cycle()).unwrap();
         *persistence.0.lock().unwrap() = initial;
 
-        let result = apply_mycology_cultivation_command(&uow, &auth, &persistence, &context(),
+        let result = apply_mycology_cultivation_command(
+            &uow,
+            &auth,
+            &persistence,
+            &context(),
             MycologyCultivationCommand::RecordHarvest {
                 cycle_id: CultivationCycleId::parse("CYC-SERVICE").unwrap(),
                 event_id: CultivationEventId::parse("EVT-SERVICE-INVALID").unwrap(),
                 flush_number: 1,
                 fresh_weight_g: 500.0,
                 occurred_at: 20,
-            });
+            },
+        );
 
-        assert!(matches!(result, Err(MycologyCultivationServiceError::Domain(
-            cultureops_mycology::CultivationCycleError::InvalidTransition,
-        ))));
+        assert!(matches!(
+            result,
+            Err(MycologyCultivationServiceError::Domain(
+                cultureops_mycology::CultivationCycleError::InvalidTransition,
+            ))
+        ));
         assert_eq!(
-            persistence.0.lock().unwrap().cycle(&CultivationCycleId::parse("CYC-SERVICE").unwrap())
-                .unwrap().events().len(),
+            persistence
+                .0
+                .lock()
+                .unwrap()
+                .cycle(&CultivationCycleId::parse("CYC-SERVICE").unwrap())
+                .unwrap()
+                .events()
+                .len(),
             1
         );
         assert_eq!(commits.load(Ordering::SeqCst), 0);
     }
 }
-
 
 /// Read operations exposed by the Mycology cultivation application boundary.
 #[derive(Clone, Debug, Eq, PartialEq)]
