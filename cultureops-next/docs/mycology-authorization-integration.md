@@ -49,7 +49,7 @@ This is the recommended path for Mycology because it preserves offline data capt
 ### Implementation sequence
 
 1. Add an explicit pending/sync state to cultivation-cycle commands and their local persistence representation; keep event history append-only.
-2. Define a versioned sync payload with operation ID, cycle ID, expected revision, event payload, and idempotency key. Never trust user ID, organization ID, or role copied from the payload; derive them from the authenticated server session.
+2. Define a versioned sync payload with operation ID, cycle ID, inoculum culture ID, substrate material ID, and event payload. The expected revision travels in the sync envelope. Never trust user ID, organization ID, or role copied from the payload; derive them from the authenticated server session.
 3. Implement one Supabase RPC for accepting a cultivation event. In one database transaction it must check membership role, organization scope, current cycle revision/state, and append the event exactly once.
 4. Return a typed accepted/rejected receipt. Apply the receipt locally in a transaction; handle retries idempotently.
 5. Test viewer revocation between offline capture and sync, duplicate delivery, stale revision, cross-organization identifiers, invalid transitions, and transport failure.
@@ -68,7 +68,7 @@ The builder's unit tests cover the harvest payload shape, Unicode/control-charac
 
 **Implemented locally:** `SqliteLocalStore` now compares the previously persisted cultivation register with the proposed register, rejects rewrites/removals of existing event history, and enqueues every newly appended event through the existing `OfflineSyncQueuePort` before saving the register. Both operations use the same `SqliteTransaction`; an enqueue error therefore prevents the register save and causes the enclosing application transaction to roll back. The operation ID is derived deterministically from the cycle/event identity, and the existing outbox detects a reused ID with a different payload. Tests now cover first-event enqueue, appended-event enqueue, persistence of pending operations after closing and reopening the SQLite store, and rollback on an operation-ID payload mismatch. These tests remain unverified until CI completes.
 
-**Still outstanding:** a process-reopen recovery test for the Mycology-specific outbox path, the server RPC and server-side acceptance tests, and final CI validation.
+**Server acceptance endpoint added:** migration `20261229110000_add_mycology_cultivation_sync_rpc.sql` creates tenant-scoped cycle/event tables and `accept_mycology_cultivation_event`. It locks the current membership row through commit, permits only `member`/`admin`/`owner` writes, serializes operation IDs and cycle revisions, verifies the canonical payload and lineage references, applies the domain transition, and returns a durable idempotent receipt. Authenticated clients have read-only table access; all writes go through the RPC. A catalog-level security contract test is included. Runtime transport wiring, receipt application/acknowledgement, full database behavior tests, and final CI validation remain outstanding.
 
 ### Canonical payload
 
@@ -82,13 +82,15 @@ Required top-level fields:
 
 ```json
 {
-  "schema_version": 1,
   "cycle_id": "CYC-2026-0001",
   "event": {
     "event_id": "EVT-2026-0008",
-    "occurred_at": 1798542000,
-    "kind": { "type": "harvest", "flush_number": 2, "fresh_weight_g": 1250.0 }
-  }
+    "kind": { "flush_number": 2, "fresh_weight_g": 1250, "type": "harvest_recorded" },
+    "occurred_at": 1798542000
+  },
+  "inoculum_culture_id": "00000000-0000-0000-0000-000000000001",
+  "schema_version": 1,
+  "substrate_material_id": "00000000-0000-0000-0000-000000000002"
 }
 ```
 
