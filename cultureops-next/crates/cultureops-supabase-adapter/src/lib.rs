@@ -112,5 +112,7 @@ mod project_url_tests {
 }
 
 pub use mycology_cultivation_rpc::{
-    MycologyCultivationRpcError, MycologyCultivationRpcTransport,
+    prepare_mycology_cultivation_envelope, run_one_mycology_cultivation_sync_worker,
+    MycologyCultivationEnvelopePreparationError, MycologyCultivationRpcError,
+    MycologyCultivationRpcTransport, MycologyCultivationWorkerError,
 };
