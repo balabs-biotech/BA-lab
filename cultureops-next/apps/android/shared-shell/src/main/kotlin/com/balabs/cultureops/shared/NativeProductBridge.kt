@@ -33,7 +33,7 @@ object NativeProductBridge {
         accessToken: String,
     ): String?
 
-    fun validateSupabaseSession(
+    internal fun validateSupabaseSession(
         projectUrl: String,
         publishableKey: String,
         accessToken: String,
