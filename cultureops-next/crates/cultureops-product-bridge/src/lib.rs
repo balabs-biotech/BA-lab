@@ -231,6 +231,7 @@ fn authenticate_supabase_session_json(
 ///
 /// This function is synchronous because the native ureq transport performs blocking
 /// HTTP. Android must call it from its background Executor, not from the UI thread.
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
 fn run_mycology_sync_once_json(
     database_path: &str,
     project_url: &str,
@@ -379,6 +380,7 @@ fn run_mycology_sync_once_json(
     }
 }
 
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
 fn unix_time_seconds() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -387,6 +389,7 @@ fn unix_time_seconds() -> i64 {
         .min(i64::MAX as u64) as i64
 }
 
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
 fn block_on<F: std::future::Future>(future: F) -> F::Output {
     use std::task::{Context, Poll, Waker};
     let waker = Waker::noop().clone();
