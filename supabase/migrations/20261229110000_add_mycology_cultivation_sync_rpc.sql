@@ -377,7 +377,8 @@ begin
     'operation_id',p_operation_id,
     'event_id',v_event_id,
     'cycle_revision',v_revision,
-    'server_timestamp',v_server_timestamp
+    'server_timestamp',extract(epoch from v_server_timestamp)::bigint,
+    'payload_sha256',lower(p_payload_sha256)
   );
 
   update public.mycology_cultivation_cycles
