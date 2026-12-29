@@ -88,7 +88,6 @@ declare
   v_kind jsonb;
   v_event_type text;
   v_event_id text;
-  v_payload_cycle_id text;
   v_culture_id uuid;
   v_material_id uuid;
   v_payload_culture_id uuid;
@@ -137,20 +136,24 @@ begin
     raise exception 'invalid_mycology_payload_json' using errcode = '22023';
   end;
 
-  if jsonb_typeof(v_payload) is distinct from 'object'
-     or (select count(*) from jsonb_object_keys(v_payload)) <> 5
+  if jsonb_typeof(v_payload) is distinct from 'object' then
+    raise exception 'invalid_mycology_payload_schema' using errcode = '22023';
+  end if;
+  if (select count(*) from jsonb_object_keys(v_payload)) <> 5
      or jsonb_typeof(v_payload->'schema_version') is distinct from 'number'
      or v_payload->>'schema_version' is distinct from '1'
      or jsonb_typeof(v_payload->'cycle_id') is distinct from 'string'
      or v_payload->>'cycle_id' is distinct from p_cycle_id
      or jsonb_typeof(v_payload->'inoculum_culture_id') is distinct from 'string'
      or jsonb_typeof(v_payload->'substrate_material_id') is distinct from 'string'
-     or jsonb_typeof(v_payload->'event') is distinct from 'object'
-     or (select count(*) from jsonb_object_keys(v_payload->'event')) <> 3 then
+     or jsonb_typeof(v_payload->'event') is distinct from 'object' then
     raise exception 'invalid_mycology_payload_schema' using errcode = '22023';
   end if;
 
   v_event := v_payload->'event';
+  if (select count(*) from jsonb_object_keys(v_event)) <> 3 then
+    raise exception 'invalid_mycology_payload_schema' using errcode = '22023';
+  end if;
   v_kind := v_event->'kind';
   v_event_id := nullif(btrim(v_event->>'event_id'), '');
   v_event_type := v_kind->>'type';
