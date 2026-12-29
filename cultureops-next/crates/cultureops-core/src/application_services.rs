@@ -3,7 +3,10 @@
 //! These services coordinate transactions without depending on a database,
 //! HTTP framework, UI runtime or identity provider.
 
-use crate::{ApplicationUnitOfWork, IdempotentSyncApplyPort, SyncApplyOutcome, SyncApplyRequest};
+use crate::{
+    ApplicationContext, ApplicationPermission, ApplicationUnitOfWork, AuthorizationDenialReason,
+    AuthorizationTargetError, IdempotentSyncApplyPort, SyncApplyOutcome, SyncApplyRequest,
+};
 
 /// Failure boundary for one server-side synchronization application.
 #[derive(Debug, PartialEq)]
@@ -556,8 +559,8 @@ impl MycologyCultivationCommand {
 
     fn permission(&self) -> ApplicationPermission {
         match self {
-            Self::Register(_) => ApplicationPermission::Create,
-            _ => ApplicationPermission::Update,
+            Self::Register(_) => crate::ApplicationPermission::Create,
+            _ => crate::ApplicationPermission::Update,
         }
     }
 }
@@ -593,8 +596,6 @@ where
     A: crate::AuthorizationPort<U::Transaction>,
     P: crate::MycologyCultivationRegisterPort<U::Transaction>,
 {
-    use cultureops_mycology::{CultivationRegister, CultivationRegisterError};
-
     let target = crate::AuthorizationTarget::new(
         crate::ProtectedResourceKind::CultivationCycle,
         command.target_id(),
@@ -940,7 +941,7 @@ where
         unit_of_work,
         authorization,
         &context,
-        ApplicationPermission::Read,
+        crate::ApplicationPermission::Read,
         target,
         |transaction| {
             let register = persistence
