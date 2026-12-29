@@ -849,6 +849,80 @@ mod tests {
     }
 
     #[test]
+    fn native_ureq_rpc_transport_posts_authenticated_json_and_preserves_http_status() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        use std::time::Duration;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            let mut request = Vec::new();
+            let mut header_end = None;
+            let mut content_length = 0usize;
+            let mut buffer = [0u8; 1024];
+            loop {
+                let read = stream.read(&mut buffer).unwrap();
+                if read == 0 {
+                    break;
+                }
+                request.extend_from_slice(&buffer[..read]);
+                if header_end.is_none() {
+                    if let Some(position) = request.windows(4).position(|window| window == b"\r\n\r\n") {
+                        header_end = Some(position + 4);
+                        let headers = String::from_utf8_lossy(&request[..position]);
+                        content_length = headers
+                            .lines()
+                            .find_map(|line| {
+                                let (name, value) = line.split_once(':')?;
+                                name.eq_ignore_ascii_case("content-length")
+                                    .then(|| value.trim().parse::<usize>().ok())
+                                    .flatten()
+                            })
+                            .unwrap_or(0);
+                    }
+                }
+                if let Some(end) = header_end {
+                    if request.len() >= end + content_length {
+                        break;
+                    }
+                }
+            }
+            stream
+                .write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{\"ok\":true}",
+                )
+                .unwrap();
+            String::from_utf8(request).unwrap()
+        });
+
+        let url = format!("http://{address}/rest/v1/rpc/accept_mycology_cultivation_event");
+        let (status, body) = block_on(
+            UreqSupabaseRpcTransport::default().post_json(
+                &url,
+                "public-key",
+                "short-lived-access-token",
+                r#"{"p_operation_id":"op-1"}"#,
+            ),
+        )
+        .unwrap();
+
+        assert_eq!(status, 200);
+        assert_eq!(body, r#"{"ok":true}"#);
+        let request = server.join().unwrap();
+        let lower = request.to_ascii_lowercase();
+        assert!(request.starts_with("POST /rest/v1/rpc/accept_mycology_cultivation_event "));
+        assert!(lower.contains("apikey: public-key"));
+        assert!(lower.contains("authorization: bearer short-lived-access-token"));
+        assert!(lower.contains("content-type: application/json"));
+        assert!(request.ends_with(r#"{"p_operation_id":"op-1"}"#));
+    }
+
+    #[test]
     fn digest_hex_encoding_is_lowercase_and_fixed_width() {
         assert_eq!(hex_digest(&[0xab; 32]), "ab".repeat(32));
     }
