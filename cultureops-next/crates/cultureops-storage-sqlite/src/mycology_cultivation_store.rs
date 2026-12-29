@@ -196,14 +196,13 @@ mod tests {
         assert!(decode(&v.to_string()).is_err());
     }
 
-
     #[test]
     fn application_port_round_trips_register_inside_context_bound_transaction() {
+        use crate::SqliteLocalStore;
         use cultureops_core::{
             ApplicationContext, ApplicationTransaction, ApplicationUnitOfWork,
             MycologyCultivationRegisterPort, OrganizationId, RequestId, UserId,
         };
-        use crate::SqliteLocalStore;
 
         let path = std::env::temp_dir().join(format!(
             "cultureops-mycology-port-{}-{}.sqlite",
@@ -240,7 +239,9 @@ mod tests {
         ApplicationTransaction::commit(transaction).unwrap();
 
         let mut read = store.begin(&context).unwrap();
-        let loaded = store.load_cultivation_register(&mut read, &context).unwrap();
+        let loaded = store
+            .load_cultivation_register(&mut read, &context)
+            .unwrap();
         assert_eq!(loaded.cycles().len(), 1);
         assert_eq!(loaded.cycles()[0].id().as_str(), "CYC-PORT");
         ApplicationTransaction::commit(read).unwrap();
@@ -253,11 +254,11 @@ mod tests {
 
     #[test]
     fn application_port_rejects_context_different_from_transaction_scope() {
+        use crate::SqliteLocalStore;
         use cultureops_core::{
             ApplicationContext, ApplicationTransaction, ApplicationUnitOfWork,
             MycologyCultivationRegisterPort, OrganizationId, RequestId, UserId,
         };
-        use crate::SqliteLocalStore;
 
         let path = std::env::temp_dir().join(format!(
             "cultureops-mycology-context-{}-{}.sqlite",
@@ -438,5 +439,4 @@ mod tests {
         let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
         let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
     }
-
 }

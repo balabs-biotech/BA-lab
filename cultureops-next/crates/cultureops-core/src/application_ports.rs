@@ -321,7 +321,6 @@ pub trait MeasurementHistoryPort<T: ApplicationTransaction> {
     ) -> Result<u64, Self::Error>;
 }
 
-
 /// Persistence boundary for the Mycology cultivation-cycle register.
 ///
 /// Implementations must use the supplied verified application context for
