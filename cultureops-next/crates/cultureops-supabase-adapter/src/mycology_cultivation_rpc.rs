@@ -287,6 +287,94 @@ mod tests {
         }
     }
 
+    fn test_envelope() -> (ApplicationContext, SyncTransportEnvelope, String) {
+        use cultureops_core::{
+            ApplicationContext, OrganizationId, RequestId, SyncApplyRequest, SyncOperation,
+            SyncOperationId, SyncPayloadDigest, SyncProtocolVersion, UserId,
+        };
+        let context = ApplicationContext::new(
+            UserId::parse("rpc-user").unwrap(),
+            OrganizationId::parse("rpc-org").unwrap(),
+            RequestId::parse("rpc-request").unwrap(),
+        );
+        let canonical = r#"{"cycle_id":"CYC-1","event":{"event_id":"EVT-1","kind":{"type":"inoculated"},"occurred_at":100},"inoculum_culture_id":"CUL-1","schema_version":1,"substrate_material_id":"MAT-1"}"#.to_owned();
+        let scope = LocalStorageScope::from_context(&context);
+        let operation = cultureops_core::SyncOperation::new_versioned_from_canonical_bytes(
+            SyncOperationId::parse("myco-operation-1").unwrap(),
+            scope,
+            canonical.clone(),
+            PAYLOAD_KIND,
+            PAYLOAD_SCHEMA_VERSION,
+            "rfc8785-jcs",
+            canonical.as_bytes(),
+        )
+        .unwrap();
+        let digest = SyncPayloadDigest::sha256(canonical.as_bytes());
+        let request = SyncApplyRequest::new(context.clone(), operation, digest).unwrap();
+        let envelope = SyncTransportEnvelope::from_apply_request(
+            request,
+            SyncProtocolVersion::CURRENT,
+            PAYLOAD_SCHEMA_VERSION,
+            Some(0),
+        )
+        .unwrap();
+        (context, envelope, canonical)
+    }
+
+    #[test]
+    fn sends_exact_canonical_payload_and_digest_to_authenticated_rpc() {
+        let (context, envelope, canonical) = test_envelope();
+        let digest = hex_digest(envelope.payload_digest().as_bytes());
+        let transport = RecordingTransport::default();
+        *transport.response.borrow_mut() = (
+            200,
+            format!(
+                r#"{{"operation_id":"myco-operation-1","event_id":"EVT-1","cycle_revision":1,"server_timestamp":1700000000,"payload_sha256":"{digest}"}}"#
+            ),
+        );
+        let client = MycologyCultivationRpcTransport::new(
+            transport,
+            "https://project.supabase.co",
+            "publishable-key",
+            "user-access-token",
+            context,
+        )
+        .unwrap();
+        let response = client.send_rpc(&envelope).unwrap();
+        assert!(matches!(response, SyncServerResponse::Applied(_)));
+        let request = client.transport.request.borrow();
+        let (url, key, token, body) = request.as_ref().unwrap();
+        assert_eq!(url, "https://project.supabase.co/rest/v1/rpc/accept_mycology_cultivation_event");
+        assert_eq!(key, "publishable-key");
+        assert_eq!(token, "user-access-token");
+        assert_eq!(body["p_canonical_payload"], canonical);
+        assert_eq!(body["p_payload_sha256"], digest);
+        assert_eq!(body["p_expected_revision"], 0);
+        assert_eq!(body["p_organization_id"], "rpc-org");
+    }
+
+    #[test]
+    fn rejects_rpc_receipts_that_do_not_echo_the_verified_digest() {
+        let (context, envelope, _) = test_envelope();
+        let transport = RecordingTransport::default();
+        *transport.response.borrow_mut() = (
+            200,
+            r#"{"operation_id":"myco-operation-1","event_id":"EVT-1","cycle_revision":1,"server_timestamp":1700000000,"payload_sha256":"0000000000000000000000000000000000000000000000000000000000000000"}"#.to_owned(),
+        );
+        let client = MycologyCultivationRpcTransport::new(
+            transport,
+            "https://project.supabase.co",
+            "publishable-key",
+            "user-access-token",
+            context,
+        )
+        .unwrap();
+        assert_eq!(
+            client.send_rpc(&envelope),
+            Err(MycologyCultivationRpcError::InvalidResponse)
+        );
+    }
+
     #[test]
     fn maps_digest_mismatch_to_a_permanent_rejection() {
         let operation_id = cultureops_core::SyncOperationId::parse("myco-op-1").unwrap();
