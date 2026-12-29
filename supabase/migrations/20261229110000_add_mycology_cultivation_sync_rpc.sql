@@ -95,6 +95,7 @@ declare
   v_material_domain text;
   v_occurred_at bigint;
   v_occurred_at_ts timestamptz;
+  v_last_occurred_at timestamptz;
   v_flush integer;
   v_weight numeric;
   v_status text;
@@ -110,6 +111,7 @@ begin
 
   if p_organization_id is null
      or nullif(btrim(coalesce(p_cycle_id, '')), '') is null
+     or p_cycle_id ~ '[[:cntrl:]]'
      or p_expected_revision is null or p_expected_revision < 0
      or nullif(btrim(coalesce(p_operation_id, '')), '') is null
      or nullif(btrim(coalesce(p_canonical_payload, '')), '') is null then
@@ -150,7 +152,7 @@ begin
   v_kind := v_event->'kind';
   v_event_id := nullif(btrim(v_event->>'event_id'), '');
   v_event_type := v_kind->>'type';
-  if v_event_id is null
+  if v_event_id is null or v_event_id ~ '[[:cntrl:]]'
      or jsonb_typeof(v_event->'event_id') is distinct from 'string'
      or jsonb_typeof(v_event->'occurred_at') is distinct from 'number'
      or jsonb_typeof(v_kind) is distinct from 'object'
@@ -270,6 +272,13 @@ begin
     end;
   end if;
 
+  select max(e.occurred_at) into v_last_occurred_at
+    from public.mycology_cultivation_events e
+   where e.organization_id = p_organization_id and e.cycle_id = p_cycle_id;
+  if v_last_occurred_at is not null and v_occurred_at_ts < v_last_occurred_at then
+    raise exception 'mycology_event_timestamp_out_of_order' using errcode = '23514';
+  end if;
+
   if exists (
     select 1 from public.mycology_cultivation_events e
     where e.organization_id = p_organization_id and e.event_id = v_event_id
@@ -299,7 +308,8 @@ begin
       v_last_flush := v_flush;
     when 'contamination_reported' then
       if v_status not in ('incubating','fruiting')
-         or nullif(btrim(v_kind->>'observation'), '') is null then
+         or nullif(btrim(v_kind->>'observation'), '') is null
+         or v_kind->>'observation' ~ '[[:cntrl:]]' then
         raise exception 'invalid_mycology_contamination' using errcode = '23514';
       end if;
       v_status := 'quarantined';
@@ -310,7 +320,10 @@ begin
       v_status := 'closed';
     when 'aborted' then
       if v_status not in ('incubating','fruiting','quarantined')
-         or (v_kind->>'reason' is not null and nullif(btrim(v_kind->>'reason'), '') is null) then
+         or (v_kind->>'reason' is not null and (
+              nullif(btrim(v_kind->>'reason'), '') is null
+              or v_kind->>'reason' ~ '[[:cntrl:]]'
+            )) then
         raise exception 'invalid_mycology_transition' using errcode = '23514';
       end if;
       v_status := 'aborted';
