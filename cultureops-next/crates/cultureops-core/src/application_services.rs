@@ -845,6 +845,33 @@ mod mycology_cultivation_service_tests {
     }
 
 
+
+    #[test]
+    fn denied_cycle_query_never_loads_or_commits_the_register() {
+        let commits = Arc::new(AtomicUsize::new(0));
+        let uow = TestUnitOfWork(Arc::clone(&commits));
+        let auth = TestAuthorization(AuthorizationDecision::Denied(
+            crate::AuthorizationDenialReason::NotMember,
+        ));
+        let persistence = TestPersistence::default();
+
+        let result = get_mycology_cultivation_cycle(
+            &uow,
+            &auth,
+            &persistence,
+            &context(),
+            CultivationCycleId::parse("CYC-SERVICE").unwrap(),
+        );
+
+        assert_eq!(
+            result,
+            Err(MycologyCultivationServiceError::Authorization(
+                crate::AuthorizationDenialReason::NotMember,
+            ))
+        );
+        assert_eq!(commits.load(Ordering::SeqCst), 0);
+    }
+
     #[test]
     fn authorized_cycle_query_returns_only_the_requested_registered_cycle() {
         let commits = Arc::new(AtomicUsize::new(0));
