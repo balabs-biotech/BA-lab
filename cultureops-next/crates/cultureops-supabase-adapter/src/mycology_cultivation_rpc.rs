@@ -539,7 +539,7 @@ mod tests {
         *transport.response.borrow_mut() = (
             200,
             format!(
-                r#"{{"operation_id":"myco-operation-1","event_id":"EVT-1","cycle_revision":1,"server_timestamp":1700000000,"payload_sha256":"{digest}"}}"#
+                r#"{{"operation_id":"myco-operation-1","event_id":"EVT-1","cycle_revision":1,"server_timestamp":110,"payload_sha256":"{digest}"}}"#
             ),
         );
         let client = MycologyCultivationRpcTransport::new(
