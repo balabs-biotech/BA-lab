@@ -320,6 +320,9 @@ mod tests {
         assert_eq!(session.context().user_id().as_str(), USER);
         assert_eq!(session.context().organization_id().as_str(), ORG);
         assert_eq!(session.access_token(), "verified-user-token");
+        let debug = format!("{session:?}");
+        assert!(debug.contains("[REDACTED]"));
+        assert!(!debug.contains("verified-user-token"));
     }
 
     #[test]
