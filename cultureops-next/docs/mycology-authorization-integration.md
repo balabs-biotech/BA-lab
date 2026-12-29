@@ -167,3 +167,21 @@ key and project URL are worker input configuration only; no service-role credent
 Automated coverage now includes the periodic result/retry policy. Device-level WorkManager
 execution, process-death behavior, and end-to-end sync still require Android instrumentation
 and CI validation.
+
+
+## Browser transport boundary
+
+A WebAssembly-only `FetchSupabaseRpcTransport` now implements the same asynchronous
+`SupabaseRpcTransport` contract with the browser Fetch API. It sends the Supabase
+publishable key, the authenticated user's bearer token, and the exact JSON RPC body;
+it returns the HTTP status and response text to the existing RPC adapter, which
+continues to validate the receipt and payload digest. The browser implementation
+does not use `ureq`, block the event loop, or embed a service-role credential.
+
+This is the RPC transport boundary only, not a complete browser sign-in/sync client.
+The current `SupabaseSessionAuthenticationAdapter` and
+`SupabaseRestTransport` membership lookup are synchronous, and the browser still
+needs an asynchronous Auth + membership adapter plus a browser-compatible durable
+local store/worker host before end-to-end browser sync can be enabled. The WASM
+target compile is added to the Rust validation workflow; no browser runtime test
+or full browser sync claim is made yet.
