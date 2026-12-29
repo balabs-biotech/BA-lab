@@ -451,6 +451,50 @@ mod tests {
     }
 
     #[test]
+    fn async_browser_authentication_fails_closed_for_missing_or_ambiguous_membership() {
+        let no_membership = FakeAsyncTransport::new(vec![
+            (200, format!(r#"{{"id":"{USER}"}}"#)),
+            (200, "[]".to_owned()),
+        ]);
+        let adapter = SupabaseAsyncSessionAuthenticationAdapter::new(
+            no_membership,
+            "https://project.supabase.co",
+            "publishable-key",
+        )
+        .unwrap();
+        assert_eq!(
+            block_on_ready(
+                adapter.authenticate_session(&SessionCredential::new("browser-user-token")),
+            )
+            .unwrap_err(),
+            SupabaseSessionAuthenticationError::NoOrganizationMembership,
+        );
+
+        let ambiguous_membership = FakeAsyncTransport::new(vec![
+            (200, format!(r#"{{"id":"{USER}"}}"#)),
+            (
+                200,
+                format!(
+                    r#"[{{"organization_id":"{ORG}"}},{{"organization_id":"123e4567-e89b-12d3-a456-426614174002"}}]"#
+                ),
+            ),
+        ]);
+        let adapter = SupabaseAsyncSessionAuthenticationAdapter::new(
+            ambiguous_membership,
+            "https://project.supabase.co",
+            "publishable-key",
+        )
+        .unwrap();
+        assert_eq!(
+            block_on_ready(
+                adapter.authenticate_session(&SessionCredential::new("browser-user-token")),
+            )
+            .unwrap_err(),
+            SupabaseSessionAuthenticationError::AmbiguousOrganizationMembership,
+        );
+    }
+
+    #[test]
     fn async_browser_authentication_rejects_invalid_session_before_membership_lookup() {
         let transport = FakeAsyncTransport::new(vec![(401, "{}".to_owned())]);
         let adapter = SupabaseAsyncSessionAuthenticationAdapter::new(
