@@ -92,6 +92,15 @@ fn valid_project_host(host: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'.' || byte == b'-')
 }
 
+pub use mycology_cultivation_rpc::{
+    prepare_mycology_cultivation_envelope, run_one_mycology_cultivation_sync_worker,
+    MycologyCultivationEnvelopePreparationError, MycologyCultivationRpcError,
+    MycologyCultivationRpcTransport, MycologyCultivationWorkerError,
+};
+
+#[cfg(not(target_arch = "wasm32"))]
+pub use mycology_cultivation_rpc::UreqSupabaseRpcTransport;
+
 #[cfg(test)]
 mod project_url_tests {
     use super::is_valid_project_url;
@@ -117,12 +126,3 @@ mod project_url_tests {
         assert!(!is_valid_project_url("http://remote.example"));
     }
 }
-
-pub use mycology_cultivation_rpc::{
-    prepare_mycology_cultivation_envelope, run_one_mycology_cultivation_sync_worker,
-    MycologyCultivationEnvelopePreparationError, MycologyCultivationRpcError,
-    MycologyCultivationRpcTransport, MycologyCultivationWorkerError,
-};
-
-#[cfg(not(target_arch = "wasm32"))]
-pub use mycology_cultivation_rpc::UreqSupabaseRpcTransport;
