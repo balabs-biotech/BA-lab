@@ -5,17 +5,18 @@
 //! revisions, append order, and domain validation stay explicit.
 
 use cultureops_core::{
-    ApplicationContext, ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
-    MeasurementHistoryPort, MeasurementHistorySnapshot, MeasurementHistorySnapshotError,
-    MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort,
-    StockFulfillmentAppend, StockFulfillmentPort, SyncAcknowledgement, SyncConflict,
-    SyncConflictKind, SyncConflictResolution, SyncConflictResolutionOutcome, SyncDeliveryLease,
-    SyncEnqueueOutcome, SyncOperation, SyncOperationId, SyncOperationPhaseKind, SyncPayloadDigest,
-    SyncPayloadMetadata, SyncQueueEntry, SyncServerRejectionCode,
+    ApplicationContext, ApplicationTransaction, ApplicationUnitOfWork, LocalStorageScope,
+    LocalStorageUnitOfWork, MeasurementHistoryPort, MeasurementHistorySnapshot,
+    MeasurementHistorySnapshotError, MeasurementId, MeasurementRecord, ObservationTarget,
+    OfflineSyncQueuePort, StockFulfillmentAppend, StockFulfillmentPort, SyncAcknowledgement,
+    SyncConflict, SyncConflictKind, SyncConflictResolution, SyncConflictResolutionOutcome,
+    SyncDeliveryLease, SyncEnqueueOutcome, SyncOperation, SyncOperationId, SyncOperationPhaseKind,
+    SyncPayloadDigest, SyncPayloadMetadata, SyncQueueEntry, SyncServerRejectionCode,
 };
 mod cultivation_store;
 mod environmental_device_store;
 mod environmental_observation_store;
+mod mycology_cultivation_store;
 mod satellite_ndmi_store;
 mod satellite_ndvi_store;
 pub use satellite_ndvi_store::ModisNdviQualityProvenance;
@@ -1359,6 +1360,15 @@ impl SqliteLocalStore {
             ],
         )?;
         Ok(())
+    }
+}
+
+impl ApplicationUnitOfWork for SqliteLocalStore {
+    type Error = SqliteStorageError;
+    type Transaction = SqliteTransaction;
+
+    fn begin(&self, context: &ApplicationContext) -> Result<Self::Transaction, Self::Error> {
+        self.begin_local(&LocalStorageScope::from_context(context))
     }
 }
 

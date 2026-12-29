@@ -26,13 +26,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-          targets: aarch64-linux-android
+          targets: aarch64-linux-android, wasm32-unknown-unknown
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Check bounded-context dependencies
         run: bash scripts/check-domain-boundaries.sh
       - name: Run domain tests
         run: cargo test --workspace --all-targets
+      - name: Compile the browser Supabase Fetch transport
+        run: cargo check -p cultureops-supabase-adapter --target wasm32-unknown-unknown
       - name: Run Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
       - uses: actions/setup-java@v4

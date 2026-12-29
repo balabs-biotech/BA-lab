@@ -8,8 +8,18 @@ description = "Authenticated Supabase Edge Function adapters for CultureOps Next
 
 [dependencies]
 cultureops-green-tech = { path = "../cultureops-green-tech" }
+cultureops-mycology = { path = "../cultureops-mycology" }
 cultureops-core = { path = "../cultureops-core" }
+cultureops-sync-runtime = { path = "../cultureops-sync-runtime" }
 serde_json = "1"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 ureq = { version = "=2.12.1", default-features = false, features = ["tls"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["Headers", "Request", "RequestInit", "RequestMode", "Response", "Window"] }
+
+[dev-dependencies]
+cultureops-storage-sqlite = { path = "../cultureops-storage-sqlite" }

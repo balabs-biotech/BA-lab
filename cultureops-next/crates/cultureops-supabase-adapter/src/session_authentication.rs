@@ -60,7 +60,169 @@ pub struct SupabaseSessionAuthenticationAdapter<T> {
     publishable_key: String,
 }
 
+/// Non-blocking session validation for browser Fetch transports.
+pub struct SupabaseAsyncSessionAuthenticationAdapter<T> {
+    transport: T,
+    project_url: String,
+    publishable_key: String,
+}
+
+impl<T: crate::SupabaseAsyncRestTransport> SupabaseAsyncSessionAuthenticationAdapter<T> {
+    pub fn new(
+        transport: T,
+        project_url: impl Into<String>,
+        publishable_key: impl Into<String>,
+    ) -> Result<Self, SupabaseSessionAuthenticationError> {
+        let project_url = project_url.into().trim_end_matches('/').to_owned();
+        let publishable_key = publishable_key.into();
+        if !crate::is_valid_project_url(&project_url) || publishable_key.trim().is_empty() {
+            return Err(SupabaseSessionAuthenticationError::InvalidConfiguration);
+        }
+        Ok(Self {
+            transport,
+            project_url,
+            publishable_key,
+        })
+    }
+
+    async fn get(
+        &self,
+        url: &str,
+        token: &str,
+    ) -> Result<(u16, String), SupabaseSessionAuthenticationError> {
+        self.transport
+            .get_json(url, &self.publishable_key, token)
+            .await
+            .map_err(|error| SupabaseSessionAuthenticationError::Transport(error.to_string()))
+    }
+
+    /// Returns a session only after Supabase Auth and the caller's RLS membership
+    /// query have both validated. No caller-provided organization is trusted.
+    pub async fn authenticate_session(
+        &self,
+        credential: &SessionCredential,
+    ) -> Result<SupabaseAuthenticatedSession, SupabaseSessionAuthenticationError> {
+        let token = credential.expose_to_authenticator();
+        if token.trim().is_empty() {
+            return Err(SupabaseSessionAuthenticationError::MissingCredential);
+        }
+
+        let (status, body) = self
+            .get(&format!("{}/auth/v1/user", self.project_url), token)
+            .await?;
+        match status {
+            200 => {}
+            401 => return Err(SupabaseSessionAuthenticationError::InvalidSession),
+            403 => return Err(SupabaseSessionAuthenticationError::Forbidden),
+            other => return Err(SupabaseSessionAuthenticationError::UnexpectedStatus(other)),
+        }
+        let user: Value = serde_json::from_str(&body)
+            .map_err(|_| SupabaseSessionAuthenticationError::InvalidAuthResponse)?;
+        let user_id = user
+            .get("id")
+            .and_then(Value::as_str)
+            .filter(|value| is_uuid(value))
+            .ok_or(SupabaseSessionAuthenticationError::InvalidAuthResponse)?;
+
+        let membership_url = format!(
+            "{}/rest/v1/organization_members?select=organization_id&user_id=eq.{}&order=created_at.asc&limit=2",
+            self.project_url, user_id
+        );
+        let (status, body) = self.get(&membership_url, token).await?;
+        match status {
+            200 => {}
+            401 => return Err(SupabaseSessionAuthenticationError::InvalidSession),
+            403 => return Err(SupabaseSessionAuthenticationError::Forbidden),
+            other => return Err(SupabaseSessionAuthenticationError::UnexpectedStatus(other)),
+        }
+        let memberships: Value = serde_json::from_str(&body)
+            .map_err(|_| SupabaseSessionAuthenticationError::InvalidMembershipResponse)?;
+        let rows = memberships
+            .as_array()
+            .ok_or(SupabaseSessionAuthenticationError::InvalidMembershipResponse)?;
+        let organization_id = match rows.as_slice() {
+            [] => return Err(SupabaseSessionAuthenticationError::NoOrganizationMembership),
+            [row] => row
+                .get("organization_id")
+                .and_then(Value::as_str)
+                .filter(|value| is_uuid(value))
+                .ok_or(SupabaseSessionAuthenticationError::InvalidMembershipResponse)?,
+            _ => return Err(SupabaseSessionAuthenticationError::AmbiguousOrganizationMembership),
+        };
+
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let sequence = REQUEST_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+        let request_id = format!("supabase-{now}-{sequence}");
+        let context = ApplicationContext::new(
+            UserId::parse(user_id.to_owned())
+                .map_err(|_| SupabaseSessionAuthenticationError::InvalidAuthResponse)?,
+            OrganizationId::parse(organization_id.to_owned())
+                .map_err(|_| SupabaseSessionAuthenticationError::InvalidMembershipResponse)?,
+            RequestId::parse(request_id).expect("generated request identifier is non-empty"),
+        );
+        Ok(SupabaseAuthenticatedSession {
+            context,
+            access_token: token.to_owned(),
+        })
+    }
+}
+
+/// A session whose access token and application scope were validated together
+/// by Supabase Auth and the RLS-protected membership lookup.
+#[derive(Clone)]
+pub struct SupabaseAuthenticatedSession {
+    context: ApplicationContext,
+    access_token: String,
+}
+
+impl std::fmt::Debug for SupabaseAuthenticatedSession {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("SupabaseAuthenticatedSession")
+            .field("context", &self.context)
+            .field("access_token", &"[REDACTED]")
+            .finish()
+    }
+}
+
+impl SupabaseAuthenticatedSession {
+    pub fn context(&self) -> &ApplicationContext {
+        &self.context
+    }
+
+    pub(crate) fn access_token(&self) -> &str {
+        &self.access_token
+    }
+
+    #[cfg(test)]
+    pub(crate) fn from_verified_parts_for_test(
+        context: ApplicationContext,
+        access_token: impl Into<String>,
+    ) -> Self {
+        Self {
+            context,
+            access_token: access_token.into(),
+        }
+    }
+}
+
 impl<T: SupabaseRestTransport> SupabaseSessionAuthenticationAdapter<T> {
+    /// Returns a transport-ready session only after verifying this exact token
+    /// and deriving its user/organization context from Supabase.
+    pub fn authenticate_session(
+        &self,
+        credential: &cultureops_core::SessionCredential,
+    ) -> Result<SupabaseAuthenticatedSession, SupabaseSessionAuthenticationError> {
+        let context = <Self as SessionAuthenticationPort>::authenticate(self, credential)?;
+        Ok(SupabaseAuthenticatedSession {
+            context,
+            access_token: credential.expose_to_authenticator().to_owned(),
+        })
+    }
+
     pub fn new(
         transport: T,
         project_url: impl Into<String>,
@@ -215,6 +377,142 @@ mod tests {
     const USER: &str = "123e4567-e89b-12d3-a456-426614174000";
     const ORG: &str = "123e4567-e89b-12d3-a456-426614174001";
 
+    struct FakeAsyncTransport {
+        responses: RefCell<VecDeque<(u16, String)>>,
+        requests: RefCell<Vec<(String, String, String)>>,
+    }
+
+    impl FakeAsyncTransport {
+        fn new(responses: Vec<(u16, String)>) -> Self {
+            Self {
+                responses: RefCell::new(responses.into()),
+                requests: RefCell::new(Vec::new()),
+            }
+        }
+    }
+
+    impl crate::SupabaseAsyncRestTransport for FakeAsyncTransport {
+        type Error = &'static str;
+
+        async fn get_json(
+            &self,
+            url: &str,
+            key: &str,
+            token: &str,
+        ) -> Result<(u16, String), Self::Error> {
+            self.requests
+                .borrow_mut()
+                .push((url.to_owned(), key.to_owned(), token.to_owned()));
+            self.responses
+                .borrow_mut()
+                .pop_front()
+                .ok_or("unexpected request")
+        }
+    }
+
+    fn block_on_ready<F: std::future::Future>(future: F) -> F::Output {
+        use std::task::{Context, Poll, Waker};
+        let waker = Waker::noop();
+        let mut context = Context::from_waker(waker);
+        let mut future = std::pin::pin!(future);
+        match future.as_mut().poll(&mut context) {
+            Poll::Ready(output) => output,
+            Poll::Pending => panic!("fake transport unexpectedly yielded"),
+        }
+    }
+
+    #[test]
+    fn async_browser_authentication_derives_scope_before_returning_session() {
+        let transport = FakeAsyncTransport::new(vec![
+            (200, format!(r#"{{"id":"{USER}"}}"#)),
+            (200, format!(r#"[{{"organization_id":"{ORG}"}}]"#)),
+        ]);
+        let adapter = SupabaseAsyncSessionAuthenticationAdapter::new(
+            transport,
+            "https://project.supabase.co",
+            "publishable-key",
+        )
+        .unwrap();
+
+        let session = block_on_ready(
+            adapter.authenticate_session(&SessionCredential::new("browser-user-token")),
+        )
+        .unwrap();
+        assert_eq!(session.context().user_id().as_str(), USER);
+        assert_eq!(session.context().organization_id().as_str(), ORG);
+        assert_eq!(session.access_token(), "browser-user-token");
+        let requests = adapter.transport.requests.borrow();
+        assert_eq!(requests.len(), 2);
+        assert_eq!(requests[0].0, "https://project.supabase.co/auth/v1/user");
+        assert!(requests[1].0.contains(&format!("user_id=eq.{USER}")));
+        assert!(requests
+            .iter()
+            .all(|(_, key, token)| { key == "publishable-key" && token == "browser-user-token" }));
+    }
+
+    #[test]
+    fn async_browser_authentication_fails_closed_for_missing_or_ambiguous_membership() {
+        let no_membership = FakeAsyncTransport::new(vec![
+            (200, format!(r#"{{"id":"{USER}"}}"#)),
+            (200, "[]".to_owned()),
+        ]);
+        let adapter = SupabaseAsyncSessionAuthenticationAdapter::new(
+            no_membership,
+            "https://project.supabase.co",
+            "publishable-key",
+        )
+        .unwrap();
+        assert_eq!(
+            block_on_ready(
+                adapter.authenticate_session(&SessionCredential::new("browser-user-token")),
+            )
+            .unwrap_err(),
+            SupabaseSessionAuthenticationError::NoOrganizationMembership,
+        );
+
+        let ambiguous_membership = FakeAsyncTransport::new(vec![
+            (200, format!(r#"{{"id":"{USER}"}}"#)),
+            (
+                200,
+                format!(
+                    r#"[{{"organization_id":"{ORG}"}},{{"organization_id":"123e4567-e89b-12d3-a456-426614174002"}}]"#
+                ),
+            ),
+        ]);
+        let adapter = SupabaseAsyncSessionAuthenticationAdapter::new(
+            ambiguous_membership,
+            "https://project.supabase.co",
+            "publishable-key",
+        )
+        .unwrap();
+        assert_eq!(
+            block_on_ready(
+                adapter.authenticate_session(&SessionCredential::new("browser-user-token")),
+            )
+            .unwrap_err(),
+            SupabaseSessionAuthenticationError::AmbiguousOrganizationMembership,
+        );
+    }
+
+    #[test]
+    fn async_browser_authentication_rejects_invalid_session_before_membership_lookup() {
+        let transport = FakeAsyncTransport::new(vec![(401, "{}".to_owned())]);
+        let adapter = SupabaseAsyncSessionAuthenticationAdapter::new(
+            transport,
+            "https://project.supabase.co",
+            "publishable-key",
+        )
+        .unwrap();
+        assert_eq!(
+            block_on_ready(
+                adapter.authenticate_session(&SessionCredential::new("expired-browser-token")),
+            )
+            .unwrap_err(),
+            SupabaseSessionAuthenticationError::InvalidSession,
+        );
+        assert_eq!(adapter.transport.requests.borrow().len(), 1);
+    }
+
     #[test]
     fn derives_user_and_single_organization_from_verified_auth_and_rls_membership() {
         let transport = FakeTransport::new(vec![
@@ -247,6 +545,30 @@ mod tests {
             assert_eq!(key, "publishable-key");
             assert_eq!(token, "opaque-user-token");
         }
+    }
+
+    #[test]
+    fn authenticated_session_binds_the_verified_context_to_the_same_access_token() {
+        let transport = FakeTransport::new(vec![
+            (200, format!(r#"{{"id":"{USER}"}}"#)),
+            (200, format!(r#"[{{"organization_id":"{ORG}"}}]"#)),
+        ]);
+        let adapter = SupabaseSessionAuthenticationAdapter::new(
+            transport,
+            "https://project.supabase.co",
+            "publishable-key",
+        )
+        .unwrap();
+
+        let session = adapter
+            .authenticate_session(&SessionCredential::new("verified-user-token"))
+            .unwrap();
+        assert_eq!(session.context().user_id().as_str(), USER);
+        assert_eq!(session.context().organization_id().as_str(), ORG);
+        assert_eq!(session.access_token(), "verified-user-token");
+        let debug = format!("{session:?}");
+        assert!(debug.contains("[REDACTED]"));
+        assert!(!debug.contains("verified-user-token"));
     }
 
     #[test]

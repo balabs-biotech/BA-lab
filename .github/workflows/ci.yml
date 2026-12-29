@@ -33,6 +33,10 @@ jobs:
           workspaces: cultureops-next
       - name: Run all Rust workspace tests
         run: cargo test --workspace
+      - name: Install browser WebAssembly target
+        run: rustup target add wasm32-unknown-unknown
+      - name: Compile browser Supabase Fetch transport
+        run: cargo check -p cultureops-supabase-adapter --target wasm32-unknown-unknown
       - name: Check Rust formatting
         run: cargo fmt --all -- --check
       - name: Run Clippy with warnings denied
@@ -161,6 +165,8 @@ jobs:
           node --check batch-tracker/bal-json-import.js
           node scripts/test-auth-transition-workspace-lockdown.mjs
           node scripts/test-auth-init-tenant-revision-guards.mjs
+          node --test cultureops-next/scripts/test-mycology-browser-session.mjs
+          node --test cultureops-next/scripts/test-mycology-browser-privacy.mjs
           [ -f batch-tracker/index.html ] && echo "✓ batch-tracker/index.html exists" || exit 1
           [ -f batch-tracker/README.md ] && echo "✓ batch-tracker/README.md exists" || exit 1
           [ -f batch-tracker/supabase/README.md ] && echo "✓ batch-tracker/supabase/README.md exists" || exit 1

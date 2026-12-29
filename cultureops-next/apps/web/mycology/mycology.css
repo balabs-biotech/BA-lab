@@ -1,0 +1,16 @@
+.myco-auth,.myco-privacy{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.8fr);gap:20px;align-items:center;margin:0 0 22px;padding:20px;border:1px solid var(--line,rgba(190,170,130,.22));background:rgba(20,29,32,.72)}
+.myco-auth h2,.myco-privacy h2{margin:.35rem 0;font-size:clamp(1.25rem,2vw,1.7rem);font-weight:500}
+.myco-auth-message,.myco-auth-note,.myco-privacy p{color:var(--muted,#a9aaa5);font-size:.9rem;line-height:1.65}
+.myco-auth-message[data-state=authenticated]{color:var(--product-accent-strong,#c58a3e)}
+.myco-auth-form{display:block}
+.myco-auth-form fieldset{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;min-width:0;margin:0;padding:0;border:0}
+.myco-auth-form label{color:var(--muted,#a9aaa5);font-size:.78rem}
+.myco-auth-form input{width:100%;min-width:0;min-height:42px;padding:8px 10px;border:1px solid var(--line,rgba(190,170,130,.22));border-radius:0;background:#0e1719;color:var(--ivory,#eee9df);font:inherit}
+.myco-auth-form button,.myco-auth-identity button{grid-column:1/-1;min-height:42px;padding:8px 14px;border:1px solid rgba(197,138,62,.5);border-radius:0;background:rgba(197,138,62,.1);color:var(--ivory,#eee9df);font:inherit;cursor:pointer}
+.myco-auth-form button:disabled{opacity:.6;cursor:wait}
+.myco-auth-form[hidden],.myco-auth-identity[hidden]{display:none}
+.myco-auth-identity{display:flex;flex-direction:column;gap:12px;align-items:flex-start;color:var(--ivory,#eee9df);font-size:.9rem}
+.myco-auth-identity[hidden],.myco-auth-form[hidden]{display:none}
+.myco-privacy{grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);align-items:start}
+.myco-privacy p{margin:.35rem 0}
+@media(max-width:700px){.myco-auth,.myco-privacy{grid-template-columns:1fr}.myco-auth-form fieldset{grid-template-columns:1fr}.myco-auth-form button{grid-column:auto}}

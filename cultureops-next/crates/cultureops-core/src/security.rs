@@ -28,6 +28,7 @@ pub enum ProtectedResourceKind {
     Experiment,
     Inventory,
     ProductionOperation,
+    CultivationCycle,
     OrganizationSettings,
     SyncOperation,
 }
@@ -97,6 +98,60 @@ pub enum ApplicationPermission {
     ManageMembers,
     ManageOrganization,
     Synchronize,
+}
+
+/// Organization membership roles recognized by the shared authorization policy.
+///
+/// Unknown values must fail parsing rather than being treated as a member.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OrganizationRole {
+    Viewer,
+    Member,
+    Admin,
+    Owner,
+}
+
+impl OrganizationRole {
+    /// Parses the canonical role values stored in `organization_members.role`.
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "viewer" => Some(Self::Viewer),
+            "member" => Some(Self::Member),
+            "admin" => Some(Self::Admin),
+            "owner" => Some(Self::Owner),
+            _ => None,
+        }
+    }
+
+    /// Applies the current Supabase role ceiling to Mycology cultivation cycles.
+    ///
+    /// Read access is available to all four known roles. Cycle creation and
+    /// updates require a writer role. Other permissions are deliberately not
+    /// inferred from the broad tenant-write policy.
+    pub fn allows_cultivation_cycle(self, permission: ApplicationPermission) -> bool {
+        match permission {
+            ApplicationPermission::Read => true,
+            ApplicationPermission::Create | ApplicationPermission::Update => {
+                matches!(self, Self::Member | Self::Admin | Self::Owner)
+            }
+            ApplicationPermission::Delete
+            | ApplicationPermission::Export
+            | ApplicationPermission::ManageMembers
+            | ApplicationPermission::ManageOrganization
+            | ApplicationPermission::Synchronize => false,
+        }
+    }
+}
+
+/// Converts an untrusted database role string into an explicit role policy.
+/// Unknown, absent, or malformed roles return `None` and must fail closed.
+pub fn organization_role_allows_cultivation_cycle(
+    role: &str,
+    permission: ApplicationPermission,
+) -> bool {
+    OrganizationRole::parse(role)
+        .map(|parsed| parsed.allows_cultivation_cycle(permission))
+        .unwrap_or(false)
 }
 
 /// Reasons why an otherwise authenticated request is not authorized.
@@ -186,6 +241,76 @@ pub trait AuthorizationPort<T: ApplicationTransaction> {
         transaction: &mut T,
         request: &AuthorizationRequest,
     ) -> Result<AuthorizationDecision, Self::Error>;
+}
+
+/// Transaction-bound lookup of the caller's current organization role.
+///
+/// Implementations must resolve the role from authoritative membership data
+/// using the same transaction supplied to the authorization port. A role
+/// copied from a client session or an unrelated REST preflight is not valid.
+pub trait OrganizationRoleLookup<T: ApplicationTransaction> {
+    type Error;
+
+    fn organization_role(
+        &self,
+        transaction: &mut T,
+        context: &ApplicationContext,
+    ) -> Result<Option<String>, Self::Error>;
+}
+
+/// Applies the canonical organization-role policy to Mycology cultivation cycles.
+///
+/// This adapter deliberately supports only the cultivation-cycle resource.
+/// Other resource kinds are denied until they receive their own explicit policy.
+pub struct MycologyCultivationRoleAuthorization<L> {
+    role_lookup: L,
+}
+
+impl<L> MycologyCultivationRoleAuthorization<L> {
+    pub fn new(role_lookup: L) -> Self {
+        Self { role_lookup }
+    }
+
+    pub fn into_inner(self) -> L {
+        self.role_lookup
+    }
+}
+
+impl<T, L> AuthorizationPort<T> for MycologyCultivationRoleAuthorization<L>
+where
+    T: ApplicationTransaction,
+    L: OrganizationRoleLookup<T>,
+{
+    type Error = L::Error;
+
+    fn authorize(
+        &self,
+        transaction: &mut T,
+        request: &AuthorizationRequest,
+    ) -> Result<AuthorizationDecision, Self::Error> {
+        if request.target().kind() != ProtectedResourceKind::CultivationCycle {
+            return Ok(AuthorizationDecision::Denied(
+                AuthorizationDenialReason::PermissionMissing,
+            ));
+        }
+
+        let Some(role) = self
+            .role_lookup
+            .organization_role(transaction, request.context())?
+        else {
+            return Ok(AuthorizationDecision::Denied(
+                AuthorizationDenialReason::NotMember,
+            ));
+        };
+
+        if organization_role_allows_cultivation_cycle(&role, request.permission()) {
+            Ok(AuthorizationDecision::Allowed)
+        } else {
+            Ok(AuthorizationDecision::Denied(
+                AuthorizationDenialReason::PermissionMissing,
+            ))
+        }
+    }
 }
 
 /// Failure stages for one protected application operation.
@@ -283,6 +408,63 @@ mod tests {
     }
 
     #[test]
+    fn organization_roles_follow_the_supabase_cultivation_permission_matrix() {
+        let cases = [
+            ("viewer", true, false),
+            ("member", true, true),
+            ("admin", true, true),
+            ("owner", true, true),
+        ];
+
+        for (role, can_read, can_write) in cases {
+            assert_eq!(
+                organization_role_allows_cultivation_cycle(role, ApplicationPermission::Read),
+                can_read,
+                "unexpected read policy for {role}"
+            );
+            for permission in [ApplicationPermission::Create, ApplicationPermission::Update] {
+                assert_eq!(
+                    organization_role_allows_cultivation_cycle(role, permission),
+                    can_write,
+                    "unexpected write policy for {role} and {permission:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn unknown_or_missing_organization_roles_fail_closed() {
+        for role in ["", "Viewer", "administrator", "service_role", "unknown"] {
+            assert!(!organization_role_allows_cultivation_cycle(
+                role,
+                ApplicationPermission::Read
+            ));
+            assert!(!organization_role_allows_cultivation_cycle(
+                role,
+                ApplicationPermission::Create
+            ));
+        }
+    }
+
+    #[test]
+    fn tenant_writer_role_does_not_implicitly_grant_unmodeled_permissions() {
+        for role in ["member", "admin", "owner"] {
+            for permission in [
+                ApplicationPermission::Delete,
+                ApplicationPermission::Export,
+                ApplicationPermission::ManageMembers,
+                ApplicationPermission::ManageOrganization,
+                ApplicationPermission::Synchronize,
+            ] {
+                assert!(
+                    !organization_role_allows_cultivation_cycle(role, permission),
+                    "{role} must not receive implicit {permission:?} access"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn authorization_decision_exposes_fail_closed_outcome() {
         assert!(AuthorizationDecision::Allowed.is_allowed());
         assert!(!AuthorizationDecision::Denied(AuthorizationDenialReason::NotMember).is_allowed());
@@ -303,6 +485,155 @@ mod tests {
         assert_eq!(request.permission(), ApplicationPermission::Export);
         assert_eq!(request.target().identifier(), "measurement-42");
         assert_eq!(request.target().kind(), ProtectedResourceKind::Measurement);
+    }
+}
+
+#[cfg(test)]
+mod mycology_role_authorization_tests {
+    use super::*;
+    use crate::{ApplicationTransaction, OrganizationId, RequestId, UserId};
+
+    struct TestTransaction;
+
+    impl ApplicationTransaction for TestTransaction {
+        type Error = ();
+
+        fn commit(self) -> Result<(), Self::Error> {
+            Ok(())
+        }
+    }
+
+    struct TestRoleLookup {
+        role: Option<String>,
+        fail: bool,
+    }
+
+    impl OrganizationRoleLookup<TestTransaction> for TestRoleLookup {
+        type Error = &'static str;
+
+        fn organization_role(
+            &self,
+            _transaction: &mut TestTransaction,
+            _context: &ApplicationContext,
+        ) -> Result<Option<String>, Self::Error> {
+            if self.fail {
+                Err("membership lookup failed")
+            } else {
+                Ok(self.role.clone())
+            }
+        }
+    }
+
+    fn request(
+        kind: ProtectedResourceKind,
+        permission: ApplicationPermission,
+    ) -> AuthorizationRequest {
+        let context = ApplicationContext::new(
+            UserId::parse("role-user").unwrap(),
+            OrganizationId::parse("role-org").unwrap(),
+            RequestId::parse("role-request").unwrap(),
+        );
+        AuthorizationRequest::new(
+            context,
+            permission,
+            AuthorizationTarget::new(kind, "role-target").unwrap(),
+        )
+    }
+
+    fn authorize(
+        role: Option<&str>,
+        kind: ProtectedResourceKind,
+        permission: ApplicationPermission,
+    ) -> Result<AuthorizationDecision, &'static str> {
+        let adapter = MycologyCultivationRoleAuthorization::new(TestRoleLookup {
+            role: role.map(str::to_owned),
+            fail: false,
+        });
+        adapter.authorize(&mut TestTransaction, &request(kind, permission))
+    }
+
+    #[test]
+    fn role_authorization_allows_viewer_reads_but_denies_viewer_writes() {
+        assert_eq!(
+            authorize(
+                Some("viewer"),
+                ProtectedResourceKind::CultivationCycle,
+                ApplicationPermission::Read
+            ),
+            Ok(AuthorizationDecision::Allowed)
+        );
+        assert_eq!(
+            authorize(
+                Some("viewer"),
+                ProtectedResourceKind::CultivationCycle,
+                ApplicationPermission::Create
+            ),
+            Ok(AuthorizationDecision::Denied(
+                AuthorizationDenialReason::PermissionMissing
+            ))
+        );
+    }
+
+    #[test]
+    fn role_authorization_allows_member_writes_and_denies_unknown_roles() {
+        assert_eq!(
+            authorize(
+                Some("member"),
+                ProtectedResourceKind::CultivationCycle,
+                ApplicationPermission::Update
+            ),
+            Ok(AuthorizationDecision::Allowed)
+        );
+        assert_eq!(
+            authorize(
+                Some("unknown"),
+                ProtectedResourceKind::CultivationCycle,
+                ApplicationPermission::Read
+            ),
+            Ok(AuthorizationDecision::Denied(
+                AuthorizationDenialReason::PermissionMissing
+            ))
+        );
+    }
+
+    #[test]
+    fn missing_membership_and_unmodeled_resource_kinds_are_denied() {
+        assert_eq!(
+            authorize(
+                None,
+                ProtectedResourceKind::CultivationCycle,
+                ApplicationPermission::Read
+            ),
+            Ok(AuthorizationDecision::Denied(
+                AuthorizationDenialReason::NotMember
+            ))
+        );
+        assert_eq!(
+            authorize(
+                Some("owner"),
+                ProtectedResourceKind::Culture,
+                ApplicationPermission::Read
+            ),
+            Ok(AuthorizationDecision::Denied(
+                AuthorizationDenialReason::PermissionMissing
+            ))
+        );
+    }
+
+    #[test]
+    fn membership_lookup_errors_are_propagated_without_a_grant() {
+        let adapter = MycologyCultivationRoleAuthorization::new(TestRoleLookup {
+            role: Some("owner".to_owned()),
+            fail: true,
+        });
+        let result = adapter.authorize(
+            &mut TestTransaction,
+            &request(
+                ProtectedResourceKind::CultivationCycle,
+                ApplicationPermission::Create,
+            ),
+        );
+        assert_eq!(result, Err("membership lookup failed"));
     }
 }
 

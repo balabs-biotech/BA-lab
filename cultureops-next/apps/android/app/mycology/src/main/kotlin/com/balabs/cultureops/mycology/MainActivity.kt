@@ -1,8 +1,23 @@
 package com.balabs.cultureops.mycology
 
 import android.graphics.Color
+import android.os.Bundle
+import android.text.InputType
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.balabs.cultureops.shared.AndroidMycologySyncFactory
+import com.balabs.cultureops.shared.MycologySyncResult
+import com.balabs.cultureops.shared.PasswordSignInResult
 import com.balabs.cultureops.shared.ProductShellActivity
 import com.balabs.cultureops.shared.ProductSection
+import com.balabs.cultureops.shared.SessionOperationResult
+import com.balabs.cultureops.shared.SessionState
+import com.balabs.cultureops.shared.SupabasePasswordAuthClient
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 
 class MainActivity : ProductShellActivity() {
     override val productName = "CultureOps Mycology"
@@ -16,4 +31,186 @@ class MainActivity : ProductShellActivity() {
         ProductSection("Substrats", "Suivi des substrats et des matières utilisées."),
         ProductSection("Récoltes", "Enregistrement des récoltes et rendements."),
     )
+
+    private val worker = Executors.newSingleThreadExecutor()
+    private val callbackExecutor = Executor { command -> runOnUiThread(command) }
+    private var syncComponents: com.balabs.cultureops.shared.AndroidMycologySyncComponents? = null
+    private var statusView: TextView? = null
+    private var emailInput: EditText? = null
+    private var passwordInput: EditText? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val configured = BuildConfig.SUPABASE_URL.isNotBlank() &&
+            BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()
+        if (configured) {
+            MycologyPeriodicSyncScheduler.ensureScheduled(
+                applicationContext,
+                BuildConfig.SUPABASE_URL,
+                BuildConfig.SUPABASE_PUBLISHABLE_KEY,
+            )
+            syncComponents = AndroidMycologySyncFactory.create(
+                applicationContext,
+                BuildConfig.SUPABASE_URL,
+                BuildConfig.SUPABASE_PUBLISHABLE_KEY,
+                worker,
+                callbackExecutor,
+            )
+            syncComponents?.sessions?.restore { result ->
+                when (result) {
+                    is SessionOperationResult.Success -> showSessionState(result.state)
+                    is SessionOperationResult.Failure -> showStatus("Connexion indisponible : ${result.cause.message ?: "erreur"}")
+                }
+            }
+        }
+        returnHome()
+    }
+
+    override fun renderProductHome(container: LinearLayout): Boolean {
+        container.addView(label("BA LABS  /  MYCOLOGY", 12, Color.rgb(188, 163, 107)))
+        container.addView(label("CultureOps Mycology", 30, Color.rgb(238, 233, 223)))
+        container.addView(label("Souches · Cultures · Substrats · Récoltes", 14, Color.rgb(192, 193, 189)))
+        container.addView(label("SESSION & SYNCHRONISATION", 12, accentColor).apply {
+            setPadding(0, dp(28), 0, dp(8))
+        })
+
+        statusView = label(
+            if (BuildConfig.SUPABASE_URL.isBlank() || BuildConfig.SUPABASE_PUBLISHABLE_KEY.isBlank())
+                "Configuration Supabase absente. Définir SUPABASE_URL et SUPABASE_PUBLISHABLE_KEY au build."
+            else "Vérification de la session…",
+            14,
+            Color.rgb(192, 193, 189),
+        )
+        container.addView(statusView)
+
+        emailInput = EditText(this).apply {
+            hint = "Adresse e-mail"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            setSingleLine(true)
+            setTextColor(Color.rgb(238, 233, 223))
+            setHintTextColor(Color.rgb(140, 145, 148))
+        }
+        passwordInput = EditText(this).apply {
+            hint = "Mot de passe"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+            setTextColor(Color.rgb(238, 233, 223))
+            setHintTextColor(Color.rgb(140, 145, 148))
+        }
+        container.addView(emailInput, fieldParams())
+        container.addView(passwordInput, fieldParams())
+
+        container.addView(actionButton("Se connecter") { signIn() })
+        container.addView(actionButton("Synchroniser les opérations en attente") {
+            val sync = syncComponents?.sync
+            if (sync == null) {
+                showStatus("Synchronisation indisponible : configuration Supabase absente.")
+            } else {
+                showStatus("Synchronisation en cours…")
+                sync.runOnce { result ->
+                    showStatus(
+                        when (result) {
+                            is MycologySyncResult.Completed -> "Synchronisation : ${result.outcome}"
+                            is MycologySyncResult.Rejected -> "Synchronisation refusée : ${result.code}"
+                            MycologySyncResult.SessionUnavailable -> "Connecte-toi pour synchroniser."
+                            MycologySyncResult.ReauthenticationRequired -> "Session expirée. Reconnecte-toi."
+                            MycologySyncResult.Offline -> "Réseau indisponible. Les opérations restent locales."
+                            is MycologySyncResult.Failure -> "Erreur de synchronisation : ${result.cause.message ?: "erreur"}"
+                        },
+                    )
+                }
+            }
+        })
+        container.addView(actionButton("Se déconnecter") {
+            syncComponents?.sessions?.logout { result ->
+                when (result) {
+                    is SessionOperationResult.Success -> showSessionState(result.state)
+                    is SessionOperationResult.Failure -> showStatus("Déconnexion impossible.")
+                }
+            } ?: showStatus("Aucune session active.")
+        })
+        container.addView(label("ESPACES MÉTIER", 12, accentColor).apply {
+            setPadding(0, dp(28), 0, dp(8))
+        })
+        sections.forEachIndexed { index, section ->
+            container.addView(actionButton(section.title) { openSection(index) })
+        }
+        return true
+    }
+
+    private fun signIn() {
+        val url = BuildConfig.SUPABASE_URL
+        val key = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+        val sessions = syncComponents?.sessions
+        val email = emailInput?.text?.toString().orEmpty().trim()
+        val password = passwordInput?.text?.toString().orEmpty()
+        if (url.isBlank() || key.isBlank() || sessions == null) {
+            showStatus("Configuration Supabase absente.")
+            return
+        }
+        if (email.isBlank() || password.isBlank()) {
+            showStatus("Renseigne ton e-mail et ton mot de passe.")
+            return
+        }
+        showStatus("Authentification en cours…")
+        worker.execute {
+            val result = SupabasePasswordAuthClient(url, key).signIn(email, password)
+            runOnUiThread {
+                when (result) {
+                    is PasswordSignInResult.Success -> sessions.establish(result.tokens) { sessionResult ->
+                        when (sessionResult) {
+                            is SessionOperationResult.Success -> showSessionState(sessionResult.state)
+                            is SessionOperationResult.Failure -> showStatus("Validation de session impossible.")
+                        }
+                    }
+                    PasswordSignInResult.Rejected -> showStatus("Identifiants refusés ou compte sans organisation autorisée.")
+                    PasswordSignInResult.NetworkFailure -> showStatus("Réseau indisponible. Réessaie lorsque la connexion revient.")
+                }
+            }
+        }
+        passwordInput?.text?.clear()
+    }
+
+    private fun showSessionState(state: SessionState) {
+        showStatus(
+            when (state) {
+                is SessionState.Authenticated -> "Connecté · organisation ${state.organizationId}"
+                SessionState.SignedOut -> "Déconnecté."
+                SessionState.Offline -> "Hors ligne. Les données locales restent accessibles."
+                SessionState.ReauthenticationRequired -> "Authentification requise. Reconnecte-toi."
+            },
+        )
+    }
+
+    private fun showStatus(message: String) {
+        statusView?.text = message
+    }
+
+    private fun label(value: String, size: Int, color: Int) = TextView(this).apply {
+        text = value
+        textSize = size.toFloat()
+        setTextColor(color)
+        setPadding(0, dp(8), 0, dp(8))
+    }
+
+    private fun actionButton(value: String, action: () -> Unit) = Button(this).apply {
+        text = value
+        isAllCaps = false
+        setTextColor(Color.rgb(238, 233, 223))
+        setBackgroundColor(Color.rgb(35, 42, 52))
+        setOnClickListener { action() }
+    }
+
+    private fun fieldParams() = LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+    ).apply { topMargin = dp(8) }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    override fun onDestroy() {
+        worker.shutdown()
+        super.onDestroy()
+    }
 }

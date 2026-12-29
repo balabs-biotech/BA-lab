@@ -1,9 +1,16 @@
 //! Infrastructure adapters for existing Supabase Edge Functions.
 
 mod environmental_observation_reader;
+mod mycology_cultivation_rpc;
 mod nasa_power_edge_function;
 mod nasa_power_gateway;
 mod session_authentication;
+
+#[cfg(target_arch = "wasm32")]
+mod fetch_transport;
+
+#[cfg(target_arch = "wasm32")]
+pub use fetch_transport::FetchSupabaseRpcTransport;
 
 pub use nasa_power_edge_function::{
     NasaPowerEdgeFunctionClient, NasaPowerEdgeFunctionError, NasaPowerRefreshReceipt,
@@ -14,6 +21,7 @@ pub use nasa_power_edge_function::{
 pub use nasa_power_edge_function::UreqSupabaseEdgeFunctionTransport;
 
 pub use session_authentication::{
+    SupabaseAsyncSessionAuthenticationAdapter, SupabaseAuthenticatedSession,
     SupabaseSessionAuthenticationAdapter, SupabaseSessionAuthenticationError,
 };
 
@@ -25,6 +33,36 @@ pub use environmental_observation_reader::{
     SupabaseEnvironmentalObservationReader, SupabaseEnvironmentalObservationRow,
     SupabaseEnvironmentalReadError,
 };
+
+/// Injectable authenticated PostgREST RPC boundary.
+/// Native callers use the bounded-timeout ureq adapter from a background
+/// executor. Browser callers use FetchSupabaseRpcTransport and the browser
+/// Fetch API; both preserve the same request and response contract.
+#[allow(async_fn_in_trait)]
+pub trait SupabaseRpcTransport {
+    type Error: std::fmt::Display;
+
+    async fn post_json(
+        &self,
+        url: &str,
+        publishable_key: &str,
+        access_token: &str,
+        body: &str,
+    ) -> Result<(u16, String), Self::Error>;
+}
+
+/// Browser-compatible asynchronous authenticated PostgREST GET boundary.
+#[allow(async_fn_in_trait)]
+pub trait SupabaseAsyncRestTransport {
+    type Error: std::fmt::Display;
+
+    async fn get_json(
+        &self,
+        url: &str,
+        publishable_key: &str,
+        access_token: &str,
+    ) -> Result<(u16, String), Self::Error>;
+}
 
 /// Injectable authenticated PostgREST GET boundary.
 pub trait SupabaseRestTransport {
@@ -66,6 +104,15 @@ fn valid_project_host(host: &str) -> bool {
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'.' || byte == b'-')
 }
+
+pub use mycology_cultivation_rpc::{
+    prepare_mycology_cultivation_envelope, run_one_mycology_cultivation_sync_worker,
+    MycologyCultivationEnvelopePreparationError, MycologyCultivationRpcError,
+    MycologyCultivationRpcTransport, MycologyCultivationWorkerError,
+};
+
+#[cfg(not(target_arch = "wasm32"))]
+pub use mycology_cultivation_rpc::UreqSupabaseRpcTransport;
 
 #[cfg(test)]
 mod project_url_tests {
