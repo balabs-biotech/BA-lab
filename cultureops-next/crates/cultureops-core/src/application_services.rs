@@ -909,3 +909,62 @@ mod mycology_cultivation_service_tests {
         assert_eq!(commits.load(Ordering::SeqCst), 0);
     }
 }
+
+
+/// Reads one cultivation cycle only after an explicit organization-scoped
+/// authorization check. The read and authorization share one transaction.
+#[allow(clippy::type_complexity)]
+pub fn get_mycology_cultivation_cycle<U, A, P>(
+    unit_of_work: &U,
+    authorization: &A,
+    persistence: &P,
+    context: &ApplicationContext,
+    cycle_id: cultureops_mycology::CultivationCycleId,
+) -> Result<
+    cultureops_mycology::CultivationCycle,
+    MycologyCultivationServiceError<U::Error, A::Error, P::Error>,
+>
+where
+    U: ApplicationUnitOfWork,
+    A: crate::AuthorizationPort<U::Transaction>,
+    P: crate::MycologyCultivationRegisterPort<U::Transaction>,
+{
+    let target = crate::AuthorizationTarget::new(
+        crate::ProtectedResourceKind::CultivationCycle,
+        cycle_id.as_str(),
+    )
+    .map_err(MycologyCultivationServiceError::InvalidTarget)?;
+    let context = context.clone();
+
+    match crate::execute_authorized(
+        unit_of_work,
+        authorization,
+        &context,
+        ApplicationPermission::Read,
+        target,
+        |transaction| {
+            let register = persistence
+                .load_cultivation_register(transaction, &context)
+                .map_err(MycologyCultivationServiceError::Persistence)?;
+            register
+                .cycle(&cycle_id)
+                .cloned()
+                .map_err(MycologyCultivationServiceError::Register)
+        },
+    ) {
+        Ok(cycle) => Ok(cycle),
+        Err(crate::ProtectedExecutionError::BeginTransaction(error)) => {
+            Err(MycologyCultivationServiceError::Begin(error))
+        }
+        Err(crate::ProtectedExecutionError::AuthorizationService(error)) => {
+            Err(MycologyCultivationServiceError::AuthorizationService(error))
+        }
+        Err(crate::ProtectedExecutionError::AccessDenied(reason)) => {
+            Err(MycologyCultivationServiceError::Authorization(reason))
+        }
+        Err(crate::ProtectedExecutionError::Operation(error)) => Err(error),
+        Err(crate::ProtectedExecutionError::Commit(error)) => {
+            Err(MycologyCultivationServiceError::Commit(error))
+        }
+    }
+}
