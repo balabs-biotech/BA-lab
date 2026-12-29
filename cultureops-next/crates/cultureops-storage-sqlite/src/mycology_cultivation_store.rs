@@ -193,7 +193,7 @@ fn enqueue_new_cultivation_events(
                     .map_err(|_| SqliteStorageError::InvalidStoredCultivationRegister)?,
                 scope.clone(),
                 cultureops_core::MycologyCultivationSyncPayload::new(
-                    cycle.id().clone(),
+                    cycle,
                     event.clone(),
                 ),
             )
