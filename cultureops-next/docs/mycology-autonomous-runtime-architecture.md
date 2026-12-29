@@ -57,6 +57,21 @@ Treat NASA POWER, Sentinel-2, and future environmental providers as a distinct d
 
 A satellite-derived or regional weather estimate must never be presented as a direct indoor laboratory measurement. Labo alerts must distinguish forecast/remote estimate from local sensor readings and manual measurements.
 
+## Additional call-site findings (Android and product bridge)
+
+The Android shell confirms that the coupling is not only inside Rust:
+
+- Mycology, Laboratory, and GreenTech all depend on the Android `:shared-shell` module.
+- `:shared-shell` contains generic product-shell/session UI as well as Mycology-specific `AndroidMycologySyncFactory`, `MycologySyncRunner`, and `NativeProductBridge`.
+- `NativeProductBridge` loads `cultureops_product_bridge` and exposes both generic product-profile/session functions and the Mycology-only `nativeRunMycologySyncOnce`.
+- Mycology's `MainActivity` composes the Mycology worker from `:shared-shell`.
+- Laboratory's current `MainActivity` only renders the generic product shell; its Gradle module nevertheless includes the entire `:shared-shell` module.
+- GreenTech also depends on `:shared-shell`; it has its own Kotlin environmental readers and is explicitly excluded from this workstream.
+
+This means the efficient Android split is not to duplicate all shared code. Keep genuinely neutral product-shell and session primitives shared, but move the Mycology worker/factory and Mycology-specific JNI entry point into a Mycology-owned Android/Rust boundary. Laboratory should not load or package a native library merely because it contains Mycology synchronization symbols.
+
+The product-profile and capability ABI can remain stable while this split is made. First verify actual JNI exports, Gradle native packaging, and all call sites; then extract behind characterization tests.
+
 ## Migration sequence
 
 1. **Characterize and protect:** record current Mycology behavior and tests; identify every production caller of the product bridge and sync runtime.
