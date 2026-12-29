@@ -7,6 +7,7 @@
 .myco-auth-form input{width:100%;min-width:0;min-height:42px;padding:8px 10px;border:1px solid var(--line,rgba(190,170,130,.22));border-radius:0;background:#0e1719;color:var(--ivory,#eee9df);font:inherit}
 .myco-auth-form button,.myco-auth-identity button{grid-column:1/-1;min-height:42px;padding:8px 14px;border:1px solid rgba(197,138,62,.5);border-radius:0;background:rgba(197,138,62,.1);color:var(--ivory,#eee9df);font:inherit;cursor:pointer}
 .myco-auth-form button:disabled{opacity:.6;cursor:wait}
+.myco-auth-form[hidden],.myco-auth-identity[hidden]{display:none}
 .myco-auth-identity{display:flex;flex-direction:column;gap:12px;align-items:flex-start;color:var(--ivory,#eee9df);font-size:.9rem}
 .myco-auth-identity[hidden],.myco-auth-form[hidden]{display:none}
 .myco-privacy{grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);align-items:start}
