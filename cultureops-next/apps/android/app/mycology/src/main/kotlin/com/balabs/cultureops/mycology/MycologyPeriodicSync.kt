@@ -9,8 +9,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import com.balabs.cultureops.shared.AndroidMycologySyncFactory
-import com.balabs.cultureops.shared.MycologySyncResult
 import com.balabs.cultureops.shared.SessionOperationResult
 import com.balabs.cultureops.shared.SessionState
 import java.util.concurrent.CountDownLatch
