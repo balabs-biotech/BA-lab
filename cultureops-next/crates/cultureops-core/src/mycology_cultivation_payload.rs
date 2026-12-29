@@ -89,7 +89,7 @@ mod tests {
         CultivationCycle::start(
             CultivationCycleId::parse("cycle-1").unwrap(),
             CultureId::parse("culture-1").unwrap(),
-            MaterialReference::parse("substrate-1").unwrap(),
+            MaterialReference::new("substrate-1").unwrap(),
             CultivationEventId::parse("event-0").unwrap(),
             100,
         ).unwrap()
