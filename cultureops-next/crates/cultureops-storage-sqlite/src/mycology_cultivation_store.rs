@@ -256,7 +256,8 @@ mod tests {
     fn enqueue_payload_mismatch_rolls_back_the_register_write() {
         use crate::SqliteLocalStore;
         use cultureops_core::{
-            ApplicationContext, ApplicationTransaction, LocalStorageScope, OfflineSyncQueuePort,
+            ApplicationContext, ApplicationTransaction, ApplicationUnitOfWork,
+            LocalStorageScope, MycologyCultivationRegisterPort, OfflineSyncQueuePort,
             OrganizationId, RequestId, SyncOperation, SyncOperationId, UserId,
         };
 
