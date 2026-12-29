@@ -18,7 +18,7 @@ sealed interface SessionOperationResult {
  * Keeps synchronous HTTP, Keystore and JNI work off the Android main thread.
  * The caller supplies a worker executor and an executor appropriate for UI callbacks.
  */
-class SupabaseSessionOperationRunner internal constructor(
+class SupabaseSessionOperationRunner(
     private val coordinator: SupabaseSessionCoordinator,
     private val worker: Executor,
     private val callbackExecutor: Executor,
