@@ -30,7 +30,7 @@ impl SupabaseRpcTransport for FetchSupabaseRpcTransport {
             );
         }
 
-        let mut init = RequestInit::new();
+        let init = RequestInit::new();
         init.set_method("POST");
         init.set_mode(RequestMode::Cors);
         init.set_body(&JsValue::from_str(body));
