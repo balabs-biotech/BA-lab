@@ -491,6 +491,155 @@ mod tests {
 }
 
 #[cfg(test)]
+mod mycology_role_authorization_tests {
+    use super::*;
+    use crate::{ApplicationTransaction, OrganizationId, RequestId, UserId};
+
+    struct TestTransaction;
+
+    impl ApplicationTransaction for TestTransaction {
+        type Error = ();
+
+        fn commit(self) -> Result<(), Self::Error> {
+            Ok(())
+        }
+    }
+
+    struct TestRoleLookup {
+        role: Option<String>,
+        fail: bool,
+    }
+
+    impl OrganizationRoleLookup<TestTransaction> for TestRoleLookup {
+        type Error = &'static str;
+
+        fn organization_role(
+            &self,
+            _transaction: &mut TestTransaction,
+            _context: &ApplicationContext,
+        ) -> Result<Option<String>, Self::Error> {
+            if self.fail {
+                Err("membership lookup failed")
+            } else {
+                Ok(self.role.clone())
+            }
+        }
+    }
+
+    fn request(
+        kind: ProtectedResourceKind,
+        permission: ApplicationPermission,
+    ) -> AuthorizationRequest {
+        let context = ApplicationContext::new(
+            UserId::parse("role-user").unwrap(),
+            OrganizationId::parse("role-org").unwrap(),
+            RequestId::parse("role-request").unwrap(),
+        );
+        AuthorizationRequest::new(
+            context,
+            permission,
+            AuthorizationTarget::new(kind, "role-target").unwrap(),
+        )
+    }
+
+    fn authorize(
+        role: Option<&str>,
+        kind: ProtectedResourceKind,
+        permission: ApplicationPermission,
+    ) -> Result<AuthorizationDecision, &'static str> {
+        let adapter = MycologyCultivationRoleAuthorization::new(TestRoleLookup {
+            role: role.map(str::to_owned),
+            fail: false,
+        });
+        adapter.authorize(&mut TestTransaction, &request(kind, permission))
+    }
+
+    #[test]
+    fn role_authorization_allows_viewer_reads_but_denies_viewer_writes() {
+        assert_eq!(
+            authorize(
+                Some("viewer"),
+                ProtectedResourceKind::CultivationCycle,
+                ApplicationPermission::Read
+            ),
+            Ok(AuthorizationDecision::Allowed)
+        );
+        assert_eq!(
+            authorize(
+                Some("viewer"),
+                ProtectedResourceKind::CultivationCycle,
+                ApplicationPermission::Create
+            ),
+            Ok(AuthorizationDecision::Denied(
+                AuthorizationDenialReason::PermissionMissing
+            ))
+        );
+    }
+
+    #[test]
+    fn role_authorization_allows_member_writes_and_denies_unknown_roles() {
+        assert_eq!(
+            authorize(
+                Some("member"),
+                ProtectedResourceKind::CultivationCycle,
+                ApplicationPermission::Update
+            ),
+            Ok(AuthorizationDecision::Allowed)
+        );
+        assert_eq!(
+            authorize(
+                Some("unknown"),
+                ProtectedResourceKind::CultivationCycle,
+                ApplicationPermission::Read
+            ),
+            Ok(AuthorizationDecision::Denied(
+                AuthorizationDenialReason::PermissionMissing
+            ))
+        );
+    }
+
+    #[test]
+    fn missing_membership_and_unmodeled_resource_kinds_are_denied() {
+        assert_eq!(
+            authorize(
+                None,
+                ProtectedResourceKind::CultivationCycle,
+                ApplicationPermission::Read
+            ),
+            Ok(AuthorizationDecision::Denied(
+                AuthorizationDenialReason::NotMember
+            ))
+        );
+        assert_eq!(
+            authorize(
+                Some("owner"),
+                ProtectedResourceKind::Culture,
+                ApplicationPermission::Read
+            ),
+            Ok(AuthorizationDecision::Denied(
+                AuthorizationDenialReason::PermissionMissing
+            ))
+        );
+    }
+
+    #[test]
+    fn membership_lookup_errors_are_propagated_without_a_grant() {
+        let adapter = MycologyCultivationRoleAuthorization::new(TestRoleLookup {
+            role: Some("owner".to_owned()),
+            fail: true,
+        });
+        let result = adapter.authorize(
+            &mut TestTransaction,
+            &request(
+                ProtectedResourceKind::CultivationCycle,
+                ApplicationPermission::Create,
+            ),
+        );
+        assert_eq!(result, Err("membership lookup failed"));
+    }
+}
+
+#[cfg(test)]
 mod protected_execution_tests {
     use super::*;
     use crate::{ApplicationTransaction, ApplicationUnitOfWork, OrganizationId, RequestId, UserId};
