@@ -60,6 +60,110 @@ pub struct SupabaseSessionAuthenticationAdapter<T> {
     publishable_key: String,
 }
 
+/// Non-blocking session validation for browser Fetch transports.
+pub struct SupabaseAsyncSessionAuthenticationAdapter<T> {
+    transport: T,
+    project_url: String,
+    publishable_key: String,
+}
+
+impl<T: crate::SupabaseAsyncRestTransport> SupabaseAsyncSessionAuthenticationAdapter<T> {
+    pub fn new(
+        transport: T,
+        project_url: impl Into<String>,
+        publishable_key: impl Into<String>,
+    ) -> Result<Self, SupabaseSessionAuthenticationError> {
+        let project_url = project_url.into().trim_end_matches('/').to_owned();
+        let publishable_key = publishable_key.into();
+        if !crate::is_valid_project_url(&project_url) || publishable_key.trim().is_empty() {
+            return Err(SupabaseSessionAuthenticationError::InvalidConfiguration);
+        }
+        Ok(Self { transport, project_url, publishable_key })
+    }
+
+    async fn get(
+        &self,
+        url: &str,
+        token: &str,
+    ) -> Result<(u16, String), SupabaseSessionAuthenticationError> {
+        self.transport
+            .get_json(url, &self.publishable_key, token)
+            .await
+            .map_err(|error| SupabaseSessionAuthenticationError::Transport(error.to_string()))
+    }
+
+    /// Returns a session only after Supabase Auth and the caller's RLS membership
+    /// query have both validated. No caller-provided organization is trusted.
+    pub async fn authenticate_session(
+        &self,
+        credential: &SessionCredential,
+    ) -> Result<SupabaseAuthenticatedSession, SupabaseSessionAuthenticationError> {
+        let token = credential.expose_to_authenticator();
+        if token.trim().is_empty() {
+            return Err(SupabaseSessionAuthenticationError::MissingCredential);
+        }
+
+        let (status, body) = self.get(&format!("{}/auth/v1/user", self.project_url), token).await?;
+        match status {
+            200 => {}
+            401 => return Err(SupabaseSessionAuthenticationError::InvalidSession),
+            403 => return Err(SupabaseSessionAuthenticationError::Forbidden),
+            other => return Err(SupabaseSessionAuthenticationError::UnexpectedStatus(other)),
+        }
+        let user: Value = serde_json::from_str(&body)
+            .map_err(|_| SupabaseSessionAuthenticationError::InvalidAuthResponse)?;
+        let user_id = user
+            .get("id")
+            .and_then(Value::as_str)
+            .filter(|value| is_uuid(value))
+            .ok_or(SupabaseSessionAuthenticationError::InvalidAuthResponse)?;
+
+        let membership_url = format!(
+            "{}/rest/v1/organization_members?select=organization_id&user_id=eq.{}&order=created_at.asc&limit=2",
+            self.project_url, user_id
+        );
+        let (status, body) = self.get(&membership_url, token).await?;
+        match status {
+            200 => {}
+            401 => return Err(SupabaseSessionAuthenticationError::InvalidSession),
+            403 => return Err(SupabaseSessionAuthenticationError::Forbidden),
+            other => return Err(SupabaseSessionAuthenticationError::UnexpectedStatus(other)),
+        }
+        let memberships: Value = serde_json::from_str(&body)
+            .map_err(|_| SupabaseSessionAuthenticationError::InvalidMembershipResponse)?;
+        let rows = memberships
+            .as_array()
+            .ok_or(SupabaseSessionAuthenticationError::InvalidMembershipResponse)?;
+        let organization_id = match rows.as_slice() {
+            [] => return Err(SupabaseSessionAuthenticationError::NoOrganizationMembership),
+            [row] => row
+                .get("organization_id")
+                .and_then(Value::as_str)
+                .filter(|value| is_uuid(value))
+                .ok_or(SupabaseSessionAuthenticationError::InvalidMembershipResponse)?,
+            _ => return Err(SupabaseSessionAuthenticationError::AmbiguousOrganizationMembership),
+        };
+
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let sequence = REQUEST_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+        let request_id = format!("supabase-{now}-{sequence}");
+        let context = ApplicationContext::new(
+            UserId::parse(user_id.to_owned())
+                .map_err(|_| SupabaseSessionAuthenticationError::InvalidAuthResponse)?,
+            OrganizationId::parse(organization_id.to_owned())
+                .map_err(|_| SupabaseSessionAuthenticationError::InvalidMembershipResponse)?,
+            RequestId::parse(request_id).expect("generated request identifier is non-empty"),
+        );
+        Ok(SupabaseAuthenticatedSession {
+            context,
+            access_token: token.to_owned(),
+        })
+    }
+}
+
 /// A session whose access token and application scope were validated together
 /// by Supabase Auth and the RLS-protected membership lookup.
 #[derive(Clone)]
