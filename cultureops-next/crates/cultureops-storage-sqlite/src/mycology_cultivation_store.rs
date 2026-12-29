@@ -122,7 +122,9 @@ impl SqliteTransaction {
     }
 }
 
-impl cultureops_core::MycologyCultivationRegisterPort<SqliteTransaction> for crate::SqliteLocalStore {
+impl cultureops_core::MycologyCultivationRegisterPort<SqliteTransaction>
+    for crate::SqliteLocalStore
+{
     type Error = SqliteStorageError;
 
     fn load_cultivation_register(
@@ -218,16 +220,23 @@ mod tests {
             RequestId::parse("port-request").unwrap(),
         );
         let mut register = CultivationRegister::new();
-        register.register(CultivationCycle::start(
-            CultivationCycleId::parse("CYC-PORT").unwrap(),
-            CultureId::parse("CUL-PORT").unwrap(),
-            MaterialReference::new("MAT-PORT").unwrap(),
-            CultivationEventId::parse("EVT-PORT").unwrap(),
-            10,
-        ).unwrap()).unwrap();
+        register
+            .register(
+                CultivationCycle::start(
+                    CultivationCycleId::parse("CYC-PORT").unwrap(),
+                    CultureId::parse("CUL-PORT").unwrap(),
+                    MaterialReference::new("MAT-PORT").unwrap(),
+                    CultivationEventId::parse("EVT-PORT").unwrap(),
+                    10,
+                )
+                .unwrap(),
+            )
+            .unwrap();
 
         let mut transaction = store.begin(&context).unwrap();
-        store.save_cultivation_register(&mut transaction, &context, &register).unwrap();
+        store
+            .save_cultivation_register(&mut transaction, &context, &register)
+            .unwrap();
         ApplicationTransaction::commit(transaction).unwrap();
 
         let mut read = store.begin(&context).unwrap();
@@ -259,11 +268,13 @@ mod tests {
                 .as_nanos()
         ));
         let store = SqliteLocalStore::open(&path).unwrap();
-        let context = |user: &str| ApplicationContext::new(
-            UserId::parse(user).unwrap(),
-            OrganizationId::parse("port-org").unwrap(),
-            RequestId::parse("port-request").unwrap(),
-        );
+        let context = |user: &str| {
+            ApplicationContext::new(
+                UserId::parse(user).unwrap(),
+                OrganizationId::parse("port-org").unwrap(),
+                RequestId::parse("port-request").unwrap(),
+            )
+        };
         let owner = context("owner-user");
         let foreign = context("foreign-user");
         let mut transaction = store.begin(&owner).unwrap();
@@ -275,7 +286,11 @@ mod tests {
         drop(transaction);
 
         let mut verify = store.begin(&owner).unwrap();
-        assert!(store.load_cultivation_register(&mut verify, &owner).unwrap().cycles().is_empty());
+        assert!(store
+            .load_cultivation_register(&mut verify, &owner)
+            .unwrap()
+            .cycles()
+            .is_empty());
         ApplicationTransaction::commit(verify).unwrap();
 
         drop(store);
