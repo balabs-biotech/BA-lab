@@ -32,6 +32,7 @@ pub enum MycologyCultivationRpcError {
     ScopeMismatch,
     UnsupportedEnvelope,
     MissingExpectedRevision,
+    RevisionOutOfRange,
     InvalidPayload,
     Transport(String),
     InvalidResponse,
@@ -44,6 +45,7 @@ impl fmt::Display for MycologyCultivationRpcError {
             Self::ScopeMismatch => f.write_str("RPC context and envelope organization do not match"),
             Self::UnsupportedEnvelope => f.write_str("unsupported Mycology sync envelope"),
             Self::MissingExpectedRevision => f.write_str("Mycology RPC requires a pinned expected revision"),
+            Self::RevisionOutOfRange => f.write_str("Mycology expected revision exceeds the PostgreSQL integer range"),
             Self::InvalidPayload => f.write_str("canonical Mycology payload is not valid UTF-8 JSON"),
             Self::Transport(error) => write!(f, "Supabase Mycology RPC transport failed: {error}"),
             Self::InvalidResponse => f.write_str("Supabase Mycology RPC returned an invalid response"),
@@ -256,6 +258,8 @@ impl<T: SupabaseRpcTransport> MycologyCultivationRpcTransport<T> {
         let expected_revision = envelope
             .expected_revision()
             .ok_or(MycologyCultivationRpcError::MissingExpectedRevision)?;
+        let expected_revision = i32::try_from(expected_revision)
+            .map_err(|_| MycologyCultivationRpcError::RevisionOutOfRange)?;
         let canonical_payload = std::str::from_utf8(envelope.canonical_payload_bytes())
             .map_err(|_| MycologyCultivationRpcError::InvalidPayload)?;
         let payload: Value = serde_json::from_str(canonical_payload)
