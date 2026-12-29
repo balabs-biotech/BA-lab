@@ -28,6 +28,7 @@ pub enum ProtectedResourceKind {
     Experiment,
     Inventory,
     ProductionOperation,
+    CultivationCycle,
     OrganizationSettings,
     SyncOperation,
 }
