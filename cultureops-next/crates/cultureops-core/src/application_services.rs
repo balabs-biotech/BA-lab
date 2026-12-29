@@ -822,6 +822,28 @@ mod mycology_cultivation_service_tests {
         ).unwrap()
     }
 
+
+    #[test]
+    fn application_handler_uses_the_verified_request_context() {
+        let commits = Arc::new(AtomicUsize::new(0));
+        let service = MycologyCultivationApplicationService::new(
+            TestUnitOfWork(Arc::clone(&commits)),
+            TestAuthorization(AuthorizationDecision::Allowed),
+            TestPersistence::default(),
+        );
+        let request_context = context();
+        let result = crate::ApplicationHandler::handle(
+            &service,
+            crate::ApplicationRequest::new(
+                request_context,
+                MycologyCultivationCommand::Register(cycle()),
+            ),
+        );
+
+        assert!(result.is_ok());
+        assert_eq!(commits.load(Ordering::SeqCst), 1);
+    }
+
     #[test]
     fn authorized_commands_create_fruiting_and_record_sequential_harvests() {
         let commits = Arc::new(AtomicUsize::new(0));
@@ -911,6 +933,61 @@ mod mycology_cultivation_service_tests {
     }
 }
 
+
+/// Ready-to-compose Mycology command handler. The host supplies the transaction,
+/// authorization and persistence adapters; this service never invents grants.
+pub struct MycologyCultivationApplicationService<U, A, P> {
+    unit_of_work: U,
+    authorization: A,
+    persistence: P,
+}
+
+impl<U, A, P> MycologyCultivationApplicationService<U, A, P> {
+    pub fn new(unit_of_work: U, authorization: A, persistence: P) -> Self {
+        Self {
+            unit_of_work,
+            authorization,
+            persistence,
+        }
+    }
+
+    pub fn unit_of_work(&self) -> &U {
+        &self.unit_of_work
+    }
+
+    pub fn authorization(&self) -> &A {
+        &self.authorization
+    }
+
+    pub fn persistence(&self) -> &P {
+        &self.persistence
+    }
+}
+
+impl<U, A, P> crate::ApplicationHandler<MycologyCultivationCommand>
+    for MycologyCultivationApplicationService<U, A, P>
+where
+    U: ApplicationUnitOfWork,
+    A: crate::AuthorizationPort<U::Transaction>,
+    P: crate::MycologyCultivationRegisterPort<U::Transaction>,
+{
+    type Output = cultureops_mycology::CultivationCycle;
+    type Error = MycologyCultivationServiceError<U::Error, A::Error, P::Error>;
+
+    fn handle(
+        &self,
+        request: crate::ApplicationRequest<MycologyCultivationCommand>,
+    ) -> Result<Self::Output, Self::Error> {
+        let (context, command) = request.into_parts();
+        apply_mycology_cultivation_command(
+            &self.unit_of_work,
+            &self.authorization,
+            &self.persistence,
+            &context,
+            command,
+        )
+    }
+}
 
 /// Reads one cultivation cycle only after an explicit organization-scoped
 /// authorization check. The read and authorization share one transaction.
