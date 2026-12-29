@@ -630,7 +630,9 @@ mod tests {
             CultureId, MaterialReference,
         };
         use cultureops_storage_sqlite::SqliteLocalStore;
-        use cultureops_sync_runtime::{SyncRuntimeApplyResult, SyncRuntimePolicy};
+        use cultureops_sync_runtime::{
+            SyncRuntimeApplyResult, SyncRuntimePolicy, SyncRuntimeWorkerOutcome,
+        };
         use std::sync::atomic::{AtomicU64, Ordering};
 
         static NEXT_DB: AtomicU64 = AtomicU64::new(1);
@@ -671,7 +673,7 @@ mod tests {
         tx.commit().unwrap();
         assert_eq!(pending.len(), 1);
         let operation = pending[0].operation();
-        let operation_id = operation.id().as_str();
+        let operation_id = operation.id().as_str().to_owned();
         let digest = hex_digest(
             operation
                 .payload_metadata()
