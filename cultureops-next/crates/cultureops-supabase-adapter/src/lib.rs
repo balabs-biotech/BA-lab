@@ -15,7 +15,8 @@ pub use nasa_power_edge_function::{
 pub use nasa_power_edge_function::UreqSupabaseEdgeFunctionTransport;
 
 pub use session_authentication::{
-    SupabaseSessionAuthenticationAdapter, SupabaseSessionAuthenticationError,
+    SupabaseAuthenticatedSession, SupabaseSessionAuthenticationAdapter,
+    SupabaseSessionAuthenticationError,
 };
 
 pub use nasa_power_gateway::{
@@ -93,6 +94,10 @@ mod project_url_tests {
         assert!(!is_valid_project_url("http://remote.example"));
     }
 }
+
+pub use mycology_cultivation_rpc::{
+    MycologyCultivationRpcError, MycologyCultivationRpcTransport,
+};
 
 pub use mycology_cultivation_rpc::{
     MycologyCultivationRpcError, MycologyCultivationRpcTransport,
