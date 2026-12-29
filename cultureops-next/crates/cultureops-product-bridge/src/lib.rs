@@ -13,10 +13,13 @@ use cultureops_product_runtime::ProductRuntimePolicy;
 use cultureops_storage_sqlite::SqliteLocalStore;
 use cultureops_supabase_adapter::{
     run_one_mycology_cultivation_sync_worker, MycologyCultivationRpcTransport,
-    SupabaseSessionAuthenticationAdapter, UreqSupabaseEdgeFunctionTransport,
+    SupabaseSessionAuthenticationAdapter, SupabaseSessionAuthenticationError,
+    UreqSupabaseEdgeFunctionTransport,
     UreqSupabaseRpcTransport,
 };
-use cultureops_sync_runtime::SyncRuntimePolicy;
+use cultureops_sync_runtime::{
+    SyncRuntimeApplyResult, SyncRuntimePolicy, SyncRuntimeWorkerOutcome,
+};
 use std::ffi::{c_char, CStr, CString};
 use std::path::Path;
 
@@ -254,7 +257,18 @@ fn run_mycology_sync_once_json(
         .map_err(|_| "invalid_configuration")?;
         let session = auth
             .authenticate_session(&SessionCredential::new(access_token))
-            .map_err(|_| "session_rejected")?;
+            .map_err(|error| match error {
+                SupabaseSessionAuthenticationError::InvalidSession => "session_expired",
+                SupabaseSessionAuthenticationError::Transport(_) => "authentication_unavailable",
+                SupabaseSessionAuthenticationError::Forbidden => "session_forbidden",
+                SupabaseSessionAuthenticationError::NoOrganizationMembership => {
+                    "organization_membership_missing"
+                }
+                SupabaseSessionAuthenticationError::AmbiguousOrganizationMembership => {
+                    "organization_selection_required"
+                }
+                _ => "session_validation_failed",
+            })?;
         let context = session.context().clone();
 
         let store =
@@ -318,9 +332,49 @@ fn run_mycology_sync_once_json(
         ))
         .map_err(|_| "sync_worker_failed")?;
 
+        let (outcome_code, reauthentication_required) = match &outcome {
+            SyncRuntimeWorkerOutcome::Idle => ("idle", false),
+            SyncRuntimeWorkerOutcome::WaitUntil(_) => ("wait_until", false),
+            SyncRuntimeWorkerOutcome::ClaimUnavailable => ("claim_unavailable", false),
+            SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::Accepted { .. }) => {
+                ("delivered", false)
+            }
+            SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::ConflictRecorded { .. }) => {
+                ("conflict_recorded", false)
+            }
+            SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::Unauthorized {
+                reauthentication_required,
+                ..
+            }) => (
+                if *reauthentication_required {
+                    "reauthentication_required"
+                } else {
+                    "unauthorized"
+                },
+                *reauthentication_required,
+            ),
+            SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::RetryableFailure { .. }) => {
+                ("retry_scheduled", false)
+            }
+            SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::Rejected { .. }) => {
+                ("rejected", false)
+            }
+            SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::PayloadMismatch) => {
+                ("payload_mismatch", false)
+            }
+            SyncRuntimeWorkerOutcome::RecoveredAcknowledgement => {
+                ("recovered_acknowledgement", false)
+            }
+            SyncRuntimeWorkerOutcome::RecoveredRetrySchedule => {
+                ("recovered_retry_schedule", false)
+            }
+            SyncRuntimeWorkerOutcome::ReevaluateQueue => ("reevaluate_queue", false),
+            SyncRuntimeWorkerOutcome::Paused => ("paused", false),
+        };
         Ok::<_, &'static str>(serde_json::json!({
             "ok": true,
-            "outcome": format!("{outcome:?}"),
+            "outcome": outcome_code,
+            "reauthentication_required": reauthentication_required,
         }))
     })();
 
