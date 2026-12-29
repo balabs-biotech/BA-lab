@@ -43,6 +43,9 @@ pub use session_authentication::*;
 mod measurement_payload;
 pub use measurement_payload::*;
 
+mod mycology_cultivation_payload;
+pub use mycology_cultivation_payload::*;
+
 #[cfg(test)]
 mod measurement_payload_v2_tests;
 
