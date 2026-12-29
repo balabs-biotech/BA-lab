@@ -28,7 +28,7 @@ test("Mycology browser entry loads no third-party scripts or inline executable c
 
 test("Mycology browser session does not persist credentials in browser storage or cookies", () => {
   const source = app + "\n" + session;
-  assert.doesNotMatch(source, /(?:window\\.)?localStorage\\.(?:getItem|setItem|removeItem)|(?:window\\.)?sessionStorage\\.(?:getItem|setItem|removeItem)|indexedDB\\.open|document\\.cookie\\s*=/i);
+  assert.doesNotMatch(source, /(?:window\.)?localStorage\.(?:getItem|setItem|removeItem)|(?:window\.)?sessionStorage\.(?:getItem|setItem|removeItem)|indexedDB\.open|document\.cookie\s*=/i);
   assert.match(session, /credentials:\s*"omit"/);
   assert.match(session, /cache:\s*"no-store"/);
   assert.match(session, /referrerPolicy:\s*"no-referrer"/);
