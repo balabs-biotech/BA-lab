@@ -113,17 +113,15 @@ export function createMycologyBrowserSession({ projectUrl, publishableKey, fetch
     }
   }
 
-  async function signOut() {
+  function signOut() {
     generation += 1;
     const current = credentials;
     credentials = null;
     const result = clearSession("Session locale fermée.");
     if (current?.accessToken) {
-      try {
-        await request("/auth/v1/logout", { method: "POST", token: current.accessToken });
-      } catch {
-        // Local credentials are cleared even if remote revocation is unreachable.
-      }
+      // Local sign-out is immediate; remote revocation is best-effort and must not
+      // keep the UI in an authenticated-looking state on a slow/offline network.
+      void request("/auth/v1/logout", { method: "POST", token: current.accessToken }).catch(() => {});
     }
     return result;
   }
