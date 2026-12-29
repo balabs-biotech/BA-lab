@@ -2,6 +2,14 @@
 
 Status: implementation and security boundary for the cultivation-cycle application service. The local domain, SQLite outbox, server RPC, authenticated transport, shared worker wrapper, native bridge, Android sign-in/session/sync UI, WorkManager scheduler, browser Fetch RPC transport, and asynchronous browser Auth/membership adapter are implemented in this branch. Production readiness is not claimed: browser durable storage/worker integration and browser sign-in UI, transaction-bound local role authorization, device-level scheduling validation, and final end-to-end validation remain open.
 
+## Browser product-shell audit — 29 December 2026
+
+The Mycology web entry point at `apps/web/mycology/index.html` is currently a static product overview. It contains navigation anchors and descriptive workspace cards, but no application module, Supabase client, sign-in form, session lifecycle, local persistence, or worker registration. The browser Fetch transport and asynchronous Auth/membership adapter in the Rust adapter crate are therefore infrastructure components, not an integrated Mycology browser application.
+
+The GreenTech web app has a separate JavaScript shell and Supabase auth/data modules, but those modules are product-specific and must not be copied as if they were a shared Mycology runtime. The next browser implementation must create a Mycology-owned shell and tests, then connect the Rust/WASM authorization and sync boundary. IndexedDB must be designed around the actual Mycology outbox contract; it must not be added as a generic key/value cache and then described as durable offline sync.
+
+This audit changes sequencing: first establish the Mycology browser application boundary and executable tests; then implement a transactional IndexedDB adapter and worker host; finally validate session refresh, process/page restart, offline capture, and server-authoritative sync in a browser. No IndexedDB implementation or browser runtime validation is claimed at this checkpoint.
+
 ## Verified existing behavior
 
 - Supabase session authentication validates the bearer token with Auth.
