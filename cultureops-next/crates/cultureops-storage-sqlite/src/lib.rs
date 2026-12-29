@@ -5,7 +5,7 @@
 //! revisions, append order, and domain validation stay explicit.
 
 use cultureops_core::{
-    ApplicationContext, ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
+    ApplicationContext, ApplicationTransaction, ApplicationUnitOfWork, LocalStorageScope, LocalStorageUnitOfWork, MycologyCultivationRegisterPort,
     MeasurementHistoryPort, MeasurementHistorySnapshot, MeasurementHistorySnapshotError,
     MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort,
     StockFulfillmentAppend, StockFulfillmentPort, SyncAcknowledgement, SyncConflict,
@@ -1360,6 +1360,15 @@ impl SqliteLocalStore {
             ],
         )?;
         Ok(())
+    }
+}
+
+impl ApplicationUnitOfWork for SqliteLocalStore {
+    type Error = SqliteStorageError;
+    type Transaction = SqliteTransaction;
+
+    fn begin(&self, context: &ApplicationContext) -> Result<Self::Transaction, Self::Error> {
+        self.begin_local(&LocalStorageScope::from_context(context))
     }
 }
 
