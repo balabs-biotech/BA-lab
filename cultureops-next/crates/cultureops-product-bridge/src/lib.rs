@@ -16,7 +16,7 @@ use cultureops_supabase_adapter::{
     SupabaseSessionAuthenticationAdapter, UreqSupabaseEdgeFunctionTransport,
     UreqSupabaseRpcTransport,
 };
-use cultureops_sync_runtime::{SyncRuntimePolicy, SyncRuntimeWorkerOutcome};
+use cultureops_sync_runtime::SyncRuntimePolicy;
 use std::ffi::{c_char, CStr, CString};
 use std::path::Path;
 
