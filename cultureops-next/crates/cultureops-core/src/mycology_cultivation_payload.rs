@@ -139,10 +139,10 @@ mod tests {
         let mut cycle = cycle();
         cycle.begin_fruiting(CultivationEventId::parse("event-1").unwrap(), 110).unwrap();
         cycle.record_harvest(CultivationEventId::parse("event-2").unwrap(), 1, 1250.0, 120).unwrap();
-        let payload = MycologyCultivationSyncPayload::new(cycle.id().clone(), cycle.events()[2].clone());
+        let payload = MycologyCultivationSyncPayload::new(&cycle, cycle.events()[2].clone());
         let bytes = payload.canonical_bytes().unwrap();
         assert_eq!(String::from_utf8(bytes).unwrap(),
-            r#"{"cycle_id":"cycle-1","event":{"event_id":"event-2","kind":{"flush_number":1,"fresh_weight_g":1250,"type":"harvest_recorded"},"occurred_at":120},"schema_version":1}"#);
+            r#"{"cycle_id":"cycle-1","event":{"event_id":"event-2","kind":{"flush_number":1,"fresh_weight_g":1250,"type":"harvest_recorded"},"occurred_at":120},"inoculum_culture_id":"culture-1","schema_version":1,"substrate_material_id":"substrate-1"}"#);
     }
 
     #[test]
@@ -161,7 +161,7 @@ mod tests {
         let mut cycle = cycle();
         cycle.begin_fruiting(CultivationEventId::parse("event-1").unwrap(), 110).unwrap();
         cycle.record_harvest(CultivationEventId::parse("event-2").unwrap(), 1, 1250.0, 120).unwrap();
-        let payload = MycologyCultivationSyncPayload::new(cycle.id().clone(), cycle.events()[2].clone());
+        let payload = MycologyCultivationSyncPayload::new(&cycle, cycle.events()[2].clone());
         let expected = payload.canonical_bytes().unwrap();
         let scope = LocalStorageScope::from_context(&ApplicationContext::new(
             UserId::parse("user-1").unwrap(),
@@ -185,7 +185,7 @@ mod tests {
     fn payload_escapes_unicode_and_control_characters_deterministically() {
         let mut cycle = cycle();
         cycle.report_contamination(CultivationEventId::parse("event-1").unwrap(), "moisissure-é\n", 110).unwrap();
-        let payload = MycologyCultivationSyncPayload::new(cycle.id().clone(), cycle.events()[1].clone());
+        let payload = MycologyCultivationSyncPayload::new(&cycle, cycle.events()[1].clone());
         let encoded = payload.canonical_bytes().unwrap();
         assert!(String::from_utf8(encoded).unwrap().contains(r#""observation":"moisissure-é\n""#));
     }
