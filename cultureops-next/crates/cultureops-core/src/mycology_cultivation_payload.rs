@@ -365,6 +365,92 @@ mod tests {
         assert!(metadata.canonical_bytes_verified());
     }
 
+    fn request_for_event(
+        cycle: &CultivationCycle,
+        event_index: usize,
+    ) -> crate::SyncApplyRequest<String> {
+        use crate::{
+            ApplicationContext, LocalStorageScope, OrganizationId, RequestId, SyncOperationId,
+            SyncPayloadDigest, UserId,
+        };
+        let payload = MycologyCultivationSyncPayload::new(
+            cycle,
+            cycle.events()[event_index].clone(),
+        );
+        let bytes = payload.canonical_bytes().unwrap();
+        let serialized = String::from_utf8(bytes.clone()).unwrap();
+        let context = ApplicationContext::new(
+            UserId::parse("user-1").unwrap(),
+            OrganizationId::parse("org-1").unwrap(),
+            RequestId::parse("request-1").unwrap(),
+        );
+        let operation = SyncOperation::new_versioned_from_canonical_bytes(
+            SyncOperationId::parse(format!("myco-op-{event_index}")).unwrap(),
+            LocalStorageScope::from_context(&context),
+            serialized,
+            MYCOLOGY_CULTIVATION_PAYLOAD_KIND_V1,
+            MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V1,
+            MYCOLOGY_CULTIVATION_CANONICALIZATION_V1,
+            &bytes,
+        )
+        .unwrap();
+        crate::SyncApplyRequest::new(
+            context,
+            operation,
+            SyncPayloadDigest::sha256(&bytes),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn envelope_factory_derives_expected_revision_from_persisted_event_position() {
+        use cultureops_mycology::{CultivationRegister, CultivationEventId};
+        let mut cycle = cycle();
+        cycle
+            .begin_fruiting(CultivationEventId::parse("event-1").unwrap(), 110)
+            .unwrap();
+        let mut register = CultivationRegister::new();
+        register.register(cycle.clone()).unwrap();
+
+        let envelope = mycology_cultivation_sync_envelope_v1(
+            request_for_event(&cycle, 1),
+            &register,
+        )
+        .unwrap();
+
+        assert_eq!(envelope.expected_revision(), Some(1));
+        assert_eq!(envelope.operation_id().as_str(), "myco-op-1");
+        assert_eq!(envelope.canonical_payload_bytes(), request_for_event(&cycle, 1).operation().payload().as_bytes());
+    }
+
+    #[test]
+    fn envelope_factory_rejects_events_not_in_the_persisted_cycle_history() {
+        use cultureops_mycology::{
+            CultivationCycleId, CultivationEventId, CultivationRegister, CultureId,
+            MaterialReference,
+        };
+        let persisted = cycle();
+        let mut register = CultivationRegister::new();
+        register.register(persisted).unwrap();
+        let mut forged = CultivationCycle::start(
+            CultivationCycleId::parse("cycle-1").unwrap(),
+            CultureId::parse("culture-1").unwrap(),
+            MaterialReference::new("substrate-1").unwrap(),
+            CultivationEventId::parse("event-not-persisted").unwrap(),
+            100,
+        )
+        .unwrap();
+
+        let request = request_for_event(&forged, 0);
+        assert_eq!(
+            mycology_cultivation_sync_envelope_v1(request, &register),
+            Err(MycologyCultivationEnvelopeError::EventNotFound)
+        );
+        // Keep the forged value mutable in this test to ensure the API only
+        // relies on its persisted counterpart, never a caller-provided index.
+        forged.begin_fruiting(CultivationEventId::parse("event-extra").unwrap(), 110).unwrap();
+    }
+
     #[test]
     fn payload_escapes_unicode_and_control_characters_deterministically() {
         let mut cycle = cycle();
