@@ -10,6 +10,20 @@ The GreenTech web app has a separate JavaScript shell and Supabase auth/data mod
 
 This audit changes sequencing: first establish the Mycology browser application boundary and executable tests; then implement a transactional IndexedDB adapter and worker host; finally validate session refresh, process/page restart, offline capture, and server-authoritative sync in a browser. No IndexedDB implementation or browser runtime validation is claimed at this checkpoint.
 
+## Browser sign-in shell and privacy boundary — 29 December 2026
+
+The Mycology browser entry now has a product-owned sign-in shell, a restrictive same-origin Content Security Policy, and an explicit privacy notice. It loads only first-party JavaScript/CSS and calls the configured Supabase Auth and REST endpoints. No analytics, advertising, session replay, third-party script CDN, or optional cookie is introduced by this shell.
+
+The browser session adapter keeps the access and refresh tokens only in a private JavaScript closure for the lifetime of the page. Fetch requests use `credentials: "omit"`, `cache: "no-store"`, `redirect: "error"`, and `referrerPolicy: "no-referrer"`. Tokens are not exposed in the public session state and are not written to cookies, localStorage, sessionStorage, IndexedDB, or URL parameters. A page reload or close clears the in-memory session and requires a new sign-in. This is a deliberate initial privacy boundary, not a durable "remember me" implementation.
+
+The sign-in flow validates the credentials with Supabase Auth, then resolves exactly one organization through the RLS-protected `organization_members` query. Missing, malformed, or ambiguous membership fails closed. This client-side check is for establishing the visible session scope only; it does not grant write permission. Every shared mutation must still be authorized by the server RPC.
+
+Automated Node contract tests cover HTTPS-only configuration, in-memory-only token handling, credential-free Fetch requests, membership rejection, logout cleanup, and disposal. The CI command is `node --test cultureops-next/scripts/test-mycology-browser-session.mjs`. These tests are pending execution on the current PR head at the time of this update.
+
+Still not implemented: refresh-token rotation/revalidation, IndexedDB-backed cultivation/outbox storage, a browser worker host, WASM sync-runtime composition, and end-to-end browser verification. Because the current session is memory-only, do not claim session restoration after reload or offline browser sync.
+
+The privacy notice intentionally does not claim a hosting country or international-transfer compliance. The Supabase project region, backups, subprocessors, retention, and legal transfer basis must be verified and disclosed before public production use. No non-essential cookie banner is shown because this shell does not deploy non-essential cookies or trackers; any future analytics, advertising, embedded media, or other non-essential storage must remain disabled until an appropriate consent mechanism is implemented for the relevant jurisdictions.
+
 ## Verified existing behavior
 
 - Supabase session authentication validates the bearer token with Auth.
