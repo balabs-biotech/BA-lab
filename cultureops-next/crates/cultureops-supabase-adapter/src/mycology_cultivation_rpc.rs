@@ -499,7 +499,7 @@ mod tests {
 
     fn test_envelope() -> (ApplicationContext, SyncTransportEnvelope, String) {
         use cultureops_core::{
-            ApplicationContext, OrganizationId, RequestId, SyncApplyRequest, SyncOperation,
+            ApplicationContext, OrganizationId, RequestId, SyncApplyRequest,
             SyncOperationId, SyncPayloadDigest, SyncProtocolVersion, UserId,
         };
         let context = ApplicationContext::new(
@@ -607,7 +607,6 @@ mod tests {
 
     #[test]
     fn envelope_preparation_reads_scoped_sqlite_history_and_pins_each_event_revision() {
-        use cultureops_core::LocalStorageUnitOfWork;
         use cultureops_core::{
             ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId,
             RequestId, SyncOperationId, UserId,
@@ -690,8 +689,7 @@ mod tests {
     #[test]
     fn mycology_worker_claims_dispatches_and_acknowledges_through_shared_runtime() {
         use cultureops_core::{
-            ApplicationContext, ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
-            OfflineSyncQueuePort, OrganizationId, RequestId, SyncCapabilityDocument,
+            ApplicationContext, ApplicationTransaction, LocalStorageScope, OfflineSyncQueuePort, OrganizationId, RequestId, SyncCapabilityDocument,
             SyncDeliveryOwnerToken, SyncDigestCapability, SyncPayloadSchemaCapability,
             SyncRetryPolicy, UserId,
         };
@@ -797,10 +795,10 @@ mod tests {
             || 110,
         ))
         .unwrap_err();
-        assert_eq!(
+        assert!(matches!(
             mismatch,
             MycologyCultivationWorkerError::SessionScopeMismatch
-        );
+        ));
         let mut tx = store.begin_local(&scope).unwrap();
         let still_pending = store.pending_entries(&mut tx, &scope, 8).unwrap();
         tx.commit().unwrap();
