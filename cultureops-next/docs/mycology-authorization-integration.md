@@ -1,0 +1,60 @@
+# Mycology — authorization integration boundary
+
+Status: design constraint for the cultivation-cycle application service. This document does not claim that a production authorization adapter is implemented.
+
+## Verified existing behavior
+
+- Supabase session authentication validates the bearer token with Auth.
+- The session adapter derives one organization from RLS-protected `organization_members` rows. It currently selects only `organization_id`; it does not load or preserve the membership role.
+- The existing role-aware tenant-write migration classifies `viewer` as read-only and `member`, `admin`, and `owner` as writers through `private.is_org_writer(uuid)`.
+- Supabase RLS and mutation RPCs remain authoritative server-side enforcement. A valid session or organization context is not, by itself, a grant to mutate data.
+- Mycology cultivation commands currently pass through the core `AuthorizationPort` contract and the SQLite transaction boundary.
+
+## Required permission matrix
+
+| Organization role | Read cultivation cycles | Create / update cycles |
+|---|---:|---:|
+| viewer | Allow | Deny |
+| member | Allow | Allow |
+| admin | Allow | Allow |
+| owner | Allow | Allow |
+| no membership / unknown role / disabled account | Deny | Deny |
+
+This is the baseline role matrix. More granular per-resource permissions can narrow access later, but must not widen the organization role ceiling.
+
+## Transaction and offline constraints
+
+The core `AuthorizationPort<T>` receives the same transaction type as the application's unit of work. Its contract requires authorization to remain valid through commit, including a defined concurrency ordering against membership revocation.
+
+The current cultivation persistence adapter uses SQLite. A separate Supabase REST role lookup followed by a SQLite write is **not** one atomic transaction. It cannot be represented as an authoritative implementation of that contract: a role may be revoked between the remote check and the local commit.
+
+Therefore:
+- Do not implement a REST preflight and label it transactionally secure.
+- Do not infer permissions from client-supplied role flags or from successful authentication.
+- Do not silently grant local write access when Supabase is unavailable.
+- Do not treat RLS as a substitute for local application authorization; RLS only protects operations that actually reach Supabase.
+- Keep the service fail-closed until a concrete authorization strategy is selected and tested.
+
+## Acceptable implementation paths
+
+1. **Supabase-native transaction path:** authorization and the protected read/write execute within one server-side database transaction/RPC. Lock or serialize the membership/permission state so a concurrent revocation has a deterministic order. Keep RLS enabled as defense in depth.
+2. **Verified offline capability path:** introduce a server-issued, cryptographically verifiable capability with explicit organization, user, permissions, resource scope, issue/expiry times, and revocation/freshness semantics. Define what happens when offline and how stale capabilities are bounded. The local adapter must verify it; an untrusted client role field is not a capability.
+
+A local cached role string without a signature, expiry, and revocation policy is not an acceptable authorization source.
+
+## Acceptance tests before production wiring
+
+- `viewer` can read a cycle and cannot register, change fruiting state, record a harvest, report contamination, close, or abort.
+- `member`, `admin`, and `owner` can perform the supported cycle commands within their organization.
+- No membership, unknown role, disabled account, malformed role response, or authorization transport failure denies access.
+- A user from organization A cannot read or mutate organization B data, even with a known cycle identifier.
+- A role revocation racing a command follows the documented transaction/serialization ordering.
+- An offline authorization capability, if adopted, is rejected when expired, malformed, out of scope, or unverifiable.
+- Denied and failed authorization paths do not persist changes or commit a transaction.
+- Tests exercise the real adapter boundary and disposable database/RLS policies, not only an in-memory fake.
+
+## Current implementation gap
+
+The generic application service and fail-closed authorization port are present. The current Supabase session adapter does not expose membership roles, and no production adapter yet joins verified role resolution to the cultivation-cycle transaction. The SQLite adapter's context scoping is useful tenant isolation, but it does not independently prove that the current user is still a writer.
+
+This gap must be closed before presenting cultivation-cycle writes as production-authorized.
