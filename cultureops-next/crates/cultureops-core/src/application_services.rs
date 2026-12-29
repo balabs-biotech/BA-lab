@@ -4,8 +4,8 @@
 //! HTTP framework, UI runtime or identity provider.
 
 use crate::{
-    ApplicationContext, ApplicationPermission, ApplicationUnitOfWork, AuthorizationDenialReason, AuthorizationTargetError,
-    IdempotentSyncApplyPort, SyncApplyOutcome, SyncApplyRequest,
+    ApplicationContext, ApplicationPermission, ApplicationUnitOfWork, AuthorizationDenialReason,
+    AuthorizationTargetError, IdempotentSyncApplyPort, SyncApplyOutcome, SyncApplyRequest,
 };
 
 /// Failure boundary for one server-side synchronization application.
