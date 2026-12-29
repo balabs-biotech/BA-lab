@@ -450,7 +450,7 @@ mod tests {
         cycle
             .report_contamination(
                 CultivationEventId::parse("event-1").unwrap(),
-                "moisissure-é\n",
+                "moisissure-é \"suspectée\" \\ zone",
                 110,
             )
             .unwrap();
@@ -458,6 +458,6 @@ mod tests {
         let encoded = payload.canonical_bytes().unwrap();
         assert!(String::from_utf8(encoded)
             .unwrap()
-            .contains(r#""observation":"moisissure-é\n""#));
+            .contains(r#""observation":"moisissure-é \"suspectée\" \\ zone""#));
     }
 }
