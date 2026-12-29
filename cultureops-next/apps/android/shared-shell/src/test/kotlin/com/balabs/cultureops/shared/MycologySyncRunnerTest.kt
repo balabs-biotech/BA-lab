@@ -30,7 +30,7 @@ class MycologySyncRunnerTest {
             publishableKey = "publishable-key",
             nativeBridge = { path, url, key, token ->
                 nativeCall = listOf(path, url, key, token)
-                """{"ok":true,"outcome":"Delivered(Accepted)"}"""
+                """{"ok":true,"outcome":"delivered"}"""
             },
         )
 
@@ -52,7 +52,52 @@ class MycologySyncRunnerTest {
             ),
             nativeCall,
         )
-        assertEquals(MycologySyncResult.Completed("Delivered(Accepted)"), result)
+        assertEquals(MycologySyncResult.Completed("delivered"), result)
+    }
+
+    @Test
+    fun refreshesExpiredSessionAndRetriesTheWorkerOnlyOnce() {
+        val worker = QueuedExecutor()
+        val callbacks = QueuedExecutor()
+        val coordinator = SupabaseSessionCoordinator(
+            FakeVault(),
+            FakeAuth(SessionTokens("rotated-access", "rotated-refresh")),
+            FakeValidator(),
+        )
+        val sessionRunner = SupabaseSessionOperationRunner(coordinator, worker, callbacks)
+        sessionRunner.establish(SessionTokens("expired-access", "refresh-token")) {}
+        worker.runNext()
+        callbacks.runNext()
+
+        val observedTokens = mutableListOf<String>()
+        var nativeCalls = 0
+        var result: MycologySyncResult? = null
+        val runner = MycologySyncRunner(
+            sessionRunner,
+            "/private/app/cultureops.sqlite",
+            "https://project.supabase.co",
+            "publishable-key",
+            nativeBridge = { _, _, _, token ->
+                observedTokens += token
+                nativeCalls += 1
+                if (nativeCalls == 1) {
+                    """{"ok":false,"error":"session_expired"}"""
+                } else {
+                    """{"ok":true,"outcome":"delivered"}"""
+                }
+            },
+        )
+
+        runner.runOnce { result = it }
+        worker.runNext()
+        callbacks.runNext()
+        worker.runNext()
+        callbacks.runNext()
+        worker.runNext()
+        callbacks.runNext()
+
+        assertEquals(listOf("expired-access", "rotated-access"), observedTokens)
+        assertEquals(MycologySyncResult.Completed("delivered"), result)
     }
 
     @Test
@@ -128,14 +173,17 @@ class MycologySyncRunnerTest {
     }
 
     private class FakeVault : RefreshTokenStore {
-        override fun save(refreshToken: String) = Unit
-        override fun restore(): String? = null
-        override fun clear() = Unit
+        private var token: String? = null
+        override fun save(refreshToken: String) { token = refreshToken }
+        override fun restore(): String? = token
+        override fun clear() { token = null }
     }
 
-    private class FakeAuth : SupabaseRefreshClient {
-        override fun refresh(refreshToken: String) =
-            RefreshResult.Success(SessionTokens("private-access", "private-refresh"))
+    private class FakeAuth(
+        private val tokens: SessionTokens =
+            SessionTokens("private-access", "private-refresh"),
+    ) : SupabaseRefreshClient {
+        override fun refresh(refreshToken: String) = RefreshResult.Success(tokens)
     }
 
     private class FakeValidator(
