@@ -157,4 +157,145 @@ mod tests {
         let v = json!({"version":1,"cycles":[{"id":"CYC-1","culture":"CUL-1","material":"MAT-1","events":[{"id":"EVT-1","at":10,"kind":{"type":"inoculated"}},{"id":"EVT-2","at":9,"kind":{"type":"fruiting"}}]}]});
         assert!(decode(&v.to_string()).is_err());
     }
+
+    #[test]
+    fn sqlite_persistence_isolated_by_user_and_organization_scope() {
+        use crate::SqliteLocalStore;
+        use cultureops_core::{
+            ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId,
+            RequestId, UserId,
+        };
+
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-mycology-scope-{}-{}.sqlite",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = |user: &str, organization: &str| {
+            ApplicationContext::new(
+                UserId::parse(user).unwrap(),
+                OrganizationId::parse(organization).unwrap(),
+                RequestId::parse("mycology-store-test").unwrap(),
+            )
+        };
+        let owner_scope = LocalStorageScope::from_context(&context("user-a", "org-a"));
+        let other_user_scope = LocalStorageScope::from_context(&context("user-b", "org-a"));
+        let other_org_scope = LocalStorageScope::from_context(&context("user-a", "org-b"));
+
+        let mut register = CultivationRegister::new();
+        register
+            .register(
+                CultivationCycle::start(
+                    CultivationCycleId::parse("CYC-SCOPED").unwrap(),
+                    CultureId::parse("CUL-SCOPED").unwrap(),
+                    MaterialReference::new("MAT-SCOPED").unwrap(),
+                    CultivationEventId::parse("EVT-SCOPED").unwrap(),
+                    10,
+                )
+                .unwrap(),
+            )
+            .unwrap();
+
+        let mut transaction = store.begin_local(&owner_scope).unwrap();
+        transaction
+            .save_mycology_cultivation_register(&register)
+            .unwrap();
+        ApplicationTransaction::commit(transaction).unwrap();
+
+        let mut other_user = store.begin_local(&other_user_scope).unwrap();
+        assert!(other_user
+            .load_mycology_cultivation_register()
+            .unwrap()
+            .cycles()
+            .is_empty());
+        ApplicationTransaction::commit(other_user).unwrap();
+
+        let mut other_organization = store.begin_local(&other_org_scope).unwrap();
+        assert!(other_organization
+            .load_mycology_cultivation_register()
+            .unwrap()
+            .cycles()
+            .is_empty());
+        ApplicationTransaction::commit(other_organization).unwrap();
+
+        let mut owner = store.begin_local(&owner_scope).unwrap();
+        assert_eq!(
+            owner
+                .load_mycology_cultivation_register()
+                .unwrap()
+                .cycles()
+                .len(),
+            1
+        );
+        ApplicationTransaction::commit(owner).unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
+    #[test]
+    fn dropped_sqlite_transaction_rolls_back_cultivation_register_write() {
+        use crate::SqliteLocalStore;
+        use cultureops_core::{
+            ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId,
+            RequestId, UserId,
+        };
+
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-mycology-rollback-{}-{}.sqlite",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = ApplicationContext::new(
+            UserId::parse("user-rollback").unwrap(),
+            OrganizationId::parse("org-rollback").unwrap(),
+            RequestId::parse("mycology-rollback-test").unwrap(),
+        );
+        let scope = LocalStorageScope::from_context(&context);
+
+        let mut register = CultivationRegister::new();
+        register
+            .register(
+                CultivationCycle::start(
+                    CultivationCycleId::parse("CYC-ROLLBACK").unwrap(),
+                    CultureId::parse("CUL-ROLLBACK").unwrap(),
+                    MaterialReference::new("MAT-ROLLBACK").unwrap(),
+                    CultivationEventId::parse("EVT-ROLLBACK").unwrap(),
+                    10,
+                )
+                .unwrap(),
+            )
+            .unwrap();
+
+        {
+            let mut transaction = store.begin_local(&scope).unwrap();
+            transaction
+                .save_mycology_cultivation_register(&register)
+                .unwrap();
+        }
+
+        let mut verification = store.begin_local(&scope).unwrap();
+        assert!(verification
+            .load_mycology_cultivation_register()
+            .unwrap()
+            .cycles()
+            .is_empty());
+        ApplicationTransaction::commit(verification).unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
 }
