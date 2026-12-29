@@ -261,9 +261,9 @@ impl<T: SupabaseRpcTransport> MycologyCultivationRpcTransport<T> {
             .ok_or(MycologyCultivationRpcError::MissingExpectedRevision)?;
         let expected_revision = i32::try_from(expected_revision)
             .map_err(|_| MycologyCultivationRpcError::RevisionOutOfRange)?;
-        if cultureops_core::SyncPayloadDigest::sha256(envelope.canonical_payload_bytes())
-            != *envelope.payload_digest()
-        {
+        let calculated_digest =
+            cultureops_core::SyncPayloadDigest::sha256(envelope.canonical_payload_bytes());
+        if &calculated_digest != envelope.payload_digest() {
             return Err(MycologyCultivationRpcError::PayloadDigestMismatch);
         }
         let canonical_payload = std::str::from_utf8(envelope.canonical_payload_bytes())
