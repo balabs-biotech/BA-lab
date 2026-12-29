@@ -196,7 +196,7 @@ begin
 
   -- Serialize duplicate operation IDs and same-cycle revisions independently.
   perform pg_advisory_xact_lock(hashtextextended(
-    p_organization_id::text || ':mycology-operation:' || p_operation_id, 0));
+    p_organization_id::text || ':' || v_user_id::text || ':mycology-operation:' || p_operation_id, 0));
   perform pg_advisory_xact_lock(hashtextextended(
     p_organization_id::text || ':mycology-cycle:' || p_cycle_id, 0));
 
