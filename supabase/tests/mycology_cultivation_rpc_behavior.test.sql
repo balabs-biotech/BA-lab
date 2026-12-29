@@ -1,0 +1,114 @@
+-- Behavioral acceptance checks for Mycology event synchronization.
+-- Runs after the full migration replay against disposable PostgreSQL.
+\set ON_ERROR_STOP on
+
+begin;
+
+insert into public.organizations(id, code, name)
+values ('00000000-0000-0000-0000-0000000000a1',
+        'MYCOLOGY-RPC-TEST', 'Mycology RPC test');
+insert into auth.users(id)
+values ('00000000-0000-0000-0000-0000000000b1'),
+       ('00000000-0000-0000-0000-0000000000b2');
+insert into public.organization_members(organization_id, user_id, role)
+values ('00000000-0000-0000-0000-0000000000a1',
+        '00000000-0000-0000-0000-0000000000b1', 'viewer'),
+       ('00000000-0000-0000-0000-0000000000a1',
+        '00000000-0000-0000-0000-0000000000b2', 'member');
+
+insert into public.organisms(id, scientific_name, common_name)
+values ('00000000-0000-0000-0000-0000000000c1',
+        'MycologyRpcTestus', 'Mycology RPC test organism');
+insert into public.strains(organization_id, id, organism_id, strain_code)
+values ('00000000-0000-0000-0000-0000000000a1',
+        '00000000-0000-0000-0000-0000000000d1',
+        '00000000-0000-0000-0000-0000000000c1', 'MYCOLOGY-RPC-STRAIN');
+insert into public.materials(organization_id, id, material_code, material_type, strain_id)
+select '00000000-0000-0000-0000-0000000000a1',
+       '00000000-0000-0000-0000-0000000000e1',
+       'MYCOLOGY-RPC-MATERIAL', mt.code,
+       '00000000-0000-0000-0000-0000000000d1'
+from public.material_types mt
+order by mt.code
+limit 1;
+insert into public.cultures(organization_id, id, code, culture_type, material_id)
+values ('00000000-0000-0000-0000-0000000000a1',
+        '00000000-0000-0000-0000-0000000000f1',
+        'MYCOLOGY-RPC-CULTURE', 'grain_spawn',
+        '00000000-0000-0000-0000-0000000000e1');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b2', true);
+
+do $$
+declare
+  v_org uuid := '00000000-0000-0000-0000-0000000000a1';
+  v_culture uuid := '00000000-0000-0000-0000-0000000000f1';
+  v_material uuid := '00000000-0000-0000-0000-0000000000e1';
+  v_payload text;
+  v_receipt jsonb;
+  v_duplicate jsonb;
+begin
+  v_payload := format(
+    '{"cycle_id":"CYC-RPC-1","event":{"event_id":"EVT-RPC-1","kind":{"type":"inoculated"},"occurred_at":100},"inoculum_culture_id":"%s","schema_version":1,"substrate_material_id":"%s"}',
+    v_culture, v_material
+  );
+
+  v_receipt := public.accept_mycology_cultivation_event(
+    v_org, 'CYC-RPC-1', 0, 'OP-RPC-1', v_payload
+  );
+  if v_receipt->>'cycle_revision' <> '1'
+     or v_receipt->>'event_id' <> 'EVT-RPC-1' then
+    raise exception 'FAIL: initial inoculation did not return revision 1 receipt: %', v_receipt;
+  end if;
+
+  v_duplicate := public.accept_mycology_cultivation_event(
+    v_org, 'CYC-RPC-1', 0, 'OP-RPC-1', v_payload
+  );
+  if v_duplicate is distinct from v_receipt then
+    raise exception 'FAIL: identical operation retry did not return the original receipt';
+  end if;
+
+  v_payload := format(
+    '{"cycle_id":"CYC-RPC-1","event":{"event_id":"EVT-RPC-2","kind":{"type":"fruiting_initiated"},"occurred_at":110},"inoculum_culture_id":"%s","schema_version":1,"substrate_material_id":"%s"}',
+    v_culture, v_material
+  );
+  v_receipt := public.accept_mycology_cultivation_event(
+    v_org, 'CYC-RPC-1', 1, 'OP-RPC-2', v_payload
+  );
+  if v_receipt->>'cycle_revision' <> '2' then
+    raise exception 'FAIL: fruiting transition did not increment revision: %', v_receipt;
+  end if;
+
+  begin
+    perform public.accept_mycology_cultivation_event(
+      v_org, 'CYC-RPC-1', 1, 'OP-RPC-STALE', v_payload
+    );
+    raise exception 'FAIL: stale expected revision was accepted';
+  exception when serialization_failure then
+    null;
+  end;
+end
+$$;
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b1', true);
+do $$
+declare
+  v_payload text :=
+    '{"cycle_id":"CYC-VIEWER","event":{"event_id":"EVT-VIEWER","kind":{"type":"inoculated"},"occurred_at":100},"inoculum_culture_id":"00000000-0000-0000-0000-0000000000f1","schema_version":1,"substrate_material_id":"00000000-0000-0000-0000-0000000000e1"}';
+begin
+  begin
+    perform public.accept_mycology_cultivation_event(
+      '00000000-0000-0000-0000-0000000000a1',
+      'CYC-VIEWER', 0, 'OP-VIEWER', v_payload
+    );
+    raise exception 'FAIL: viewer accepted a cultivation write';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$$;
+
+rollback;
+
+select '✓ Mycology cultivation RPC idempotency, revision and role tests passed' as result;
