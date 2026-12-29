@@ -618,6 +618,147 @@ mod tests {
     }
 
     #[test]
+    fn mycology_worker_claims_dispatches_and_acknowledges_through_shared_runtime() {
+        use cultureops_core::{
+            ApplicationContext, ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
+            OfflineSyncQueuePort, OrganizationId, RequestId, SyncCapabilityDocument,
+            SyncDeliveryOwnerToken, SyncDigestCapability, SyncPayloadSchemaCapability,
+            SyncRetryPolicy, UserId,
+        };
+        use cultureops_mycology::{
+            CultivationCycle, CultivationCycleId, CultivationEventId, CultivationRegister,
+            CultureId, MaterialReference,
+        };
+        use cultureops_storage_sqlite::SqliteLocalStore;
+        use cultureops_sync_runtime::{SyncRuntimeApplyResult, SyncRuntimePolicy};
+        use std::sync::atomic::{AtomicU64, Ordering};
+
+        static NEXT_DB: AtomicU64 = AtomicU64::new(1);
+        let id = NEXT_DB.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "mycology-worker-{}-{id}.sqlite",
+            std::process::id()
+        ));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = ApplicationContext::new(
+            UserId::parse("worker-user").unwrap(),
+            OrganizationId::parse("worker-org").unwrap(),
+            RequestId::parse("worker-request").unwrap(),
+        );
+        let scope = LocalStorageScope::from_context(&context);
+        let cycle = CultivationCycle::start(
+            CultivationCycleId::parse("worker-cycle-1").unwrap(),
+            CultureId::parse("worker-culture-1").unwrap(),
+            MaterialReference::new("worker-substrate-1").unwrap(),
+            CultivationEventId::parse("worker-event-0").unwrap(),
+            100,
+        )
+        .unwrap();
+        let mut register = CultivationRegister::new();
+        register.register(cycle).unwrap();
+        let mut tx = store.begin_local(&scope).unwrap();
+        cultureops_core::MycologyCultivationRegisterPort::save_cultivation_register(
+            &store,
+            &mut tx,
+            &context,
+            &register,
+        )
+        .unwrap();
+        tx.commit().unwrap();
+
+        let mut tx = store.begin_local(&scope).unwrap();
+        let pending = store.pending_entries(&mut tx, &scope, 8).unwrap();
+        tx.commit().unwrap();
+        assert_eq!(pending.len(), 1);
+        let operation = pending[0].operation();
+        let operation_id = operation.id().as_str();
+        let digest = hex_digest(
+            operation
+                .payload_metadata()
+                .unwrap()
+                .digest()
+                .as_bytes(),
+        );
+        let payload: Value = serde_json::from_str(operation.payload()).unwrap();
+        let event_id = payload["event"]["event_id"].as_str().unwrap();
+        let response = format!(
+            r#"{{"operation_id":"{operation_id}","event_id":"{event_id}","cycle_revision":1,"server_timestamp":1700000000,"payload_sha256":"{digest}"}}"#
+        );
+
+        let transport = RecordingTransport::default();
+        *transport.response.borrow_mut() = (200, response);
+        let session = SupabaseAuthenticatedSession::from_verified_parts_for_test(
+            context.clone(),
+            "worker-access-token",
+        );
+        let client = MycologyCultivationRpcTransport::new(
+            transport,
+            "https://project.supabase.co",
+            "publishable-key",
+            session,
+        )
+        .unwrap();
+        let capabilities = SyncCapabilityDocument::new(
+            1,
+            vec![1],
+            vec![SyncPayloadSchemaCapability::new(
+                "mycology.cultivation-event",
+                vec![1],
+            )
+            .unwrap()],
+            false,
+            1,
+            4096,
+            2048,
+            vec![SyncDigestCapability::new("sha256", "rfc8785-jcs").unwrap()],
+            vec!["per-item-results".into()],
+        )
+        .unwrap();
+        let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
+        let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+        let outcome = block_on(run_one_mycology_cultivation_sync_worker(
+            &store,
+            &store,
+            &store,
+            &client,
+            &context,
+            &capabilities,
+            8,
+            100,
+            &retry_policy,
+            None,
+            &runtime_policy,
+            90,
+            || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("worker-owner").unwrap()),
+            || 110,
+        ))
+        .unwrap();
+        assert_eq!(
+            outcome,
+            SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::Accepted {
+                acknowledged_at: 1_700_000_000,
+                server_revision: 1,
+            })
+        );
+
+        let mut tx = store.begin_local(&scope).unwrap();
+        let pending = store.pending_entries(&mut tx, &scope, 8).unwrap();
+        tx.commit().unwrap();
+        assert!(pending.is_empty());
+        let request = client.transport.request.borrow();
+        let (_, key, token, body) = request.as_ref().unwrap();
+        assert_eq!(key, "publishable-key");
+        assert_eq!(token, "worker-access-token");
+        assert_eq!(body["p_expected_revision"], 0);
+        assert_eq!(body["p_operation_id"], operation_id);
+
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
+    #[test]
     fn maps_digest_mismatch_to_a_permanent_rejection() {
         let operation_id = cultureops_core::SyncOperationId::parse("myco-op-1").unwrap();
         let response = map_rpc_error(
