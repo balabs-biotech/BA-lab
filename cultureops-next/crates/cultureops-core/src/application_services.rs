@@ -544,7 +544,6 @@ pub enum MycologyCultivationCommand {
 
 impl MycologyCultivationCommand {
     fn target_id(&self) -> &str {
-        use cultureops_mycology::CultivationCycleId;
         match self {
             Self::Register(cycle) => cycle.id().as_str(),
             Self::BeginFruiting { cycle_id, .. }
@@ -733,5 +732,180 @@ where
         Err(crate::ProtectedExecutionError::Commit(error)) => {
             Err(MycologyCultivationServiceError::Commit(error))
         }
+    }
+}
+
+
+#[cfg(test)]
+mod mycology_cultivation_service_tests {
+    use super::*;
+    use crate::{
+        ApplicationContext, ApplicationTransaction, ApplicationUnitOfWork, AuthorizationDecision,
+        AuthorizationPort, AuthorizationRequest, MycologyCultivationRegisterPort,
+        OrganizationId, ProtectedResourceKind, RequestId, UserId,
+    };
+    use cultureops_mycology::{
+        CultureId, CultivationCycle, CultivationCycleId, CultivationCycleStatus,
+        CultivationEventId, CultivationRegister, MaterialReference,
+    };
+    use std::sync::{atomic::{AtomicUsize, Ordering}, Arc, Mutex};
+
+    struct TestTransaction(Arc<AtomicUsize>);
+    impl ApplicationTransaction for TestTransaction {
+        type Error = &'static str;
+        fn commit(self) -> Result<(), Self::Error> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+    }
+
+    struct TestUnitOfWork(Arc<AtomicUsize>);
+    impl ApplicationUnitOfWork for TestUnitOfWork {
+        type Error = &'static str;
+        type Transaction = TestTransaction;
+        fn begin(&self, _context: &ApplicationContext) -> Result<Self::Transaction, Self::Error> {
+            Ok(TestTransaction(Arc::clone(&self.0)))
+        }
+    }
+
+    struct TestAuthorization(AuthorizationDecision);
+    impl AuthorizationPort<TestTransaction> for TestAuthorization {
+        type Error = &'static str;
+        fn authorize(
+            &self,
+            _transaction: &mut TestTransaction,
+            request: &AuthorizationRequest,
+        ) -> Result<AuthorizationDecision, Self::Error> {
+            assert_eq!(request.target().kind(), ProtectedResourceKind::CultivationCycle);
+            Ok(self.0)
+        }
+    }
+
+    #[derive(Default)]
+    struct TestPersistence(Mutex<CultivationRegister>);
+    impl MycologyCultivationRegisterPort<TestTransaction> for TestPersistence {
+        type Error = &'static str;
+        fn load_cultivation_register(
+            &self,
+            _transaction: &mut TestTransaction,
+            _context: &ApplicationContext,
+        ) -> Result<CultivationRegister, Self::Error> {
+            Ok(self.0.lock().unwrap().clone())
+        }
+        fn save_cultivation_register(
+            &self,
+            _transaction: &mut TestTransaction,
+            _context: &ApplicationContext,
+            register: &CultivationRegister,
+        ) -> Result<(), Self::Error> {
+            *self.0.lock().unwrap() = register.clone();
+            Ok(())
+        }
+    }
+
+    fn context() -> ApplicationContext {
+        ApplicationContext::new(
+            UserId::parse("myco-service-user").unwrap(),
+            OrganizationId::parse("myco-service-org").unwrap(),
+            RequestId::parse("myco-service-request").unwrap(),
+        )
+    }
+
+    fn cycle() -> CultivationCycle {
+        CultivationCycle::start(
+            CultivationCycleId::parse("CYC-SERVICE").unwrap(),
+            CultureId::parse("CUL-SERVICE").unwrap(),
+            MaterialReference::new("MAT-SERVICE").unwrap(),
+            CultivationEventId::parse("EVT-SERVICE-1").unwrap(),
+            10,
+        ).unwrap()
+    }
+
+    #[test]
+    fn authorized_commands_create_fruiting_and_record_sequential_harvests() {
+        let commits = Arc::new(AtomicUsize::new(0));
+        let uow = TestUnitOfWork(Arc::clone(&commits));
+        let auth = TestAuthorization(AuthorizationDecision::Allowed);
+        let persistence = TestPersistence::default();
+        let context = context();
+
+        apply_mycology_cultivation_command(&uow, &auth, &persistence, &context,
+            MycologyCultivationCommand::Register(cycle())).unwrap();
+        apply_mycology_cultivation_command(&uow, &auth, &persistence, &context,
+            MycologyCultivationCommand::BeginFruiting {
+                cycle_id: CultivationCycleId::parse("CYC-SERVICE").unwrap(),
+                event_id: CultivationEventId::parse("EVT-SERVICE-2").unwrap(),
+                occurred_at: 20,
+            }).unwrap();
+        let first = apply_mycology_cultivation_command(&uow, &auth, &persistence, &context,
+            MycologyCultivationCommand::RecordHarvest {
+                cycle_id: CultivationCycleId::parse("CYC-SERVICE").unwrap(),
+                event_id: CultivationEventId::parse("EVT-SERVICE-3").unwrap(),
+                flush_number: 1,
+                fresh_weight_g: 1250.0,
+                occurred_at: 30,
+            }).unwrap();
+        assert_eq!(first.status(), CultivationCycleStatus::Fruiting);
+        assert_eq!(first.last_flush_number(), 1);
+
+        let second = apply_mycology_cultivation_command(&uow, &auth, &persistence, &context,
+            MycologyCultivationCommand::RecordHarvest {
+                cycle_id: CultivationCycleId::parse("CYC-SERVICE").unwrap(),
+                event_id: CultivationEventId::parse("EVT-SERVICE-4").unwrap(),
+                flush_number: 2,
+                fresh_weight_g: 850.0,
+                occurred_at: 40,
+            }).unwrap();
+        assert_eq!(second.last_flush_number(), 2);
+        assert_eq!(commits.load(Ordering::SeqCst), 4);
+    }
+
+    #[test]
+    fn denied_cultivation_command_does_not_change_the_register_or_commit() {
+        let commits = Arc::new(AtomicUsize::new(0));
+        let uow = TestUnitOfWork(Arc::clone(&commits));
+        let auth = TestAuthorization(AuthorizationDecision::Denied(
+            crate::AuthorizationDenialReason::PermissionMissing,
+        ));
+        let persistence = TestPersistence::default();
+
+        let result = apply_mycology_cultivation_command(&uow, &auth, &persistence, &context(),
+            MycologyCultivationCommand::Register(cycle()));
+
+        assert_eq!(result, Err(MycologyCultivationServiceError::Authorization(
+            crate::AuthorizationDenialReason::PermissionMissing,
+        )));
+        assert!(persistence.0.lock().unwrap().cycles().is_empty());
+        assert_eq!(commits.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn invalid_harvest_transition_does_not_persist_or_commit() {
+        let commits = Arc::new(AtomicUsize::new(0));
+        let uow = TestUnitOfWork(Arc::clone(&commits));
+        let auth = TestAuthorization(AuthorizationDecision::Allowed);
+        let persistence = TestPersistence::default();
+        let mut initial = CultivationRegister::new();
+        initial.register(cycle()).unwrap();
+        *persistence.0.lock().unwrap() = initial;
+
+        let result = apply_mycology_cultivation_command(&uow, &auth, &persistence, &context(),
+            MycologyCultivationCommand::RecordHarvest {
+                cycle_id: CultivationCycleId::parse("CYC-SERVICE").unwrap(),
+                event_id: CultivationEventId::parse("EVT-SERVICE-INVALID").unwrap(),
+                flush_number: 1,
+                fresh_weight_g: 500.0,
+                occurred_at: 20,
+            });
+
+        assert!(matches!(result, Err(MycologyCultivationServiceError::Domain(
+            cultureops_mycology::CultivationCycleError::InvalidTransition,
+        ))));
+        assert_eq!(
+            persistence.0.lock().unwrap().cycle(&CultivationCycleId::parse("CYC-SERVICE").unwrap())
+                .unwrap().events().len(),
+            1
+        );
+        assert_eq!(commits.load(Ordering::SeqCst), 0);
     }
 }
