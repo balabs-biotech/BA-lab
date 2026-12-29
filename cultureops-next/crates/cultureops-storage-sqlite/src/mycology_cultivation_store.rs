@@ -121,6 +121,42 @@ impl SqliteTransaction {
         }
     }
 }
+
+impl cultureops_core::MycologyCultivationRegisterPort<SqliteTransaction> for crate::SqliteLocalStore {
+    type Error = SqliteStorageError;
+
+    fn load_cultivation_register(
+        &self,
+        transaction: &mut SqliteTransaction,
+        context: &cultureops_core::ApplicationContext,
+    ) -> Result<CultivationRegister, Self::Error> {
+        ensure_cultivation_context(transaction, context)?;
+        transaction.load_mycology_cultivation_register()
+    }
+
+    fn save_cultivation_register(
+        &self,
+        transaction: &mut SqliteTransaction,
+        context: &cultureops_core::ApplicationContext,
+        register: &CultivationRegister,
+    ) -> Result<(), Self::Error> {
+        ensure_cultivation_context(transaction, context)?;
+        transaction.save_mycology_cultivation_register(register)
+    }
+}
+
+fn ensure_cultivation_context(
+    transaction: &SqliteTransaction,
+    context: &cultureops_core::ApplicationContext,
+) -> Result<(), SqliteStorageError> {
+    if transaction.user_id != context.user_id().as_str()
+        || transaction.organization_id != context.organization_id().as_str()
+    {
+        return Err(SqliteStorageError::ContextScopeMismatch);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -156,6 +192,96 @@ mod tests {
     fn decoder_rejects_non_chronological_history() {
         let v = json!({"version":1,"cycles":[{"id":"CYC-1","culture":"CUL-1","material":"MAT-1","events":[{"id":"EVT-1","at":10,"kind":{"type":"inoculated"}},{"id":"EVT-2","at":9,"kind":{"type":"fruiting"}}]}]});
         assert!(decode(&v.to_string()).is_err());
+    }
+
+
+    #[test]
+    fn application_port_round_trips_register_inside_context_bound_transaction() {
+        use cultureops_core::{
+            ApplicationContext, ApplicationTransaction, ApplicationUnitOfWork,
+            MycologyCultivationRegisterPort, OrganizationId, RequestId, UserId,
+        };
+        use crate::SqliteLocalStore;
+
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-mycology-port-{}-{}.sqlite",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = ApplicationContext::new(
+            UserId::parse("port-user").unwrap(),
+            OrganizationId::parse("port-org").unwrap(),
+            RequestId::parse("port-request").unwrap(),
+        );
+        let mut register = CultivationRegister::new();
+        register.register(CultivationCycle::start(
+            CultivationCycleId::parse("CYC-PORT").unwrap(),
+            CultureId::parse("CUL-PORT").unwrap(),
+            MaterialReference::new("MAT-PORT").unwrap(),
+            CultivationEventId::parse("EVT-PORT").unwrap(),
+            10,
+        ).unwrap()).unwrap();
+
+        let mut transaction = store.begin(&context).unwrap();
+        store.save_cultivation_register(&mut transaction, &context, &register).unwrap();
+        ApplicationTransaction::commit(transaction).unwrap();
+
+        let mut read = store.begin(&context).unwrap();
+        let loaded = store.load_cultivation_register(&mut read, &context).unwrap();
+        assert_eq!(loaded.cycles().len(), 1);
+        assert_eq!(loaded.cycles()[0].id().as_str(), "CYC-PORT");
+        ApplicationTransaction::commit(read).unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
+    #[test]
+    fn application_port_rejects_context_different_from_transaction_scope() {
+        use cultureops_core::{
+            ApplicationContext, ApplicationTransaction, ApplicationUnitOfWork,
+            MycologyCultivationRegisterPort, OrganizationId, RequestId, UserId,
+        };
+        use crate::SqliteLocalStore;
+
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-mycology-context-{}-{}.sqlite",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = |user: &str| ApplicationContext::new(
+            UserId::parse(user).unwrap(),
+            OrganizationId::parse("port-org").unwrap(),
+            RequestId::parse("port-request").unwrap(),
+        );
+        let owner = context("owner-user");
+        let foreign = context("foreign-user");
+        let mut transaction = store.begin(&owner).unwrap();
+
+        assert!(matches!(
+            store.load_cultivation_register(&mut transaction, &foreign),
+            Err(SqliteStorageError::ContextScopeMismatch)
+        ));
+        drop(transaction);
+
+        let mut verify = store.begin(&owner).unwrap();
+        assert!(store.load_cultivation_register(&mut verify, &owner).unwrap().cycles().is_empty());
+        ApplicationTransaction::commit(verify).unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
     }
 
     #[test]
