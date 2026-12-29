@@ -263,7 +263,8 @@ mod tests {
         use crate::SqliteLocalStore;
         use cultureops_core::{
             ApplicationContext, ApplicationTransaction, ApplicationUnitOfWork,
-            MycologyCultivationRegisterPort, OrganizationId, RequestId, UserId,
+            MycologyCultivationRegisterPort, OfflineSyncQueuePort, LocalStorageScope,
+            OrganizationId, RequestId, UserId,
         };
 
         let path = std::env::temp_dir().join(format!(
@@ -306,6 +307,16 @@ mod tests {
             .unwrap();
         assert_eq!(loaded.cycles().len(), 1);
         assert_eq!(loaded.cycles()[0].id().as_str(), "CYC-PORT");
+        let scope = LocalStorageScope::from_context(&context);
+        let queued = <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::pending(
+            &store, &mut read, &scope, 10,
+        ).unwrap();
+        assert_eq!(queued.len(), 1);
+        assert!(queued[0].payload().contains("EVT-PORT"));
+        assert_eq!(
+            queued[0].payload_metadata().unwrap().payload_kind(),
+            "mycology.cultivation-event",
+        );
         ApplicationTransaction::commit(read).unwrap();
 
         drop(store);
