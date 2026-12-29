@@ -20,11 +20,15 @@ impl CultivationCycleId {
         Ok(Self(value))
     }
 
-    pub fn as_str(&self) -> &str { &self.0 }
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 impl fmt::Display for CultivationCycleId {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { f.write_str(&self.0) }
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -53,10 +57,17 @@ pub enum CultivationCycleStatus {
 pub enum CultivationEventKind {
     Inoculated,
     FruitingInitiated,
-    HarvestRecorded { flush_number: u32, fresh_weight_g: f64 },
-    ContaminationReported { observation: String },
+    HarvestRecorded {
+        flush_number: u32,
+        fresh_weight_g: f64,
+    },
+    ContaminationReported {
+        observation: String,
+    },
     Closed,
-    Aborted { reason: Option<String> },
+    Aborted {
+        reason: Option<String>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -67,9 +78,15 @@ pub struct CultivationEvent {
 }
 
 impl CultivationEvent {
-    pub fn id(&self) -> &CultivationEventId { &self.id }
-    pub fn occurred_at(&self) -> i64 { self.occurred_at }
-    pub fn kind(&self) -> &CultivationEventKind { &self.kind }
+    pub fn id(&self) -> &CultivationEventId {
+        &self.id
+    }
+    pub fn occurred_at(&self) -> i64 {
+        self.occurred_at
+    }
+    pub fn kind(&self) -> &CultivationEventKind {
+        &self.kind
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -142,14 +159,30 @@ impl CultivationCycle {
         })
     }
 
-    pub fn id(&self) -> &CultivationCycleId { &self.id }
-    pub fn inoculum_culture_id(&self) -> &CultureId { &self.inoculum_culture_id }
-    pub fn substrate_material(&self) -> &MaterialReference { &self.substrate_material }
-    pub fn status(&self) -> CultivationCycleStatus { self.status }
-    pub fn events(&self) -> &[CultivationEvent] { &self.events }
-    pub fn last_flush_number(&self) -> u32 { self.last_flush_number }
+    pub fn id(&self) -> &CultivationCycleId {
+        &self.id
+    }
+    pub fn inoculum_culture_id(&self) -> &CultureId {
+        &self.inoculum_culture_id
+    }
+    pub fn substrate_material(&self) -> &MaterialReference {
+        &self.substrate_material
+    }
+    pub fn status(&self) -> CultivationCycleStatus {
+        self.status
+    }
+    pub fn events(&self) -> &[CultivationEvent] {
+        &self.events
+    }
+    pub fn last_flush_number(&self) -> u32 {
+        self.last_flush_number
+    }
 
-    pub fn begin_fruiting(&mut self, event_id: CultivationEventId, at: i64) -> Result<(), CultivationCycleError> {
+    pub fn begin_fruiting(
+        &mut self,
+        event_id: CultivationEventId,
+        at: i64,
+    ) -> Result<(), CultivationCycleError> {
         if self.status != CultivationCycleStatus::Incubating {
             return Err(CultivationCycleError::InvalidTransition);
         }
@@ -174,7 +207,14 @@ impl CultivationCycle {
         if !fresh_weight_g.is_finite() || fresh_weight_g <= 0.0 {
             return Err(CultivationCycleError::InvalidHarvestWeight);
         }
-        self.append(event_id, at, CultivationEventKind::HarvestRecorded { flush_number, fresh_weight_g })?;
+        self.append(
+            event_id,
+            at,
+            CultivationEventKind::HarvestRecorded {
+                flush_number,
+                fresh_weight_g,
+            },
+        )?;
         self.last_flush_number = flush_number;
         Ok(())
     }
@@ -185,20 +225,36 @@ impl CultivationCycle {
         observation: impl Into<String>,
         at: i64,
     ) -> Result<(), CultivationCycleError> {
-        if !matches!(self.status, CultivationCycleStatus::Incubating | CultivationCycleStatus::Fruiting) {
+        if !matches!(
+            self.status,
+            CultivationCycleStatus::Incubating | CultivationCycleStatus::Fruiting
+        ) {
             return Err(CultivationCycleError::InvalidTransition);
         }
         let observation = observation.into();
         if observation.trim().is_empty() || observation.chars().any(char::is_control) {
             return Err(CultivationCycleError::InvalidObservation);
         }
-        self.append(event_id, at, CultivationEventKind::ContaminationReported { observation })?;
+        self.append(
+            event_id,
+            at,
+            CultivationEventKind::ContaminationReported { observation },
+        )?;
         self.status = CultivationCycleStatus::Quarantined;
         Ok(())
     }
 
-    pub fn close(&mut self, event_id: CultivationEventId, at: i64) -> Result<(), CultivationCycleError> {
-        if !matches!(self.status, CultivationCycleStatus::Incubating | CultivationCycleStatus::Fruiting | CultivationCycleStatus::Quarantined) {
+    pub fn close(
+        &mut self,
+        event_id: CultivationEventId,
+        at: i64,
+    ) -> Result<(), CultivationCycleError> {
+        if !matches!(
+            self.status,
+            CultivationCycleStatus::Incubating
+                | CultivationCycleStatus::Fruiting
+                | CultivationCycleStatus::Quarantined
+        ) {
             return Err(CultivationCycleError::InvalidTransition);
         }
         self.append(event_id, at, CultivationEventKind::Closed)?;
@@ -212,10 +268,18 @@ impl CultivationCycle {
         reason: Option<String>,
         at: i64,
     ) -> Result<(), CultivationCycleError> {
-        if !matches!(self.status, CultivationCycleStatus::Incubating | CultivationCycleStatus::Fruiting | CultivationCycleStatus::Quarantined) {
+        if !matches!(
+            self.status,
+            CultivationCycleStatus::Incubating
+                | CultivationCycleStatus::Fruiting
+                | CultivationCycleStatus::Quarantined
+        ) {
             return Err(CultivationCycleError::InvalidTransition);
         }
-        if reason.as_deref().is_some_and(|value| value.trim().is_empty() || value.chars().any(char::is_control)) {
+        if reason
+            .as_deref()
+            .is_some_and(|value| value.trim().is_empty() || value.chars().any(char::is_control))
+        {
             return Err(CultivationCycleError::InvalidReason);
         }
         self.append(event_id, at, CultivationEventKind::Aborted { reason })?;
@@ -229,14 +293,22 @@ impl CultivationCycle {
         occurred_at: i64,
         kind: CultivationEventKind,
     ) -> Result<(), CultivationCycleError> {
-        if self.events.last().is_some_and(|last| occurred_at < last.occurred_at) {
+        if self
+            .events
+            .last()
+            .is_some_and(|last| occurred_at < last.occurred_at)
+        {
             return Err(CultivationCycleError::InvalidTimestampOrder);
         }
         if self.event_ids.contains(&id) {
             return Err(CultivationCycleError::DuplicateEventId);
         }
         self.event_ids.insert(id.clone());
-        self.events.push(CultivationEvent { id, occurred_at, kind });
+        self.events.push(CultivationEvent {
+            id,
+            occurred_at,
+            kind,
+        });
         Ok(())
     }
 }
@@ -245,7 +317,9 @@ impl CultivationCycle {
 mod tests {
     use super::*;
 
-    fn event(id: &str) -> CultivationEventId { CultivationEventId::parse(id).unwrap() }
+    fn event(id: &str) -> CultivationEventId {
+        CultivationEventId::parse(id).unwrap()
+    }
     fn cycle() -> CultivationCycle {
         CultivationCycle::start(
             CultivationCycleId::parse("CYC-001").unwrap(),
@@ -253,7 +327,8 @@ mod tests {
             MaterialReference::new("MAT-SUBSTRATE-01").unwrap(),
             event("EVT-001"),
             100,
-        ).unwrap()
+        )
+        .unwrap()
     }
 
     #[test]
@@ -268,8 +343,12 @@ mod tests {
     fn cycle_records_multiple_sequential_flushes_and_closes() {
         let mut cycle = cycle();
         cycle.begin_fruiting(event("EVT-002"), 200).unwrap();
-        cycle.record_harvest(event("EVT-003"), 1, 1250.0, 300).unwrap();
-        cycle.record_harvest(event("EVT-004"), 2, 840.5, 400).unwrap();
+        cycle
+            .record_harvest(event("EVT-003"), 1, 1250.0, 300)
+            .unwrap();
+        cycle
+            .record_harvest(event("EVT-004"), 2, 840.5, 400)
+            .unwrap();
         cycle.close(event("EVT-005"), 500).unwrap();
 
         assert_eq!(cycle.last_flush_number(), 2);
@@ -281,26 +360,46 @@ mod tests {
     fn cycle_rejects_non_sequential_flushes_and_non_positive_or_non_finite_weights() {
         let mut cycle = cycle();
         cycle.begin_fruiting(event("EVT-002"), 200).unwrap();
-        assert_eq!(cycle.record_harvest(event("EVT-003"), 2, 100.0, 300), Err(CultivationCycleError::InvalidFlushNumber));
-        assert_eq!(cycle.record_harvest(event("EVT-004"), 1, 0.0, 300), Err(CultivationCycleError::InvalidHarvestWeight));
-        assert_eq!(cycle.record_harvest(event("EVT-005"), 1, f64::NAN, 300), Err(CultivationCycleError::InvalidHarvestWeight));
+        assert_eq!(
+            cycle.record_harvest(event("EVT-003"), 2, 100.0, 300),
+            Err(CultivationCycleError::InvalidFlushNumber)
+        );
+        assert_eq!(
+            cycle.record_harvest(event("EVT-004"), 1, 0.0, 300),
+            Err(CultivationCycleError::InvalidHarvestWeight)
+        );
+        assert_eq!(
+            cycle.record_harvest(event("EVT-005"), 1, f64::NAN, 300),
+            Err(CultivationCycleError::InvalidHarvestWeight)
+        );
     }
 
     #[test]
     fn contamination_quarantines_cycle_and_prevents_further_harvests() {
         let mut cycle = cycle();
         cycle.begin_fruiting(event("EVT-002"), 200).unwrap();
-        cycle.report_contamination(event("EVT-003"), "green growth observed", 300).unwrap();
+        cycle
+            .report_contamination(event("EVT-003"), "green growth observed", 300)
+            .unwrap();
         assert_eq!(cycle.status(), CultivationCycleStatus::Quarantined);
-        assert_eq!(cycle.record_harvest(event("EVT-004"), 1, 10.0, 400), Err(CultivationCycleError::InvalidTransition));
+        assert_eq!(
+            cycle.record_harvest(event("EVT-004"), 1, 10.0, 400),
+            Err(CultivationCycleError::InvalidTransition)
+        );
         cycle.close(event("EVT-005"), 500).unwrap();
     }
 
     #[test]
     fn cycle_rejects_duplicate_event_ids_and_out_of_order_timestamps() {
         let mut cycle = cycle();
-        assert_eq!(cycle.begin_fruiting(event("EVT-001"), 200), Err(CultivationCycleError::DuplicateEventId));
-        assert_eq!(cycle.begin_fruiting(event("EVT-002"), 99), Err(CultivationCycleError::InvalidTimestampOrder));
+        assert_eq!(
+            cycle.begin_fruiting(event("EVT-001"), 200),
+            Err(CultivationCycleError::DuplicateEventId)
+        );
+        assert_eq!(
+            cycle.begin_fruiting(event("EVT-002"), 99),
+            Err(CultivationCycleError::InvalidTimestampOrder)
+        );
         assert_eq!(cycle.status(), CultivationCycleStatus::Incubating);
         assert_eq!(cycle.events().len(), 1);
     }
@@ -309,11 +408,19 @@ mod tests {
     fn closed_and_aborted_cycles_are_terminal() {
         let mut closed = cycle();
         closed.close(event("EVT-002"), 200).unwrap();
-        assert_eq!(closed.begin_fruiting(event("EVT-003"), 300), Err(CultivationCycleError::InvalidTransition));
+        assert_eq!(
+            closed.begin_fruiting(event("EVT-003"), 300),
+            Err(CultivationCycleError::InvalidTransition)
+        );
 
         let mut aborted = cycle();
-        aborted.abort(event("EVT-002"), Some("contamination".into()), 200).unwrap();
+        aborted
+            .abort(event("EVT-002"), Some("contamination".into()), 200)
+            .unwrap();
         assert_eq!(aborted.status(), CultivationCycleStatus::Aborted);
-        assert_eq!(aborted.close(event("EVT-003"), 300), Err(CultivationCycleError::InvalidTransition));
+        assert_eq!(
+            aborted.close(event("EVT-003"), 300),
+            Err(CultivationCycleError::InvalidTransition)
+        );
     }
 }
