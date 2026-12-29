@@ -1,0 +1,45 @@
+name: Mycology browser SQLite WASM compatibility probe
+
+on:
+  push:
+    branches:
+      - "spike/mycology-browser-sqlite-wasm-compat"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite-wasm-compile-probe:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cultureops-next
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install stable Rust and browser target
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: stable
+      - name: Compile the existing SQLite adapter for wasm32
+        shell: bash
+        run: |
+          set +e
+          cargo check -p cultureops-storage-sqlite --target wasm32-unknown-unknown > /tmp/mycology-sqlite-wasm-probe.log 2>&1
+          status=$?
+          cat /tmp/mycology-sqlite-wasm-probe.log
+          if [ "$status" -eq 0 ]; then
+            {
+              echo "## Result: compile passed"
+              echo "The existing SQLite adapter type-checks for wasm32-unknown-unknown."
+              echo "This does not prove OPFS/VFS runtime support, worker integration, durability, or browser compatibility."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo "## Result: compile blocked"
+              echo "The existing SQLite adapter does not compile for wasm32-unknown-unknown (exit $status)."
+              echo "A dedicated SQLite-WASM adapter or an asynchronous browser persistence path is required."
+              echo
+              echo 'See the step log for the first compiler/build failure.'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
