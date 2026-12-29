@@ -302,7 +302,7 @@ mod tests {
         ApplicationTransaction::commit(transaction).unwrap();
 
         let mut read = store.begin(&context).unwrap();
-        let loaded = store
+        let mut loaded = store
             .load_cultivation_register(&mut read, &context)
             .unwrap();
         assert_eq!(loaded.cycles().len(), 1);
@@ -317,6 +317,20 @@ mod tests {
             queued[0].payload_metadata().unwrap().payload_kind(),
             "mycology.cultivation-event",
         );
+        loaded
+            .cycle_mut(&CultivationCycleId::parse("CYC-PORT").unwrap())
+            .unwrap()
+            .begin_fruiting(CultivationEventId::parse("EVT-PORT-2").unwrap(), 20)
+            .unwrap();
+        store
+            .save_cultivation_register(&mut read, &context, &loaded)
+            .unwrap();
+        let queued_after_update =
+            <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::pending(
+                &store, &mut read, &scope, 10,
+            ).unwrap();
+        assert_eq!(queued_after_update.len(), 2);
+        assert!(queued_after_update[1].payload().contains("EVT-PORT-2"));
         ApplicationTransaction::commit(read).unwrap();
 
         drop(store);
