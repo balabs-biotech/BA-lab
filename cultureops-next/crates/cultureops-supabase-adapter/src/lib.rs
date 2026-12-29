@@ -28,6 +28,21 @@ pub use environmental_observation_reader::{
     SupabaseEnvironmentalReadError,
 };
 
+/// Injectable asynchronous authenticated PostgREST RPC boundary.
+/// Platform adapters should implement this with their native async HTTP stack
+/// (Fetch on Web, an async client on Android) rather than blocking an executor.
+pub trait SupabaseRpcTransport {
+    type Error: std::fmt::Display;
+
+    async fn post_json(
+        &self,
+        url: &str,
+        publishable_key: &str,
+        access_token: &str,
+        body: &str,
+    ) -> Result<(u16, String), Self::Error>;
+}
+
 /// Injectable authenticated PostgREST GET boundary.
 pub trait SupabaseRestTransport {
     type Error: std::fmt::Display;
