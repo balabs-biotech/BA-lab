@@ -6,6 +6,7 @@ declare
   v_signature regprocedure := 'public.accept_mycology_cultivation_event(uuid,text,integer,text,text)'::regprocedure;
   v_proc record;
   v_search_path text;
+  v_definition text;
 begin
   select p.prosecdef, p.proconfig, p.proacl, p.proowner
     into v_proc
@@ -56,6 +57,23 @@ begin
     where schemaname='public' and indexname='mycology_cultivation_events_operation_unique'
   ) then
     raise exception 'FAIL: operation idempotency index is missing';
+  end if;
+
+  select pg_get_functiondef(v_signature) into v_definition;
+  if position('for share' in lower(v_definition)) = 0
+     or position('organization_members' in lower(v_definition)) = 0 then
+    raise exception 'FAIL: RPC must lock the authenticated organization membership row through commit';
+  end if;
+  if position('pg_advisory_xact_lock' in lower(v_definition)) = 0
+     or position('mycology_operation' in lower(v_definition)) = 0
+     or position('mycology_cycle' in lower(v_definition)) = 0 then
+    raise exception 'FAIL: RPC must serialize operation idempotency and per-cycle revisions';
+  end if;
+  if position('viewer' in lower(v_definition)) = 0
+     or position('member' in lower(v_definition)) = 0
+     or position('admin' in lower(v_definition)) = 0
+     or position('owner' in lower(v_definition)) = 0 then
+    raise exception 'FAIL: RPC role policy must be explicit and fail closed';
   end if;
 end
 $$;
