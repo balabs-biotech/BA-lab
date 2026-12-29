@@ -65,7 +65,94 @@ begin
     v_org, 'CYC-RPC-1', 0, 'OP-RPC-1', v_payload, encode(digest(convert_to(v_payload, 'UTF8'), 'sha256'), 'hex')
   );
   if v_receipt->>'cycle_revision' <> '1'
-     or v_receipt->>'event_id' <> 'EVT-RPC-1' then
+     or v_receipt->>'event_id' <> 'EVT-RPC-1'
+     or v_receipt->>'payload_sha256' <> encode(digest(convert_to(v_payload, 'UTF8'), 'sha256'), 'hex')
+     or (v_receipt->>'server_timestamp') !~ '^[0-9]+
+    raise exception 'FAIL: initial inoculation did not return revision 1 receipt: %', v_receipt;
+  end if;
+
+  v_duplicate := public.accept_mycology_cultivation_event(
+    v_org, 'CYC-RPC-1', 0, 'OP-RPC-1', v_payload, encode(digest(convert_to(v_payload, 'UTF8'), 'sha256'), 'hex')
+  );
+
+  begin
+    perform public.accept_mycology_cultivation_event(
+      v_org, 'CYC-RPC-1', 0, 'OP-RPC-BAD-DIGEST', v_payload, repeat('0', 64)
+    );
+    raise exception 'FAIL: incorrect canonical payload digest was accepted';
+  exception when invalid_parameter_value then
+    null;
+  end;
+  if v_duplicate is distinct from v_receipt then
+    raise exception 'FAIL: identical operation retry did not return the original receipt';
+  end if;
+
+  begin
+    perform public.accept_mycology_cultivation_event(
+      v_org, 'CYC-RPC-1', 0, 'OP-RPC-1',
+      replace(v_payload, '"occurred_at":100', '"occurred_at":101'),
+      encode(digest(convert_to(replace(v_payload, '"occurred_at":100', '"occurred_at":101'), 'UTF8'), 'sha256'), 'hex')
+    );
+    raise exception 'FAIL: changed payload reused an existing operation ID';
+  exception when invalid_parameter_value then
+    null;
+  end;
+
+  v_payload := format(
+    '{"cycle_id":"CYC-RPC-1","event":{"event_id":"EVT-RPC-2","kind":{"type":"fruiting_initiated"},"occurred_at":110},"inoculum_culture_id":"%s","schema_version":1,"substrate_material_id":"%s"}',
+    v_culture, v_material
+  );
+  v_receipt := public.accept_mycology_cultivation_event(
+    v_org, 'CYC-RPC-1', 1, 'OP-RPC-2', v_payload, encode(digest(convert_to(v_payload, 'UTF8'), 'sha256'), 'hex')
+  );
+  if v_receipt->>'cycle_revision' <> '2' then
+    raise exception 'FAIL: fruiting transition did not increment revision: %', v_receipt;
+  end if;
+
+  v_payload := format(
+    '{"cycle_id":"CYC-RPC-1","event":{"event_id":"EVT-RPC-3","kind":{"flush_number":1,"fresh_weight_g":1250,"type":"harvest_recorded"},"occurred_at":120},"inoculum_culture_id":"%s","schema_version":1,"substrate_material_id":"%s"}',
+    v_culture, v_material
+  );
+  v_receipt := public.accept_mycology_cultivation_event(
+    v_org, 'CYC-RPC-1', 2, 'OP-RPC-3', v_payload, encode(digest(convert_to(v_payload, 'UTF8'), 'sha256'), 'hex')
+  );
+  if v_receipt->>'cycle_revision' <> '3' then
+    raise exception 'FAIL: first harvest did not increment revision: %', v_receipt;
+  end if;
+
+  begin
+    perform public.accept_mycology_cultivation_event(
+      v_org, 'CYC-RPC-1', 2, 'OP-RPC-STALE', v_payload, encode(digest(convert_to(v_payload, 'UTF8'), 'sha256'), 'hex')
+    );
+    raise exception 'FAIL: stale expected revision was accepted';
+  exception when serialization_failure then
+    null;
+  end;
+end
+$$;
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b1', true);
+do $$
+declare
+  v_payload text :=
+    '{"cycle_id":"CYC-VIEWER","event":{"event_id":"EVT-VIEWER","kind":{"type":"inoculated"},"occurred_at":100},"inoculum_culture_id":"00000000-0000-0000-0000-0000000000f1","schema_version":1,"substrate_material_id":"00000000-0000-0000-0000-0000000000e1"}';
+begin
+  begin
+    perform public.accept_mycology_cultivation_event(
+      '00000000-0000-0000-0000-0000000000a1',
+      'CYC-VIEWER', 0, 'OP-VIEWER', v_payload, encode(digest(convert_to(v_payload, 'UTF8'), 'sha256'), 'hex')
+    );
+    raise exception 'FAIL: viewer accepted a cultivation write';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$$;
+
+rollback;
+
+select '✓ Mycology cultivation RPC idempotency, revision and role tests passed' as result;
+ then
     raise exception 'FAIL: initial inoculation did not return revision 1 receipt: %', v_receipt;
   end if;
 
