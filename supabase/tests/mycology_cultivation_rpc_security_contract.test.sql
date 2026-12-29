@@ -69,7 +69,7 @@ begin
      or position('mycology_cycle' in lower(v_definition)) = 0 then
     raise exception 'FAIL: RPC must serialize operation idempotency and per-cycle revisions';
   end if;
-  if position('viewer' in lower(v_definition)) = 0
+  if position('v_role not in' in lower(v_definition)) = 0
      or position('member' in lower(v_definition)) = 0
      or position('admin' in lower(v_definition)) = 0
      or position('owner' in lower(v_definition)) = 0 then
