@@ -424,3 +424,82 @@ mod tests {
         );
     }
 }
+
+
+/// In-memory validated register of independent substrate cultivation cycles.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CultivationRegister {
+    cycles: Vec<CultivationCycle>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum CultivationRegisterError {
+    DuplicateCycleId,
+    CycleNotFound,
+}
+
+impl fmt::Display for CultivationRegisterError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::DuplicateCycleId => f.write_str("cultivation cycle identifiers must be unique"),
+            Self::CycleNotFound => f.write_str("cultivation cycle was not found"),
+        }
+    }
+}
+
+impl std::error::Error for CultivationRegisterError {}
+
+impl CultivationRegister {
+    pub fn new() -> Self { Self::default() }
+
+    pub fn cycles(&self) -> &[CultivationCycle] { &self.cycles }
+
+    pub fn cycle(&self, id: &CultivationCycleId) -> Result<&CultivationCycle, CultivationRegisterError> {
+        self.cycles.iter().find(|cycle| cycle.id() == id).ok_or(CultivationRegisterError::CycleNotFound)
+    }
+
+    pub fn cycle_mut(&mut self, id: &CultivationCycleId) -> Result<&mut CultivationCycle, CultivationRegisterError> {
+        self.cycles.iter_mut().find(|cycle| cycle.id() == id).ok_or(CultivationRegisterError::CycleNotFound)
+    }
+
+    pub fn register(&mut self, cycle: CultivationCycle) -> Result<(), CultivationRegisterError> {
+        if self.cycles.iter().any(|existing| existing.id() == cycle.id()) {
+            return Err(CultivationRegisterError::DuplicateCycleId);
+        }
+        self.cycles.push(cycle);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod register_tests {
+    use super::*;
+
+    fn cycle(id: &str, inoculum: &str) -> CultivationCycle {
+        CultivationCycle::start(
+            CultivationCycleId::parse(id).unwrap(),
+            CultureId::parse(inoculum).unwrap(),
+            MaterialReference::new("MAT-01").unwrap(),
+            CultivationEventId::parse(format!("EVT-{id}")).unwrap(),
+            1,
+        ).unwrap()
+    }
+
+    #[test]
+    fn register_keeps_cycles_independent_and_rejects_duplicate_ids() {
+        let mut register = CultivationRegister::new();
+        register.register(cycle("CYC-1", "CUL-A")).unwrap();
+        register.register(cycle("CYC-2", "CUL-A")).unwrap();
+        assert_eq!(register.cycles().len(), 2);
+        assert_eq!(register.cycle(&CultivationCycleId::parse("CYC-2").unwrap()).unwrap().inoculum_culture_id().as_str(), "CUL-A");
+        assert_eq!(register.register(cycle("CYC-1", "CUL-B")), Err(CultivationRegisterError::DuplicateCycleId));
+    }
+
+    #[test]
+    fn register_reports_unknown_cycle_without_mutating_state() {
+        let mut register = CultivationRegister::new();
+        let missing = CultivationCycleId::parse("MISSING").unwrap();
+        assert_eq!(register.cycle_mut(&missing), Err(CultivationRegisterError::CycleNotFound));
+        assert!(register.cycles().is_empty());
+    }
+}
