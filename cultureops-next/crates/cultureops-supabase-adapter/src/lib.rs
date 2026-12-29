@@ -116,3 +116,6 @@ pub use mycology_cultivation_rpc::{
     MycologyCultivationEnvelopePreparationError, MycologyCultivationRpcError,
     MycologyCultivationRpcTransport, MycologyCultivationWorkerError,
 };
+
+#[cfg(not(target_arch = "wasm32"))]
+pub use mycology_cultivation_rpc::UreqSupabaseRpcTransport;
