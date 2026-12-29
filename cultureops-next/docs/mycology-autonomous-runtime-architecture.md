@@ -73,6 +73,26 @@ This means the efficient Android split is not to duplicate all shared code. Keep
 
 The product-profile and capability ABI can remain stable while this split is made. First verify actual JNI exports, Gradle native packaging, and all call sites; then extract behind characterization tests.
 
+## Implementation progress on this branch
+
+The first low-risk extraction has now been applied to the Android/Kotlin layer:
+
+- `MycologySyncRunner`, `MycologySyncResult`, and `AndroidMycologySyncFactory` now live under `apps/android/app/mycology`, not `:shared-shell`.
+- Mycology owns a narrow `MycologySessionPort`; an Android adapter translates the shared authentication/session capability into that product-owned contract.
+- Mycology sync contract tests moved from `:shared-shell` to the Mycology app module and use a fake Mycology session port. They no longer need to construct internal shared-shell session implementation types.
+- The Android product-shell boundary check now asserts that Mycology sync orchestration, its factory, and its tests remain inside the Mycology module.
+- The shared shell still supplies neutral session/authentication primitives and the native JNI wrapper. The JNI library currently still exports the Mycology sync operation through `NativeProductBridge`; extracting that native symbol into a Mycology-only Rust library is a later step because it requires changing the JNI export/package and native build/package configuration together.
+- No GreenTech files or behavior were changed. No Laboratory behavior was changed.
+
+This is an incremental boundary extraction, not yet full Mycology runtime autonomy. The native Rust product bridge and the multi-domain SQLite adapter remain coupled and are explicitly still in scope for later stages.
+
+## Validation status
+
+- Source and Gradle dependency declarations were inspected.
+- The new Mycology test location and ownership assertions were committed.
+- A GitHub Actions run has **not** yet been observed for this branch. Do not treat these source changes as compiled or tested until CI executes successfully.
+- Next validation must include Kotlin compilation, Mycology unit tests, all three Android app builds, Rust workspace tests, and the existing domain-boundary checks.
+
 ## Migration sequence
 
 1. **Characterize and protect:** record current Mycology behavior and tests; identify every production caller of the product bridge and sync runtime.
