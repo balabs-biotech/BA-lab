@@ -407,6 +407,16 @@ mod tests {
         ApplicationTransaction::commit(read).unwrap();
 
         drop(store);
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut recovery = reopened.begin(&context).unwrap();
+        let recovered = <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::pending(
+            &reopened, &mut recovery, &scope, 10,
+        ).unwrap();
+        assert_eq!(recovered.len(), 2);
+        assert!(recovered[0].payload().contains("EVT-PORT"));
+        assert!(recovered[1].payload().contains("EVT-PORT-2"));
+        ApplicationTransaction::commit(recovery).unwrap();
+        drop(reopened);
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
         let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
