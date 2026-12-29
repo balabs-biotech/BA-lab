@@ -844,6 +844,29 @@ mod mycology_cultivation_service_tests {
         assert_eq!(commits.load(Ordering::SeqCst), 1);
     }
 
+
+    #[test]
+    fn authorized_cycle_query_returns_only_the_requested_registered_cycle() {
+        let commits = Arc::new(AtomicUsize::new(0));
+        let uow = TestUnitOfWork(Arc::clone(&commits));
+        let auth = TestAuthorization(AuthorizationDecision::Allowed);
+        let persistence = TestPersistence::default();
+        let mut register = CultivationRegister::new();
+        register.register(cycle()).unwrap();
+        *persistence.0.lock().unwrap() = register;
+
+        let result = get_mycology_cultivation_cycle(
+            &uow,
+            &auth,
+            &persistence,
+            &context(),
+            CultivationCycleId::parse("CYC-SERVICE").unwrap(),
+        );
+
+        assert_eq!(result.unwrap().id().as_str(), "CYC-SERVICE");
+        assert_eq!(commits.load(Ordering::SeqCst), 1);
+    }
+
     #[test]
     fn authorized_commands_create_fruiting_and_record_sequential_harvests() {
         let commits = Arc::new(AtomicUsize::new(0));
