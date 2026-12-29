@@ -139,3 +139,32 @@ test("dispose drops the in-memory session without writing browser storage", asyn
   assert.equal(session.hasSession(), false);
   assert.equal(session.getState().status, "signed_out");
 });
+
+test("a late membership response cannot resurrect a session after sign-out", async () => {
+  let resolveMembership;
+  const membershipPending = new Promise((resolve) => { resolveMembership = resolve; });
+  let call = 0;
+  const fetchImpl = async () => {
+    call += 1;
+    if (call === 1) return response(200, {
+      access_token: "access-secret",
+      user: { id: USER_ID, email: "lab@example.test" },
+    });
+    return membershipPending;
+  };
+  const session = createMycologyBrowserSession({
+    projectUrl: PROJECT_URL,
+    publishableKey: PUBLISHABLE_KEY,
+    fetchImpl,
+  });
+
+  const signInPending = session.signIn("lab@example.test", "password");
+  await Promise.resolve();
+  await session.signOut();
+  resolveMembership(response(200, [{ organization_id: ORG_ID }]));
+  const signInResult = await signInPending;
+
+  assert.equal(signInResult.status, "signed_out");
+  assert.equal(session.hasSession(), false);
+  assert.equal(session.getState().status, "signed_out");
+});
