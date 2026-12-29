@@ -1,5 +1,5 @@
 //! Versioned canonical JSON payloads for Mycology cultivation events.
-use cultureops_mycology::{CultivationCycleId, CultivationEvent, CultivationEventKind};
+use cultureops_mycology::{CultivationCycle, CultivationEvent, CultivationEventKind};
 use crate::{LocalStorageScope, SyncOperation, SyncOperationId, SyncPayloadMetadataError};
 
 pub const MYCOLOGY_CULTIVATION_PAYLOAD_KIND_V1: &str = "mycology.cultivation-event";
@@ -9,12 +9,19 @@ pub const MYCOLOGY_CULTIVATION_CANONICALIZATION_V1: &str = "rfc8785-jcs";
 #[derive(Clone, Debug, PartialEq)]
 pub struct MycologyCultivationSyncPayload {
     cycle_id: String,
+    inoculum_culture_id: String,
+    substrate_material_id: String,
     event: CultivationEvent,
 }
 
 impl MycologyCultivationSyncPayload {
-    pub fn new(cycle_id: CultivationCycleId, event: CultivationEvent) -> Self {
-        Self { cycle_id: cycle_id.as_str().to_owned(), event }
+    pub fn new(cycle: &CultivationCycle, event: CultivationEvent) -> Self {
+        Self {
+            cycle_id: cycle.id().as_str().to_owned(),
+            inoculum_culture_id: cycle.inoculum_culture_id().as_str().to_owned(),
+            substrate_material_id: cycle.substrate_material().as_str().to_owned(),
+            event,
+        }
     }
     pub fn cycle_id(&self) -> &str { &self.cycle_id }
     pub fn event(&self) -> &CultivationEvent { &self.event }
@@ -22,6 +29,8 @@ impl MycologyCultivationSyncPayload {
     /// RFC 8785 JSON bytes with object members emitted in lexicographic order.
     pub fn canonical_bytes(&self) -> Result<Vec<u8>, MycologyCultivationPayloadError> {
         let cycle_id = json_string(&self.cycle_id);
+        let inoculum_culture_id = json_string(&self.inoculum_culture_id);
+        let substrate_material_id = json_string(&self.substrate_material_id);
         let event_id = json_string(self.event.id().as_str());
         let occurred_at = self.event.occurred_at().to_string();
         let kind = match self.event.kind() {
@@ -46,8 +55,8 @@ impl MycologyCultivationSyncPayload {
             }
         };
         let json = format!(
-            r#"{{"cycle_id":{},"event":{{"event_id":{},"kind":{},"occurred_at":{}}},"schema_version":1}}"#,
-            cycle_id, event_id, kind, occurred_at
+            r#"{{"cycle_id":{},"event":{{"event_id":{},"kind":{},"occurred_at":{}}},"inoculum_culture_id":{},"schema_version":1,"substrate_material_id":{}}}"#,
+            cycle_id, event_id, kind, occurred_at, inoculum_culture_id, substrate_material_id
         );
         Ok(json.into_bytes())
     }
