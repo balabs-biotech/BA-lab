@@ -3,7 +3,7 @@
 
 do $$
 declare
-  v_signature regprocedure := 'public.accept_mycology_cultivation_event(uuid,text,integer,text,text)'::regprocedure;
+  v_signature regprocedure := 'public.accept_mycology_cultivation_event(uuid,text,integer,text,text,text)'::regprocedure;
   v_proc record;
   v_search_path text;
   v_definition text;
