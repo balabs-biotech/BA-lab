@@ -5,12 +5,14 @@
 
 use crate::{SupabaseAuthenticatedSession, SupabaseRpcTransport};
 use cultureops_core::{
-    ApplicationContext, LocalStorageScope, SyncApplyReceipt, SyncServerAuthorizationCode,
+    mycology_cultivation_sync_envelope_v1, ApplicationContext, ApplicationTransaction,
+    LocalStorageScope, MycologyCultivationEnvelopeError, MycologyCultivationRegisterPort,
+    SyncApplyReceipt, SyncApplyRequest, SyncOperation, SyncServerAuthorizationCode,
     SyncServerConflict, SyncServerConflictCode, SyncServerRejected, SyncServerRejectionCode,
     SyncServerResponse, SyncServerRetryableFailure, SyncServerTransientCode,
     SyncServerUnauthorized, SyncTransportEnvelope,
 };
-use cultureops_sync_runtime::SyncTransportPort;
+use cultureops_sync_runtime::{SyncRuntimePreparedEnvelope, SyncTransportPort};
 use serde_json::{json, Value};
 use std::fmt;
 
@@ -46,6 +48,64 @@ impl fmt::Display for MycologyCultivationRpcError {
 }
 
 impl std::error::Error for MycologyCultivationRpcError {}
+
+/// Errors while preparing a Mycology envelope from the durable local register.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MycologyCultivationEnvelopePreparationError<E> {
+    ScopeMismatch,
+    MissingPayloadMetadata,
+    StorageBegin(E),
+    StorageLoad(E),
+    StorageCommit(E),
+    Envelope(MycologyCultivationEnvelopeError),
+}
+
+/// Loads the scoped append-only register after the worker has committed its
+/// lease claim, then derives the optimistic server revision from that history.
+/// The read transaction is committed before the network transport is invoked.
+pub fn prepare_mycology_cultivation_envelope<U, P>(
+    unit_of_work: &U,
+    persistence: &P,
+    context: &ApplicationContext,
+    operation: &SyncOperation<String>,
+) -> Result<
+    SyncRuntimePreparedEnvelope,
+    MycologyCultivationEnvelopePreparationError<U::Error>,
+>
+where
+    U: cultureops_core::LocalStorageUnitOfWork,
+    P: MycologyCultivationRegisterPort<U::Transaction, Error = U::Error>,
+    U::Transaction: ApplicationTransaction,
+{
+    let scope = LocalStorageScope::from_context(context);
+    if operation.scope() != &scope {
+        return Err(MycologyCultivationEnvelopePreparationError::ScopeMismatch);
+    }
+    let mut transaction = unit_of_work
+        .begin_local(&scope)
+        .map_err(MycologyCultivationEnvelopePreparationError::StorageBegin)?;
+    let register = persistence
+        .load_cultivation_register(&mut transaction, context)
+        .map_err(MycologyCultivationEnvelopePreparationError::StorageLoad)?;
+    transaction
+        .commit()
+        .map_err(MycologyCultivationEnvelopePreparationError::StorageCommit)?;
+
+    let digest = operation
+        .payload_metadata()
+        .ok_or(MycologyCultivationEnvelopePreparationError::MissingPayloadMetadata)?
+        .digest()
+        .clone();
+    let request = SyncApplyRequest::new(context.clone(), operation.clone(), digest)
+        .map_err(|_| MycologyCultivationEnvelopePreparationError::ScopeMismatch)?;
+    let envelope = mycology_cultivation_sync_envelope_v1(request, &register)
+        .map_err(MycologyCultivationEnvelopePreparationError::Envelope)?;
+    let expected_digest = envelope.payload_digest().clone();
+    Ok(SyncRuntimePreparedEnvelope {
+        expected_digest,
+        envelope,
+    })
+}
 
 /// One authenticated Mycology RPC client, scoped to the verified app session
 /// and active organization. Recreate it when the access token or scope changes.
