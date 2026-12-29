@@ -75,14 +75,14 @@ export function createMycologyBrowserSession({ projectUrl, publishableKey, fetch
         body: { email: email.trim(), password },
       });
       const accessToken = auth.data?.access_token;
-      const refreshToken = auth.data?.refresh_token;
       const userId = auth.data?.user?.id;
       if (!auth.ok || typeof accessToken !== "string" || !accessToken ||
-          typeof refreshToken !== "string" || !refreshToken || !UUID_PATTERN.test(userId || "")) {
+          !UUID_PATTERN.test(userId || "")) {
         return clearSession("Connexion refusée. Vérifiez vos identifiants ou réessayez plus tard.");
       }
 
-      credentials = { accessToken, refreshToken, userId };
+      // Do not retain the refresh token until its rotation and revocation lifecycle is implemented.
+      credentials = { accessToken, userId };
       const membership = await request(
         `/rest/v1/organization_members?select=organization_id&user_id=eq.${encodeURIComponent(userId)}&order=created_at.asc&limit=2`,
         { token: accessToken },
