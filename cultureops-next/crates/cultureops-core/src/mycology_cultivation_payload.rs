@@ -43,9 +43,9 @@ impl MycologyCultivationSyncPayload {
         let event_id = json_string(self.event.id().as_str());
         let occurred_at = self.event.occurred_at().to_string();
         let kind = match self.event.kind() {
-            CultivationEventKind::Inoculated => format!(r#"{{"type":"inoculated"}}"#),
+            CultivationEventKind::Inoculated => r#"{"type":"inoculated"}"#.to_owned(),
             CultivationEventKind::FruitingInitiated => {
-                format!(r#"{{"type":"fruiting_initiated"}}"#)
+                r#"{"type":"fruiting_initiated"}"#.to_owned()
             }
             CultivationEventKind::HarvestRecorded {
                 flush_number,
@@ -56,8 +56,7 @@ impl MycologyCultivationSyncPayload {
                 }
                 let number = canonical_jcs_number(*fresh_weight_g)?;
                 format!(
-                    r#"{{"flush_number":{},"fresh_weight_g":{},"type":"harvest_recorded"}}"#,
-                    flush_number, number
+                    r#"{{"flush_number":{flush_number},"fresh_weight_g":{number},"type":"harvest_recorded"}}"#
                 )
             }
             CultivationEventKind::ContaminationReported { observation } => {
@@ -69,18 +68,17 @@ impl MycologyCultivationSyncPayload {
                     json_string(observation)
                 )
             }
-            CultivationEventKind::Closed => format!(r#"{{"type":"closed"}}"#),
+            CultivationEventKind::Closed => r#"{"type":"closed"}"#.to_owned(),
             CultivationEventKind::Aborted { reason } => {
                 let reason = reason
                     .as_deref()
                     .map(json_string)
                     .unwrap_or_else(|| "null".to_owned());
-                format!(r#"{{"reason":{},"type":"aborted"}}"#, reason)
+                format!(r#"{{"reason":{reason},"type":"aborted"}}"#)
             }
         };
         let json = format!(
-            r#"{{"cycle_id":{},"event":{{"event_id":{},"kind":{},"occurred_at":{}}},"inoculum_culture_id":{},"schema_version":1,"substrate_material_id":{}}}"#,
-            cycle_id, event_id, kind, occurred_at, inoculum_culture_id, substrate_material_id
+            r#"{{"cycle_id":{cycle_id},"event":{{"event_id":{event_id},"kind":{kind},"occurred_at":{occurred_at}}},"inoculum_culture_id":{inoculum_culture_id},"schema_version":1,"substrate_material_id":{substrate_material_id}}}"#
         );
         Ok(json.into_bytes())
     }
