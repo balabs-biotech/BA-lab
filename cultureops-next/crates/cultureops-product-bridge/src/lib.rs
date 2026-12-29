@@ -356,6 +356,32 @@ mod session_bridge_tests {
     use super::authenticate_supabase_session_json;
 
     #[test]
+    fn native_mycology_worker_rejects_missing_token_before_opening_storage_or_network() {
+        let result = super::run_mycology_sync_once_json(
+            "",
+            "https://project.supabase.co",
+            "publishable-key",
+            "",
+        );
+        let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
+        assert_eq!(payload["ok"], false);
+        assert_eq!(payload["error"], "missing_access_token");
+    }
+
+    #[test]
+    fn native_mycology_worker_rejects_invalid_configuration_before_network_access() {
+        let result = super::run_mycology_sync_once_json(
+            "/tmp/mycology-bridge-test.sqlite",
+            "http://remote.example",
+            "publishable-key",
+            "opaque-user-token",
+        );
+        let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
+        assert_eq!(payload["ok"], false);
+        assert_eq!(payload["error"], "invalid_configuration");
+    }
+
+    #[test]
     fn rejects_empty_access_token_without_claiming_an_authenticated_session() {
         let result = authenticate_supabase_session_json(
             "https://project.supabase.co",
@@ -431,6 +457,48 @@ pub extern "system" fn Java_com_balabs_cultureops_shared_NativeProductBridge_nat
     let publishable_key: String = publishable_key.into();
     let access_token: String = access_token.into();
     let result = authenticate_supabase_session_json(&project_url, &publishable_key, &access_token);
+    match env.new_string(result) {
+        Ok(value) => value.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+/// JNI entry point for one authenticated Mycology outbox delivery.
+///
+/// The call performs bounded blocking HTTP and must be dispatched by Kotlin
+/// through SupabaseSessionOperationRunner's background Executor.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_balabs_cultureops_shared_NativeProductBridge_nativeRunMycologySyncOnce(
+    mut env: jni::JNIEnv<'_>,
+    _this: jni::objects::JObject<'_>,
+    database_path: jni::objects::JString<'_>,
+    project_url: jni::objects::JString<'_>,
+    publishable_key: jni::objects::JString<'_>,
+    access_token: jni::objects::JString<'_>,
+) -> jni::sys::jstring {
+    let Ok(database_path) = env.get_string(&database_path) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(project_url) = env.get_string(&project_url) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(publishable_key) = env.get_string(&publishable_key) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(access_token) = env.get_string(&access_token) else {
+        return std::ptr::null_mut();
+    };
+    let database_path: String = database_path.into();
+    let project_url: String = project_url.into();
+    let publishable_key: String = publishable_key.into();
+    let access_token: String = access_token.into();
+    let result = run_mycology_sync_once_json(
+        &database_path,
+        &project_url,
+        &publishable_key,
+        &access_token,
+    );
     match env.new_string(result) {
         Ok(value) => value.into_raw(),
         Err(_) => std::ptr::null_mut(),
