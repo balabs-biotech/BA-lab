@@ -63,12 +63,10 @@ class MycologySyncRunner internal constructor(
         sessionRunner.restore { refreshResult ->
             when (refreshResult) {
                 is MycologySessionRestoreResult.Failure -> callback(MycologySyncResult.Failure(refreshResult.cause))
-                is SessionOperationResult.Success -> when (refreshResult.state) {
-                    is SessionState.Authenticated -> runAttempt(1, callback)
-                    SessionState.Offline -> callback(MycologySyncResult.Offline)
-                    SessionState.ReauthenticationRequired -> callback(MycologySyncResult.ReauthenticationRequired)
-                    SessionState.SignedOut -> callback(MycologySyncResult.SessionUnavailable)
-                }
+                MycologySessionRestoreResult.Authenticated -> runAttempt(1, callback)
+                MycologySessionRestoreResult.Offline -> callback(MycologySyncResult.Offline)
+                MycologySessionRestoreResult.ReauthenticationRequired -> callback(MycologySyncResult.ReauthenticationRequired)
+                MycologySessionRestoreResult.SignedOut -> callback(MycologySyncResult.SessionUnavailable)
             }
         }
     }
