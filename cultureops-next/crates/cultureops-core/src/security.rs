@@ -154,7 +154,6 @@ pub fn organization_role_allows_cultivation_cycle(
         .unwrap_or(false)
 }
 
-
 /// Reasons why an otherwise authenticated request is not authorized.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AuthorizationDenialReason {
@@ -243,7 +242,6 @@ pub trait AuthorizationPort<T: ApplicationTransaction> {
         request: &AuthorizationRequest,
     ) -> Result<AuthorizationDecision, Self::Error>;
 }
-
 
 /// Transaction-bound lookup of the caller's current organization role.
 ///
