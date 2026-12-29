@@ -23,6 +23,7 @@ export function createMycologyBrowserSession({ projectUrl, publishableKey, fetch
   // sessionStorage, IndexedDB, URL parameters, or cross-origin persistence.
   let credentials = null;
   let state = { ...EMPTY_STATE };
+  let generation = 0;
 
   function publish(next) {
     state = { ...next };
@@ -64,6 +65,7 @@ export function createMycologyBrowserSession({ projectUrl, publishableKey, fetch
   }
 
   async function signIn(email, password) {
+    const attempt = ++generation;
     clearSession("Connexion en cours…");
     if (typeof email !== "string" || !email.trim() || typeof password !== "string" || !password) {
       return clearSession("Renseignez votre adresse e-mail et votre mot de passe.");
@@ -74,6 +76,7 @@ export function createMycologyBrowserSession({ projectUrl, publishableKey, fetch
         method: "POST",
         body: { email: email.trim(), password },
       });
+      if (attempt !== generation) return { ...state };
       const accessToken = auth.data?.access_token;
       const userId = auth.data?.user?.id;
       if (!auth.ok || typeof accessToken !== "string" || !accessToken ||
@@ -87,6 +90,7 @@ export function createMycologyBrowserSession({ projectUrl, publishableKey, fetch
         `/rest/v1/organization_members?select=organization_id&user_id=eq.${encodeURIComponent(userId)}&order=created_at.asc&limit=2`,
         { token: accessToken },
       );
+      if (attempt !== generation) return { ...state };
       const rows = membership.data;
       if (!membership.ok || !Array.isArray(rows) || rows.length !== 1 ||
           !UUID_PATTERN.test(rows[0]?.organization_id || "")) {
@@ -104,11 +108,13 @@ export function createMycologyBrowserSession({ projectUrl, publishableKey, fetch
         message: "Identité et organisation vérifiées. Les opérations partagées restent contrôlées côté serveur.",
       });
     } catch {
+      if (attempt !== generation) return { ...state };
       return clearSession("Le service d’identité est indisponible. Réessayez lorsque la connexion revient.");
     }
   }
 
   async function signOut() {
+    generation += 1;
     const current = credentials;
     credentials = null;
     const result = clearSession("Session locale fermée.");
@@ -123,6 +129,7 @@ export function createMycologyBrowserSession({ projectUrl, publishableKey, fetch
   }
 
   function dispose() {
+    generation += 1;
     clearSession("Session fermée à la fermeture de cet espace.");
   }
 
