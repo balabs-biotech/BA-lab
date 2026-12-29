@@ -132,9 +132,15 @@ begin
   end;
 
   if jsonb_typeof(v_payload) is distinct from 'object'
+     or jsonb_object_length(v_payload) <> 5
+     or jsonb_typeof(v_payload->'schema_version') is distinct from 'number'
      or v_payload->>'schema_version' is distinct from '1'
+     or jsonb_typeof(v_payload->'cycle_id') is distinct from 'string'
      or v_payload->>'cycle_id' is distinct from p_cycle_id
-     or jsonb_typeof(v_payload->'event') is distinct from 'object' then
+     or jsonb_typeof(v_payload->'inoculum_culture_id') is distinct from 'string'
+     or jsonb_typeof(v_payload->'substrate_material_id') is distinct from 'string'
+     or jsonb_typeof(v_payload->'event') is distinct from 'object'
+     or jsonb_object_length(v_payload->'event') <> 3 then
     raise exception 'invalid_mycology_payload_schema' using errcode = '22023';
   end if;
 
@@ -142,7 +148,10 @@ begin
   v_kind := v_event->'kind';
   v_event_id := nullif(btrim(v_event->>'event_id'), '');
   v_event_type := v_kind->>'type';
-  if v_event_id is null or jsonb_typeof(v_kind) is distinct from 'object'
+  if v_event_id is null
+     or jsonb_typeof(v_event->'event_id') is distinct from 'string'
+     or jsonb_typeof(v_event->'occurred_at') is distinct from 'number'
+     or jsonb_typeof(v_kind) is distinct from 'object'
      or v_event_type is null or v_event_type not in ('inoculated','fruiting_initiated','harvest_recorded',
                              'contamination_reported','closed','aborted') then
     raise exception 'invalid_mycology_event' using errcode = '22023';
@@ -154,6 +163,32 @@ begin
   exception when others then
     raise exception 'invalid_mycology_event_timestamp' using errcode = '22023';
   end;
+
+  case v_event_type
+    when 'harvest_recorded' then
+      if jsonb_object_length(v_kind) <> 3
+         or not (v_kind ? 'flush_number')
+         or not (v_kind ? 'fresh_weight_g')
+         or jsonb_typeof(v_kind->'flush_number') is distinct from 'number'
+         or jsonb_typeof(v_kind->'fresh_weight_g') is distinct from 'number' then
+        raise exception 'invalid_mycology_harvest' using errcode = '22023';
+      end if;
+    when 'contamination_reported' then
+      if jsonb_object_length(v_kind) <> 2
+         or not (v_kind ? 'observation')
+         or jsonb_typeof(v_kind->'observation') is distinct from 'string' then
+        raise exception 'invalid_mycology_contamination' using errcode = '22023';
+      end if;
+    when 'aborted' then
+      if jsonb_object_length(v_kind) <> 2 or not (v_kind ? 'reason')
+         or (jsonb_typeof(v_kind->'reason') not in ('string','null')) then
+        raise exception 'invalid_mycology_abort' using errcode = '22023';
+      end if;
+    else
+      if jsonb_object_length(v_kind) <> 1 then
+        raise exception 'invalid_mycology_event_fields' using errcode = '22023';
+      end if;
+  end case;
 
   -- Serialize duplicate operation IDs and same-cycle revisions independently.
   perform pg_advisory_xact_lock(hashtextextended(
