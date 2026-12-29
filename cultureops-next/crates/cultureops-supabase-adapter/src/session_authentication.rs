@@ -60,7 +60,49 @@ pub struct SupabaseSessionAuthenticationAdapter<T> {
     publishable_key: String,
 }
 
+/// A session whose access token and application scope were validated together
+/// by Supabase Auth and the RLS-protected membership lookup.
+#[derive(Clone, Debug)]
+pub struct SupabaseAuthenticatedSession {
+    context: ApplicationContext,
+    access_token: String,
+}
+
+impl SupabaseAuthenticatedSession {
+    pub fn context(&self) -> &ApplicationContext {
+        &self.context
+    }
+
+    pub(crate) fn access_token(&self) -> &str {
+        &self.access_token
+    }
+
+    #[cfg(test)]
+    pub(crate) fn from_verified_parts_for_test(
+        context: ApplicationContext,
+        access_token: impl Into<String>,
+    ) -> Self {
+        Self {
+            context,
+            access_token: access_token.into(),
+        }
+    }
+}
+
 impl<T: SupabaseRestTransport> SupabaseSessionAuthenticationAdapter<T> {
+    /// Returns a transport-ready session only after verifying this exact token
+    /// and deriving its user/organization context from Supabase.
+    pub fn authenticate_session(
+        &self,
+        credential: &cultureops_core::SessionCredential,
+    ) -> Result<SupabaseAuthenticatedSession, SupabaseSessionAuthenticationError> {
+        let context = <Self as SessionAuthenticationPort>::authenticate(self, credential)?;
+        Ok(SupabaseAuthenticatedSession {
+            context,
+            access_token: credential.expose_to_authenticator().to_owned(),
+        })
+    }
+
     pub fn new(
         transport: T,
         project_url: impl Into<String>,
