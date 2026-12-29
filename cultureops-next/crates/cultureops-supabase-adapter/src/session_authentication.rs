@@ -406,6 +406,7 @@ mod tests {
     }
 
     fn block_on_ready<F: std::future::Future>(future: F) -> F::Output {
+        use std::future::Future;
         use std::task::{Context, Poll, Waker};
         let waker = Waker::noop();
         let mut context = Context::from_waker(waker);
@@ -457,8 +458,9 @@ mod tests {
         assert_eq!(
             block_on_ready(
                 adapter.authenticate_session(&SessionCredential::new("expired-browser-token")),
-            ),
-            Err(SupabaseSessionAuthenticationError::InvalidSession),
+            )
+            .unwrap_err(),
+            SupabaseSessionAuthenticationError::InvalidSession,
         );
         assert_eq!(adapter.transport.requests.borrow().len(), 1);
     }
