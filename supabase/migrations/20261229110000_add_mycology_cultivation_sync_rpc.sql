@@ -91,6 +91,8 @@ declare
   v_payload_cycle_id text;
   v_culture_id uuid;
   v_material_id uuid;
+  v_culture_domain text;
+  v_material_domain text;
   v_occurred_at bigint;
   v_occurred_at_ts timestamptz;
   v_flush integer;
@@ -225,6 +227,22 @@ begin
     exception when others then
       raise exception 'mycology_cycle_lineage_required' using errcode = '22023';
     end;
+    select
+      private.get_biological_domain(p_organization_id, 'culture', c.id, c.metadata ->> 'domain'),
+      private.get_biological_domain(p_organization_id, 'material', m.id, m.metadata ->> 'domain')
+      into v_culture_domain, v_material_domain
+      from public.cultures c
+      join public.materials m
+        on m.organization_id = c.organization_id
+       and m.id = c.material_id
+     where c.organization_id = p_organization_id
+       and c.id = v_culture_id
+       and m.id = v_material_id;
+    if not found or v_culture_domain is distinct from 'mycology'
+       or v_material_domain is distinct from 'mycology' then
+      raise exception 'mycology_cycle_lineage_out_of_domain' using errcode = '23514';
+    end if;
+
     insert into public.mycology_cultivation_cycles (
       organization_id,id,inoculum_culture_id,substrate_material_id,status,
       last_flush_number,revision,created_by,created_at,updated_at
