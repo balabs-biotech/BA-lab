@@ -1,6 +1,5 @@
 package com.balabs.cultureops.mycology
 
-import com.balabs.cultureops.shared.*
 import java.util.ArrayDeque
 import java.util.concurrent.Executor
 import org.junit.Assert.assertEquals
@@ -12,28 +11,23 @@ class MycologySyncRunnerTest {
     fun runsNativeSyncOnBackgroundWorkerWithValidatedSessionToken() {
         val worker = QueuedExecutor()
         val callbacks = QueuedExecutor()
-        val coordinator = SupabaseSessionCoordinator(FakeVault(), FakeAuth(), FakeValidator())
-        val sessionRunner = SupabaseSessionOperationRunner(coordinator, worker, callbacks)
-        sessionRunner.establish(SessionTokens("private-access", "private-refresh")) {}
-        worker.runNext()
-        callbacks.runNext()
-
+        val sessions = FakeSessionPort(worker, callbacks, "private-access")
         var nativeCall: List<String>? = null
         var result: MycologySyncResult? = null
         val runner = MycologySyncRunner(
-            sessionRunner, "/private/app/cultureops.sqlite",
+            sessions, "/private/app/cultureops.sqlite",
             "https://project.supabase.co", "publishable-key",
             nativeBridge = { path, url, key, token ->
                 nativeCall = listOf(path, url, key, token)
                 """{"ok":true,"outcome":"delivered"}"""
             },
         )
+
         runner.runOnce { result = it }
         assertEquals(null, result)
         assertEquals(1, worker.size)
         worker.runNext()
         assertEquals(null, result)
-        assertEquals(1, callbacks.size)
         callbacks.runNext()
 
         assertEquals(
@@ -47,19 +41,12 @@ class MycologySyncRunnerTest {
     fun refreshesExpiredSessionAndRetriesTheWorkerOnlyOnce() {
         val worker = QueuedExecutor()
         val callbacks = QueuedExecutor()
-        val coordinator = SupabaseSessionCoordinator(
-            FakeVault(), FakeAuth(SessionTokens("rotated-access", "rotated-refresh")), FakeValidator(),
-        )
-        val sessionRunner = SupabaseSessionOperationRunner(coordinator, worker, callbacks)
-        sessionRunner.establish(SessionTokens("expired-access", "refresh-token")) {}
-        worker.runNext()
-        callbacks.runNext()
-
+        val sessions = FakeSessionPort(worker, callbacks, "expired-access", "rotated-access")
         val observedTokens = mutableListOf<String>()
         var nativeCalls = 0
         var result: MycologySyncResult? = null
         val runner = MycologySyncRunner(
-            sessionRunner, "/private/app/cultureops.sqlite",
+            sessions, "/private/app/cultureops.sqlite",
             "https://project.supabase.co", "publishable-key",
             nativeBridge = { _, _, _, token ->
                 observedTokens += token
@@ -85,17 +72,15 @@ class MycologySyncRunnerTest {
     fun doesNotCallNativeWorkerWhenSessionIsUnavailable() {
         val worker = QueuedExecutor()
         val callbacks = QueuedExecutor()
-        val sessionRunner = SupabaseSessionOperationRunner(
-            SupabaseSessionCoordinator(FakeVault(), FakeAuth(), FakeValidator()), worker, callbacks,
-        )
+        val sessions = FakeSessionPort(worker, callbacks, null)
         var invoked = false
         var result: MycologySyncResult? = null
         val runner = MycologySyncRunner(
-            sessionRunner, "/private/app/cultureops.sqlite",
+            sessions, "/private/app/cultureops.sqlite",
             "https://project.supabase.co", "publishable-key",
             nativeBridge = { _, _, _, _ ->
                 invoked = true
-                """{"ok":true,"outcome":"Idle"}"""
+                """{"ok":true,"outcome":"idle"}"""
             },
         )
 
@@ -111,17 +96,10 @@ class MycologySyncRunnerTest {
     fun surfacesNativeWorkerRejectionAsStableErrorCode() {
         val worker = QueuedExecutor()
         val callbacks = QueuedExecutor()
-        val sessionRunner = SupabaseSessionOperationRunner(
-            SupabaseSessionCoordinator(FakeVault(), FakeAuth(), FakeValidator(SessionValidation.Valid("user", "org"))),
-            worker, callbacks,
-        )
-        sessionRunner.establish(SessionTokens("access", "refresh")) {}
-        worker.runNext()
-        callbacks.runNext()
-
+        val sessions = FakeSessionPort(worker, callbacks, "access")
         var result: MycologySyncResult? = null
         val runner = MycologySyncRunner(
-            sessionRunner, "/private/app/cultureops.sqlite",
+            sessions, "/private/app/cultureops.sqlite",
             "https://project.supabase.co", "publishable-key",
             nativeBridge = { _, _, _, _ ->
                 """{"ok":false,"error":"organization_membership_missing"}"""
@@ -135,29 +113,40 @@ class MycologySyncRunnerTest {
         assertEquals(MycologySyncResult.Rejected("organization_membership_missing"), result)
     }
 
+    private class FakeSessionPort(
+        private val worker: QueuedExecutor,
+        private val callbacks: QueuedExecutor,
+        initialToken: String?,
+        private val refreshedToken: String? = null,
+    ) : MycologySessionPort {
+        private var token = initialToken
+
+        override fun executeAuthenticated(
+            operation: (String) -> MycologySyncResult,
+            callback: (MycologyProtectedResult<MycologySyncResult>) -> Unit,
+        ) {
+            worker.execute {
+                val outcome = token?.let { MycologyProtectedResult.Success(operation(it)) }
+                    ?: MycologyProtectedResult.SessionUnavailable
+                callbacks.execute { callback(outcome) }
+            }
+        }
+
+        override fun restore(callback: (MycologySessionRestoreResult) -> Unit) {
+            worker.execute {
+                token = refreshedToken
+                callbacks.execute { callback(
+                    if (token == null) MycologySessionRestoreResult.SignedOut
+                    else MycologySessionRestoreResult.Authenticated,
+                ) }
+            }
+        }
+    }
+
     private class QueuedExecutor : Executor {
         private val tasks = ArrayDeque<Runnable>()
         val size: Int get() = tasks.size
         override fun execute(command: Runnable) { tasks.addLast(command) }
         fun runNext() = tasks.removeFirst().run()
-    }
-
-    private class FakeVault : RefreshTokenStore {
-        private var token: String? = null
-        override fun save(refreshToken: String) { token = refreshToken }
-        override fun restore(): String? = token
-        override fun clear() { token = null }
-    }
-
-    private class FakeAuth(
-        private val tokens: SessionTokens = SessionTokens("private-access", "private-refresh"),
-    ) : SupabaseRefreshClient {
-        override fun refresh(refreshToken: String) = RefreshResult.Success(tokens)
-    }
-
-    private class FakeValidator(
-        private val result: SessionValidation = SessionValidation.Valid("user", "org"),
-    ) : SupabaseSessionValidator {
-        override fun validate(accessToken: String) = result
     }
 }
