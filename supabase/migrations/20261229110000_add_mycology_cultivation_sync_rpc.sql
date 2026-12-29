@@ -134,7 +134,7 @@ begin
   end;
 
   if jsonb_typeof(v_payload) is distinct from 'object'
-     or jsonb_object_length(v_payload) <> 5
+     or (select count(*) from jsonb_object_keys(v_payload)) <> 5
      or jsonb_typeof(v_payload->'schema_version') is distinct from 'number'
      or v_payload->>'schema_version' is distinct from '1'
      or jsonb_typeof(v_payload->'cycle_id') is distinct from 'string'
@@ -142,7 +142,7 @@ begin
      or jsonb_typeof(v_payload->'inoculum_culture_id') is distinct from 'string'
      or jsonb_typeof(v_payload->'substrate_material_id') is distinct from 'string'
      or jsonb_typeof(v_payload->'event') is distinct from 'object'
-     or jsonb_object_length(v_payload->'event') <> 3 then
+     or (select count(*) from jsonb_object_keys(v_payload->'event')) <> 3 then
     raise exception 'invalid_mycology_payload_schema' using errcode = '22023';
   end if;
 
@@ -168,7 +168,7 @@ begin
 
   case v_event_type
     when 'harvest_recorded' then
-      if jsonb_object_length(v_kind) <> 3
+      if (select count(*) from jsonb_object_keys(v_kind)) <> 3
          or not (v_kind ? 'flush_number')
          or not (v_kind ? 'fresh_weight_g')
          or jsonb_typeof(v_kind->'flush_number') is distinct from 'number'
@@ -176,18 +176,18 @@ begin
         raise exception 'invalid_mycology_harvest' using errcode = '22023';
       end if;
     when 'contamination_reported' then
-      if jsonb_object_length(v_kind) <> 2
+      if (select count(*) from jsonb_object_keys(v_kind)) <> 2
          or not (v_kind ? 'observation')
          or jsonb_typeof(v_kind->'observation') is distinct from 'string' then
         raise exception 'invalid_mycology_contamination' using errcode = '22023';
       end if;
     when 'aborted' then
-      if jsonb_object_length(v_kind) <> 2 or not (v_kind ? 'reason')
+      if (select count(*) from jsonb_object_keys(v_kind)) <> 2 or not (v_kind ? 'reason')
          or (jsonb_typeof(v_kind->'reason') not in ('string','null')) then
         raise exception 'invalid_mycology_abort' using errcode = '22023';
       end if;
     else
-      if jsonb_object_length(v_kind) <> 1 then
+      if (select count(*) from jsonb_object_keys(v_kind)) <> 1 then
         raise exception 'invalid_mycology_event_fields' using errcode = '22023';
       end if;
   end case;
