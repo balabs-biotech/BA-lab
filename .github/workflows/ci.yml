@@ -33,6 +33,10 @@ jobs:
           workspaces: cultureops-next
       - name: Run all Rust workspace tests
         run: cargo test --workspace
+      - name: Install browser WebAssembly target
+        run: rustup target add wasm32-unknown-unknown
+      - name: Compile browser Supabase Fetch transport
+        run: cargo check -p cultureops-supabase-adapter --target wasm32-unknown-unknown
       - name: Check Rust formatting
         run: cargo fmt --all -- --check
       - name: Run Clippy with warnings denied
