@@ -76,6 +76,16 @@ begin
     raise exception 'FAIL: identical operation retry did not return the original receipt';
   end if;
 
+  begin
+    perform public.accept_mycology_cultivation_event(
+      v_org, 'CYC-RPC-1', 0, 'OP-RPC-1',
+      replace(v_payload, '"occurred_at":100', '"occurred_at":101')
+    );
+    raise exception 'FAIL: changed payload reused an existing operation ID';
+  exception when invalid_parameter_value then
+    null;
+  end;
+
   v_payload := format(
     '{"cycle_id":"CYC-RPC-1","event":{"event_id":"EVT-RPC-2","kind":{"type":"fruiting_initiated"},"occurred_at":110},"inoculum_culture_id":"%s","schema_version":1,"substrate_material_id":"%s"}',
     v_culture, v_material
@@ -87,9 +97,20 @@ begin
     raise exception 'FAIL: fruiting transition did not increment revision: %', v_receipt;
   end if;
 
+  v_payload := format(
+    '{"cycle_id":"CYC-RPC-1","event":{"event_id":"EVT-RPC-3","kind":{"flush_number":1,"fresh_weight_g":1250,"type":"harvest_recorded"},"occurred_at":120},"inoculum_culture_id":"%s","schema_version":1,"substrate_material_id":"%s"}',
+    v_culture, v_material
+  );
+  v_receipt := public.accept_mycology_cultivation_event(
+    v_org, 'CYC-RPC-1', 2, 'OP-RPC-3', v_payload
+  );
+  if v_receipt->>'cycle_revision' <> '3' then
+    raise exception 'FAIL: first harvest did not increment revision: %', v_receipt;
+  end if;
+
   begin
     perform public.accept_mycology_cultivation_event(
-      v_org, 'CYC-RPC-1', 1, 'OP-RPC-STALE', v_payload
+      v_org, 'CYC-RPC-1', 2, 'OP-RPC-STALE', v_payload
     );
     raise exception 'FAIL: stale expected revision was accepted';
   exception when serialization_failure then
