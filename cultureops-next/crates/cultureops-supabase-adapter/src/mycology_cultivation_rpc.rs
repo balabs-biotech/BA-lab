@@ -63,7 +63,7 @@ pub async fn run_one_mycology_cultivation_sync_worker<
     U,
     Q,
     P,
-    T,
+    Http,
     TokenProvider,
     TokenError,
     Clock,
@@ -71,7 +71,7 @@ pub async fn run_one_mycology_cultivation_sync_worker<
     unit_of_work: &U,
     queue: &Q,
     persistence: &P,
-    transport: &T,
+    transport: &MycologyCultivationRpcTransport<Http>,
     context: &ApplicationContext,
     capabilities: &SyncCapabilityDocument,
     read_limit: usize,
@@ -84,11 +84,10 @@ pub async fn run_one_mycology_cultivation_sync_worker<
     clock: Clock,
 ) -> Result<
     SyncRuntimeWorkerOutcome,
-    cultureops_sync_runtime::SyncRuntimeWorkerError<
+    MycologyCultivationWorkerError<
         U::Error,
         TokenError,
-        MycologyCultivationEnvelopePreparationError<U::Error>,
-        T::Error,
+        Http::Error,
     >,
 >
 where
@@ -96,10 +95,15 @@ where
     Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
     P: MycologyCultivationRegisterPort<U::Transaction, Error = U::Error>,
     U::Transaction: ApplicationTransaction,
-    T: SyncTransportPort,
+    Http: SupabaseRpcTransport,
     TokenProvider: FnOnce() -> Result<SyncDeliveryOwnerToken, TokenError>,
     Clock: FnMut() -> i64,
 {
+    if transport.context().user_id() != context.user_id()
+        || transport.context().organization_id() != context.organization_id()
+    {
+        return Err(MycologyCultivationWorkerError::SessionScopeMismatch);
+    }
     let scope = LocalStorageScope::from_context(context);
     run_one_sync_worker_invocation(
         unit_of_work,
@@ -129,6 +133,21 @@ where
         clock,
     )
     .await
+    .map_err(MycologyCultivationWorkerError::Runtime)
+}
+
+/// Failures before or during a one-item Mycology worker invocation.
+#[derive(Debug, Eq, PartialEq)]
+pub enum MycologyCultivationWorkerError<StorageError, TokenError, TransportError> {
+    SessionScopeMismatch,
+    Runtime(
+        cultureops_sync_runtime::SyncRuntimeWorkerError<
+            StorageError,
+            TokenError,
+            MycologyCultivationEnvelopePreparationError<StorageError>,
+            TransportError,
+        >,
+    ),
 }
 
 /// Errors while preparing a Mycology envelope from the durable local register.
@@ -216,6 +235,10 @@ impl<T: SupabaseRpcTransport> MycologyCultivationRpcTransport<T> {
             publishable_key,
             session,
         })
+    }
+
+    pub fn context(&self) -> &ApplicationContext {
+        self.session.context()
     }
 
     async fn send_rpc(
