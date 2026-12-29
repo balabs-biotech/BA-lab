@@ -1,7 +1,7 @@
 //! Scoped SQLite persistence for Mycology cultivation cycles.
 use crate::{SqliteStorageError, SqliteTransaction};
 use cultureops_mycology::{
-    CultivationCycle, CultivationCycleId, CultivationCycleStatus, CultivationEventId,
+    CultivationCycle, CultivationCycleId, CultivationEventId,
     CultivationEventKind, CultivationRegister, CultureId, MaterialReference,
 };
 use serde_json::{json, Value};
@@ -219,6 +219,8 @@ fn ensure_cultivation_context(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cultureops_mycology::CultivationCycleStatus;
+
     #[test]
     fn round_trip_preserves_harvests_and_terminal_status() {
         let mut r = CultivationRegister::new();
