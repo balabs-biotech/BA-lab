@@ -150,7 +150,8 @@ test("a late membership response cannot resurrect a session after sign-out", asy
       access_token: "access-secret",
       user: { id: USER_ID, email: "lab@example.test" },
     });
-    return membershipPending;
+    if (call === 2) return membershipPending;
+    return response(204);
   };
   const session = createMycologyBrowserSession({
     projectUrl: PROJECT_URL,
