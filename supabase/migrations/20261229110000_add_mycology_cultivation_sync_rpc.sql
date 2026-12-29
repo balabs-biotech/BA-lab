@@ -657,7 +657,8 @@ grant execute on function public.accept_mycology_cultivation_event(uuid,text,int
     'operation_id',p_operation_id,
     'event_id',v_event_id,
     'cycle_revision',v_revision,
-    'server_timestamp',v_server_timestamp
+    'server_timestamp',extract(epoch from v_server_timestamp)::bigint,
+    'payload_sha256',lower(p_payload_sha256)
   );
 
   update public.mycology_cultivation_cycles
@@ -680,7 +681,7 @@ grant execute on function public.accept_mycology_cultivation_event(uuid,text,int
 end;
 $function$;
 
-revoke all on function public.accept_mycology_cultivation_event(uuid,text,integer,text,text)
+revoke all on function public.accept_mycology_cultivation_event(uuid,text,integer,text,text,text)
   from public, anon;
-grant execute on function public.accept_mycology_cultivation_event(uuid,text,integer,text,text)
+grant execute on function public.accept_mycology_cultivation_event(uuid,text,integer,text,text,text)
   to authenticated;
