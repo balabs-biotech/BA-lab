@@ -253,6 +253,79 @@ mod tests {
         assert_eq!(c.events().len(), 5);
     }
     #[test]
+    fn enqueue_payload_mismatch_rolls_back_the_register_write() {
+        use crate::SqliteLocalStore;
+        use cultureops_core::{
+            ApplicationContext, ApplicationTransaction, LocalStorageScope, OfflineSyncQueuePort,
+            OrganizationId, RequestId, SyncOperation, SyncOperationId, UserId,
+        };
+
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-mycology-outbox-rollback-{}-{}.sqlite",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = ApplicationContext::new(
+            UserId::parse("outbox-rollback-user").unwrap(),
+            OrganizationId::parse("outbox-rollback-org").unwrap(),
+            RequestId::parse("outbox-rollback-request").unwrap(),
+        );
+        let scope = LocalStorageScope::from_context(&context);
+        let operation_id = SyncOperationId::parse(
+            "myco-cultivation:12:CYC-ROLLBACK:EVT-ROLLBACK",
+        ).unwrap();
+
+        let mut seed = store.begin(&context).unwrap();
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::enqueue(
+            &store,
+            &mut seed,
+            &scope,
+            SyncOperation::new(
+                operation_id,
+                scope.clone(),
+                "deliberately-different-payload".to_owned(),
+            ),
+        ).unwrap();
+        ApplicationTransaction::commit(seed).unwrap();
+
+        let mut register = CultivationRegister::new();
+        register.register(CultivationCycle::start(
+            CultivationCycleId::parse("CYC-ROLLBACK").unwrap(),
+            CultureId::parse("CUL-ROLLBACK").unwrap(),
+            MaterialReference::new("MAT-ROLLBACK").unwrap(),
+            CultivationEventId::parse("EVT-ROLLBACK").unwrap(),
+            10,
+        ).unwrap()).unwrap();
+
+        {
+            let mut transaction = store.begin(&context).unwrap();
+            assert!(matches!(
+                store.save_cultivation_register(&mut transaction, &context, &register),
+                Err(SqliteStorageError::SyncOperationPayloadMismatch)
+            ));
+        }
+
+        let mut verify = store.begin(&context).unwrap();
+        assert!(store.load_cultivation_register(&mut verify, &context)
+            .unwrap().cycles().is_empty());
+        let pending = <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::pending(
+            &store, &mut verify, &scope, 10,
+        ).unwrap();
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].payload(), "deliberately-different-payload");
+        ApplicationTransaction::commit(verify).unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
+    #[test]
     fn decoder_rejects_non_chronological_history() {
         let v = json!({"version":1,"cycles":[{"id":"CYC-1","culture":"CUL-1","material":"MAT-1","events":[{"id":"EVT-1","at":10,"kind":{"type":"inoculated"}},{"id":"EVT-2","at":9,"kind":{"type":"fruiting"}}]}]});
         assert!(decode(&v.to_string()).is_err());
