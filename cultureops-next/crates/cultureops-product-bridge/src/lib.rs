@@ -219,6 +219,37 @@ fn authenticate_supabase_session_json(
     }
 }
 
+/// JNI entry point for validating an existing Supabase access token.
+/// The host obtains and refreshes the token through its sign-in flow; Rust
+/// validates it and derives organization scope without trusting a client org ID.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_balabs_cultureops_shared_NativeProductBridge_nativeAuthenticateSupabaseSession(
+    mut env: jni::JNIEnv<'_>,
+    _this: jni::objects::JObject<'_>,
+    project_url: jni::objects::JString<'_>,
+    publishable_key: jni::objects::JString<'_>,
+    access_token: jni::objects::JString<'_>,
+) -> jni::sys::jstring {
+    let Ok(project_url) = env.get_string(&project_url) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(publishable_key) = env.get_string(&publishable_key) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(access_token) = env.get_string(&access_token) else {
+        return std::ptr::null_mut();
+    };
+    let project_url: String = project_url.into();
+    let publishable_key: String = publishable_key.into();
+    let access_token: String = access_token.into();
+    let result = authenticate_supabase_session_json(&project_url, &publishable_key, &access_token);
+    match env.new_string(result) {
+        Ok(value) => value.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
 /// JNI entry point that initializes SQLite in the app-private files directory.
 #[cfg(target_os = "android")]
 #[no_mangle]
