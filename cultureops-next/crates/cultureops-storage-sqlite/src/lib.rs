@@ -1532,6 +1532,16 @@ impl SqliteTransaction {
         Ok(())
     }
 
+    /// Verifies that a product-owned adapter is using the transaction's authenticated
+    /// user/organization partition. The transaction remains the authority for scope;
+    /// adapters must not compare caller-provided tenant IDs themselves.
+    pub fn ensure_scope(
+        &self,
+        scope: &LocalStorageScope,
+    ) -> Result<(), SqliteStorageError> {
+        ensure_sync_scope(self, scope)
+    }
+
     /// Replaces one record in this transaction's exact user/organization scope.
     /// Intended for revision-aware caches, never append-only user records.
     pub fn upsert_record(
@@ -3953,6 +3963,37 @@ mod tests {
     fn database_path() -> std::path::PathBuf {
         let id = NEXT_DB.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!("cultureops-sqlite-{}-{id}.db", std::process::id()))
+    }
+
+    #[test]
+    fn product_adapter_scope_guard_accepts_only_the_transaction_partition() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let owner = ApplicationContext::new(
+            UserId::parse("adapter-owner").unwrap(),
+            OrganizationId::parse("adapter-org").unwrap(),
+            RequestId::parse("adapter-request").unwrap(),
+        );
+        let foreign_user = ApplicationContext::new(
+            UserId::parse("adapter-other-user").unwrap(),
+            OrganizationId::parse("adapter-org").unwrap(),
+            RequestId::parse("adapter-request").unwrap(),
+        );
+        let transaction = store.begin(&owner).unwrap();
+
+        assert!(transaction
+            .ensure_scope(&LocalStorageScope::from_context(&owner))
+            .is_ok());
+        assert!(matches!(
+            transaction.ensure_scope(&LocalStorageScope::from_context(&foreign_user)),
+            Err(SqliteStorageError::ContextScopeMismatch)
+        ));
+
+        drop(transaction);
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("db-wal"));
+        let _ = std::fs::remove_file(path.with_extension("db-shm"));
     }
 
     fn sync_operation(id: &str, scope: LocalStorageScope, payload: &str) -> SyncOperation<String> {
