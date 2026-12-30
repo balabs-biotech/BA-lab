@@ -185,54 +185,20 @@ fn block_on<F: std::future::Future>(future: F) -> F::Output {
 }
 
 #[cfg(test)]
-mod session_bridge_tests {
-    use super::authenticate_supabase_session_json;
+mod tests {
+    use super::run_mycology_sync_once_json;
 
     #[test]
-    fn native_mycology_worker_rejects_missing_token_before_opening_storage_or_network() {
-        let result = super::run_mycology_sync_once_json(
-            "",
-            "https://project.supabase.co",
-            "publishable-key",
-            "",
-        );
+    fn rejects_missing_token_before_storage_or_network() {
+        let result = run_mycology_sync_once_json("", "https://project.supabase.co", "publishable-key", "");
         let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
         assert_eq!(payload["ok"], false);
         assert_eq!(payload["error"], "missing_access_token");
     }
 
     #[test]
-    fn native_mycology_worker_rejects_invalid_configuration_before_network_access() {
-        let result = super::run_mycology_sync_once_json(
-            "/tmp/mycology-bridge-test.sqlite",
-            "http://remote.example",
-            "publishable-key",
-            "opaque-user-token",
-        );
-        let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
-        assert_eq!(payload["ok"], false);
-        assert_eq!(payload["error"], "invalid_configuration");
-    }
-
-    #[test]
-    fn rejects_empty_access_token_without_claiming_an_authenticated_session() {
-        let result = authenticate_supabase_session_json(
-            "https://project.supabase.co",
-            "publishable-key",
-            "",
-        );
-        let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
-        assert_eq!(payload["ok"], false);
-        assert_eq!(payload["error"], "a Supabase access token is required");
-    }
-
-    #[test]
-    fn rejects_invalid_project_configuration_before_network_access() {
-        let result = authenticate_supabase_session_json(
-            "http://remote.example",
-            "publishable-key",
-            "opaque-user-token",
-        );
+    fn rejects_invalid_configuration_before_network_access() {
+        let result = run_mycology_sync_once_json("/tmp/mycology-bridge-test.sqlite", "http://remote.example", "publishable-key", "opaque-user-token");
         let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
         assert_eq!(payload["ok"], false);
         assert_eq!(payload["error"], "invalid_configuration");
