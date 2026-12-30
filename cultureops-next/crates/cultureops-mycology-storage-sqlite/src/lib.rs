@@ -301,14 +301,14 @@ mod tests {
     #[test]
     fn append_only_validation_rejects_event_history_truncation() {
         let previous = register_with_identity(2, "CUL-1", "MAT-1");
-        let next = register_with_events(1);
+        let next = register_with_identity(1, "CUL-1", "MAT-1");
 
         assert!(validate_append_only(&previous, &next).is_err());
     }
 
     #[test]
     fn append_only_validation_accepts_a_valid_history_extension() {
-        let previous = register_with_events(1);
+        let previous = register_with_identity(1, "CUL-1", "MAT-1");
         let next = register_with_identity(3, "CUL-1", "MAT-1");
 
         assert!(validate_append_only(&previous, &next).is_ok());
