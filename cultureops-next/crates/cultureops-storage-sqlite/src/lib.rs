@@ -1535,10 +1535,7 @@ impl SqliteTransaction {
     /// Verifies that a product-owned adapter is using the transaction's authenticated
     /// user/organization partition. The transaction remains the authority for scope;
     /// adapters must not compare caller-provided tenant IDs themselves.
-    pub fn ensure_scope(
-        &self,
-        scope: &LocalStorageScope,
-    ) -> Result<(), SqliteStorageError> {
+    pub fn ensure_scope(&self, scope: &LocalStorageScope) -> Result<(), SqliteStorageError> {
         ensure_sync_scope(self, scope)
     }
 
