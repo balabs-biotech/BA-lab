@@ -208,7 +208,7 @@ fn ensure_cultivation_context(
     transaction: &SqliteTransaction,
     context: &cultureops_core::ApplicationContext,
 ) -> Result<(), SqliteStorageError> {
-    transaction.ensure_context_scope(context)
+    transaction.ensure_bound_context_scope(context)
 }
 
 #[cfg(test)]
