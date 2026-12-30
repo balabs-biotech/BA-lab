@@ -18,6 +18,26 @@ use cultureops_sync_runtime::{
 };
 use std::path::Path;
 
+/// Generates a fresh opaque delivery-owner token from the operating system CSPRNG.
+/// The token is a lease ownership secret, not an authentication credential.
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+fn secure_delivery_owner_token() -> Result<SyncDeliveryOwnerToken, &'static str> {
+    use std::io::Read as _;
+
+    let mut entropy = [0_u8; 32];
+    std::fs::File::open("/dev/urandom")
+        .and_then(|mut source| source.read_exact(&mut entropy))
+        .map_err(|_| "secure_random_unavailable")?;
+
+    let mut token = String::with_capacity(entropy.len() * 2);
+    for byte in entropy {
+        use std::fmt::Write as _;
+        write!(&mut token, "{byte:02x}").map_err(|_| "secure_random_encoding_failed")?;
+    }
+
+    SyncDeliveryOwnerToken::parse(token).map_err(|_| "invalid_delivery_owner_token")
+}
+
 /// Runs one authenticated Mycology outbox delivery using the existing shared runtime.
 ///
 /// This function is synchronous because the native ureq transport performs blocking
@@ -93,16 +113,7 @@ fn run_mycology_sync_once_json(
         let runtime_policy =
             SyncRuntimePolicy::new(120, 60, 10).map_err(|_| "invalid_sync_runtime_policy")?;
         let now = unix_time_seconds();
-        let owner = format!(
-            "myco-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_nanos()
-        );
-        let owner =
-            SyncDeliveryOwnerToken::parse(owner).map_err(|_| "invalid_delivery_owner_token")?;
+        let owner = secure_delivery_owner_token()?;
 
         let outcome = block_on(run_one_mycology_cultivation_sync_worker(
             &store,
