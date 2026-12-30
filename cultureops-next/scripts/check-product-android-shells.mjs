@@ -56,6 +56,7 @@ assert.ok(!mycologyNativeText.includes("cultureops-next.sqlite"), "Mycology must
 const mycologyNativeRust = readFileSync(new URL("../../crates/cultureops-mycology-android-bridge/src/lib.rs", root), "utf8");
 assert.ok(mycologyNativeRust.includes("Java_com_balabs_cultureops_mycology_MycologyNativeBridge_nativeRunMycologySyncOnce"), "Rust JNI export must match the Mycology Kotlin wrapper");
 const nativeBuildText = readFileSync(nativeBuild, "utf8");
+assert.ok(nativeBuildText.includes("rustup target add \"${TARGET}\""), "native build must install the Android Rust standard-library target before cross-compiling");
 assert.ok(nativeBuildText.includes("cultureops-mycology-android-bridge"), "native build must compile the Mycology bridge crate");
 assert.ok(nativeBuildText.includes("apps/android/app/mycology/src/main/jniLibs/arm64-v8a"), "native build must stage Mycology JNI library inside its app module");
 
