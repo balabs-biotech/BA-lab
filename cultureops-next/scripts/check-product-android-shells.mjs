@@ -31,10 +31,21 @@ assert.ok(existsSync(mycologyTests), "Mycology sync contract tests must live wit
 assert.ok(!existsSync(new URL("shared-shell/src/main/kotlin/com/balabs/cultureops/shared/MycologySyncRunner.kt", root)), "shared shell must not own Mycology sync policy");
 assert.ok(!existsSync(new URL("shared-shell/src/main/kotlin/com/balabs/cultureops/shared/AndroidMycologySyncFactory.kt", root)), "shared shell must not compose the Mycology runtime");
 assert.ok(!existsSync(new URL("shared-shell/src/test/kotlin/com/balabs/cultureops/shared/MycologySyncRunnerTest.kt", root)), "Mycology sync tests must not be coupled to shared shell tests");
+
+// Native Mycology sync is a product-owned runtime, not a feature of the shared product bridge.
+const mycologyNative = new URL("app/mycology/src/main/kotlin/com/balabs/cultureops/mycology/MycologyNativeBridge.kt", root);
+const mycologyNativeCrate = new URL("../../crates/cultureops-mycology-android-bridge/Cargo.toml", root);
+const productBridgeRust = new URL("../../crates/cultureops-product-bridge/src/lib.rs", root);
+assert.ok(existsSync(mycologyNative), "Mycology must own its JNI wrapper");
+assert.ok(existsSync(mycologyNativeCrate), "Mycology must have a dedicated Rust Android bridge crate");
+assert.ok(!readFileSync(productBridgeRust, "utf8").includes("run_one_mycology_cultivation_sync_worker"), "shared product bridge must not compose the Mycology sync worker");
+assert.ok(!bridgeText.includes("nativeRunMycologySyncOnce"), "shared Kotlin bridge must not expose Mycology sync");
+const mycologyGradle = readFileSync(new URL("app/mycology/build.gradle.kts", root), "utf8");
+assert.ok(mycologyGradle.includes('System.loadLibrary("cultureops_mycology_bridge")') || existsSync(new URL("app/mycology/src/main/jniLibs/arm64-v8a/libcultureops_mycology_bridge.so", root)), "Mycology app must package its dedicated native library");
+
 const shellActivity = readFileSync(new URL("shared-shell/src/main/kotlin/com/balabs/cultureops/shared/ProductShellActivity.kt", root), "utf8");
 assert.ok(shellActivity.includes("filesDir.resolve(\"cultureops-next.sqlite\")"), "SQLite must be stored in the private Android files directory");
 assert.ok(shellActivity.includes("STOCKAGE LOCAL SQLITE"), "the shell must expose local storage readiness");
-
 
 for (const product of products) {
   const app = new URL(`app/${product.module}/`, root);
@@ -54,7 +65,7 @@ for (const product of products) {
   assert.ok(gradleText.includes(`applicationId = "${product.applicationId}"`), `wrong applicationId for ${product.module}`);
   assert.ok(gradleText.includes('implementation(project(":shared-shell"))'), `${product.module} must reuse only the shared shell`);
   assert.ok(!gradleText.includes(":app:"), `${product.module} must not depend on another product application`);
-  const labelResource = manifestText.match(/android:label="@string\/([^"]+)"/)?.[1];
+  const labelResource = manifestText.match(/android:label="@string\\/([^"]+)"/)?.[1];
   const labelIsCorrect = manifestText.includes(`android:label="${product.label}"`) ||
     (labelResource && existsSync(strings) &&
       readFileSync(strings, "utf8").includes(`<string name="${labelResource}">${product.label}</string>`));
