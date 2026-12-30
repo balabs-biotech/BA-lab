@@ -40,6 +40,9 @@ android {
     }
 }
 
+// The Rust build script stages the Mycology JNI library in this module's src/main/jniLibs.
+// It is not packaged by shared-shell.
+
 dependencies {
     implementation(project(":shared-shell"))
     implementation("androidx.work:work-runtime-ktx:2.10.1")
