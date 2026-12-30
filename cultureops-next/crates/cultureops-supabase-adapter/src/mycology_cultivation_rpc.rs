@@ -718,6 +718,7 @@ mod tests {
             CultivationCycle, CultivationCycleId, CultivationEventId, CultivationRegister,
             CultureId, MaterialReference,
         };
+        use cultureops_mycology_storage_sqlite::MycologySqliteStore;
         use cultureops_storage_sqlite::SqliteLocalStore;
         use cultureops_sync_runtime::{
             SyncRuntimeApplyResult, SyncRuntimePolicy, SyncRuntimeWorkerOutcome,
@@ -750,7 +751,7 @@ mod tests {
         register.register(cycle).unwrap();
         let mut tx = store.begin_local(&scope).unwrap();
         cultureops_core::MycologyCultivationRegisterPort::save_cultivation_register(
-            &store, &mut tx, &context, &register,
+            &persistence, &mut tx, &context, &register,
         )
         .unwrap();
         tx.commit().unwrap();
