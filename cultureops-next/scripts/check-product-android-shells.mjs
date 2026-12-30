@@ -41,6 +41,7 @@ assert.ok(existsSync(mycologyNativeCrate), "Mycology must have a dedicated Rust 
 assert.ok(!readFileSync(productBridgeRust, "utf8").includes("run_one_mycology_cultivation_sync_worker"), "shared product bridge must not compose the Mycology sync worker");
 assert.ok(!bridgeText.includes("nativeRunMycologySyncOnce"), "shared Kotlin bridge must not expose Mycology sync");
 const mycologyNativeText = readFileSync(mycologyNative, "utf8");
+const mycologyFactoryText = readFileSync(mycologyFactory, "utf8");
 assert.ok(mycologyNativeText.includes('System.loadLibrary("cultureops_mycology_bridge")'), "Mycology must load its dedicated native library");
 assert.ok(mycologyNativeText.includes("external fun nativeRunMycologySyncOnce("), "Mycology must expose its native sync entry point");
 const shellActivityText = readFileSync(new URL("shared-shell/src/main/kotlin/com/balabs/cultureops/shared/ProductShellActivity.kt", root), "utf8");
@@ -50,7 +51,7 @@ const mycologyActivityText = readFileSync(new URL("app/mycology/src/main/kotlin/
 const laboratoryActivityText = readFileSync(new URL("app/laboratory/src/main/kotlin/com/balabs/cultureops/laboratory/MainActivity.kt", root), "utf8");
 assert.ok(mycologyActivityText.includes('override val localDatabaseFileName = "cultureops-mycology.sqlite"'), "Mycology must own a dedicated local database file");
 assert.ok(laboratoryActivityText.includes('override val localDatabaseFileName = "cultureops-laboratory.sqlite"'), "Laboratory must own a dedicated local database file");
-assert.ok(mycologyNativeText.includes("cultureops-mycology.sqlite"), "Mycology sync worker must use its product-owned database file");
+assert.ok(mycologyFactoryText.includes("cultureops-mycology.sqlite"), "Mycology sync factory must use its product-owned database file");
 assert.ok(!mycologyNativeText.includes("cultureops-next.sqlite"), "Mycology must not open the legacy shared database file");
 const mycologyNativeRust = readFileSync(new URL("../../crates/cultureops-mycology-android-bridge/src/lib.rs", root), "utf8");
 assert.ok(mycologyNativeRust.includes("Java_com_balabs_cultureops_mycology_MycologyNativeBridge_nativeRunMycologySyncOnce"), "Rust JNI export must match the Mycology Kotlin wrapper");
