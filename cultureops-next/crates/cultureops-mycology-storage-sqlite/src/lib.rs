@@ -1,0 +1,223 @@
+//! Mycology-owned persistence adapter over the shared scoped SQLite transaction.
+//!
+//! The wrapper owns the Mycology codec and port implementation. The shared store
+//! remains the sole transaction, schema and durable-outbox authority.
+
+use cultureops_core::{
+    ApplicationContext, LocalStorageScope, MycologyCultivationRegisterPort, OfflineSyncQueuePort,
+    SyncOperationId,
+};
+use cultureops_mycology::{
+    CultivationCycle, CultivationCycleId, CultivationEventId, CultivationEventKind,
+    CultivationRegister, CultureId, MaterialReference,
+};
+use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError, SqliteTransaction};
+use serde_json::{json, Value};
+
+const RECORD_TYPE: &str = "mycology.cultivation-register.v1";
+const RECORD_ID: &str = "current";
+
+/// Product-owned view over the shared store. All operations use the caller's
+/// existing transaction; this type never opens a connection or chooses a scope.
+pub struct MycologySqliteStore<'a> {
+    shared: &'a SqliteLocalStore,
+}
+
+impl<'a> MycologySqliteStore<'a> {
+    pub fn new(shared: &'a SqliteLocalStore) -> Self {
+        Self { shared }
+    }
+}
+
+fn invalid() -> SqliteStorageError {
+    SqliteStorageError::InvalidStoredCultivationRegister
+}
+
+fn string_field<'a>(value: &'a Value, key: &str) -> Result<&'a str, SqliteStorageError> {
+    value.get(key).and_then(Value::as_str).ok_or_else(invalid)
+}
+
+fn integer_field(value: &Value, key: &str) -> Result<i64, SqliteStorageError> {
+    value.get(key).and_then(Value::as_i64).ok_or_else(invalid)
+}
+
+fn encode_kind(kind: &CultivationEventKind) -> Value {
+    match kind {
+        CultivationEventKind::Inoculated => json!({"type":"inoculated"}),
+        CultivationEventKind::FruitingInitiated => json!({"type":"fruiting"}),
+        CultivationEventKind::HarvestRecorded { flush_number, fresh_weight_g } =>
+            json!({"type":"harvest","flush":flush_number,"weight_g":fresh_weight_g}),
+        CultivationEventKind::ContaminationReported { observation } =>
+            json!({"type":"contamination","observation":observation}),
+        CultivationEventKind::Closed => json!({"type":"closed"}),
+        CultivationEventKind::Aborted { reason } => json!({"type":"aborted","reason":reason}),
+    }
+}
+
+fn encode(register: &CultivationRegister) -> Result<String, SqliteStorageError> {
+    let cycles: Vec<_> = register.cycles().iter().map(|cycle| json!({
+        "id": cycle.id().as_str(),
+        "culture": cycle.inoculum_culture_id().as_str(),
+        "material": cycle.substrate_material().as_str(),
+        "events": cycle.events().iter().map(|event| json!({
+            "id": event.id().as_str(),
+            "at": event.occurred_at(),
+            "kind": encode_kind(event.kind())
+        })).collect::<Vec<_>>()
+    })).collect();
+    serde_json::to_string(&json!({"version":1,"cycles":cycles})).map_err(|_| invalid())
+}
+
+fn decode(payload: &str) -> Result<CultivationRegister, SqliteStorageError> {
+    let value: Value = serde_json::from_str(payload).map_err(|_| invalid())?;
+    if value.get("version").and_then(Value::as_u64) != Some(1) {
+        return Err(invalid());
+    }
+    let rows = value.get("cycles").and_then(Value::as_array).ok_or_else(invalid)?;
+    let mut register = CultivationRegister::new();
+    for row in rows {
+        let events = row.get("events").and_then(Value::as_array).ok_or_else(invalid)?;
+        let first = events.first().ok_or_else(invalid)?;
+        if string_field(first.get("kind").ok_or_else(invalid)?, "type")? != "inoculated" {
+            return Err(invalid());
+        }
+        let mut cycle = CultivationCycle::start(
+            CultivationCycleId::parse(string_field(row, "id")?).map_err(|_| invalid())?,
+            CultureId::parse(string_field(row, "culture")?).map_err(|_| invalid())?,
+            MaterialReference::new(string_field(row, "material")?).map_err(|_| invalid())?,
+            CultivationEventId::parse(string_field(first, "id")?).map_err(|_| invalid())?,
+            integer_field(first, "at")?,
+        ).map_err(|_| invalid())?;
+        for event in events.iter().skip(1) {
+            let id = CultivationEventId::parse(string_field(event, "id")?).map_err(|_| invalid())?;
+            let at = integer_field(event, "at")?;
+            let kind = event.get("kind").ok_or_else(invalid)?;
+            match string_field(kind, "type")? {
+                "inoculated" => return Err(invalid()),
+                "fruiting" => cycle.begin_fruiting(id, at).map_err(|_| invalid())?,
+                "harvest" => {
+                    let flush = kind.get("flush").and_then(Value::as_u64)
+                        .and_then(|value| u32::try_from(value).ok()).ok_or_else(invalid)?;
+                    let weight = kind.get("weight_g").and_then(Value::as_f64).ok_or_else(invalid)?;
+                    cycle.record_harvest(id, flush, weight, at).map_err(|_| invalid())?;
+                }
+                "contamination" => cycle.report_contamination(
+                    id, string_field(kind, "observation")?, at
+                ).map_err(|_| invalid())?,
+                "closed" => cycle.close(id, at).map_err(|_| invalid())?,
+                "aborted" => {
+                    let reason = match kind.get("reason") {
+                        Some(Value::Null) => None,
+                        Some(Value::String(value)) => Some(value.clone()),
+                        _ => return Err(invalid()),
+                    };
+                    cycle.abort(id, reason, at).map_err(|_| invalid())?;
+                }
+                _ => return Err(invalid()),
+            }
+        }
+        register.register(cycle).map_err(|_| invalid())?;
+    }
+    Ok(register)
+}
+
+impl MycologyCultivationRegisterPort<SqliteTransaction> for MycologySqliteStore<'_> {
+    type Error = SqliteStorageError;
+
+    fn load_cultivation_register(
+        &self,
+        transaction: &mut SqliteTransaction,
+        context: &ApplicationContext,
+    ) -> Result<CultivationRegister, Self::Error> {
+        transaction.ensure_bound_context_scope(context)?;
+        match transaction.get_record(RECORD_TYPE, RECORD_ID)? {
+            Some(payload) => decode(&payload),
+            None => Ok(CultivationRegister::new()),
+        }
+    }
+
+    fn save_cultivation_register(
+        &self,
+        transaction: &mut SqliteTransaction,
+        context: &ApplicationContext,
+        next: &CultivationRegister,
+    ) -> Result<(), Self::Error> {
+        transaction.ensure_bound_context_scope(context)?;
+        let previous = match transaction.get_record(RECORD_TYPE, RECORD_ID)? {
+            Some(payload) => decode(&payload)?,
+            None => CultivationRegister::new(),
+        };
+
+        // Existing cycles and event histories are immutable prefixes.
+        for old_cycle in previous.cycles() {
+            let new_cycle = next.cycle(old_cycle.id()).map_err(|_| invalid())?;
+            if new_cycle.events().len() < old_cycle.events().len()
+                || !new_cycle.events().starts_with(old_cycle.events())
+            {
+                return Err(invalid());
+            }
+        }
+
+        let scope = LocalStorageScope::from_context(context);
+        for cycle in next.cycles() {
+            let old_len = previous.cycle(cycle.id())
+                .map(|old_cycle| old_cycle.events().len()).unwrap_or(0);
+            for event in cycle.events().iter().skip(old_len) {
+                let cycle_id = cycle.id().as_str();
+                let event_id = event.id().as_str();
+                let operation_id = format!(
+                    "myco-cultivation:{}:{}:{}",
+                    cycle_id.len(), cycle_id, event_id
+                );
+                let operation = cultureops_core::mycology_cultivation_sync_operation_v1(
+                    SyncOperationId::parse(operation_id).map_err(|_| invalid())?,
+                    scope.clone(),
+                    cultureops_core::MycologyCultivationSyncPayload::new(cycle, event.clone()),
+                ).map_err(|_| invalid())?;
+                <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::enqueue(
+                    self.shared, transaction, &scope, operation
+                )?;
+            }
+        }
+
+        transaction.upsert_record(RECORD_TYPE, RECORD_ID, &encode(next)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cultureops_mycology::CultivationCycleStatus;
+
+    #[test]
+    fn codec_round_trip_preserves_event_history_and_terminal_state() {
+        let mut register = CultivationRegister::new();
+        let mut cycle = CultivationCycle::start(
+            CultivationCycleId::parse("CYC-1").unwrap(),
+            CultureId::parse("CUL-1").unwrap(),
+            MaterialReference::new("MAT-1").unwrap(),
+            CultivationEventId::parse("EVT-1").unwrap(),
+            10,
+        ).unwrap();
+        cycle.begin_fruiting(CultivationEventId::parse("EVT-2").unwrap(), 20).unwrap();
+        cycle.record_harvest(CultivationEventId::parse("EVT-3").unwrap(), 1, 1250.0, 30).unwrap();
+        cycle.close(CultivationEventId::parse("EVT-4").unwrap(), 40).unwrap();
+        register.register(cycle).unwrap();
+
+        let restored = decode(&encode(&register).unwrap()).unwrap();
+        let restored_cycle = restored.cycle(&CultivationCycleId::parse("CYC-1").unwrap()).unwrap();
+        assert_eq!(restored_cycle.status(), CultivationCycleStatus::Closed);
+        assert_eq!(restored_cycle.events().len(), 4);
+    }
+
+    #[test]
+    fn decoder_rejects_non_chronological_history() {
+        let payload = json!({"version":1,"cycles":[{
+            "id":"CYC-1","culture":"CUL-1","material":"MAT-1","events":[
+                {"id":"EVT-1","at":10,"kind":{"type":"inoculated"}},
+                {"id":"EVT-2","at":9,"kind":{"type":"fruiting"}}
+            ]
+        }]});
+        assert!(decode(&payload.to_string()).is_err());
+    }
+}
