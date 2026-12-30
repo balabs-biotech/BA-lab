@@ -30,6 +30,8 @@ export AR_aarch64_linux_android="${TOOLCHAIN_BIN}/llvm-ar"
 export CFLAGS_aarch64_linux_android="--target=aarch64-linux-android24"
 
 TARGET="aarch64-linux-android"
+# GitHub runners do not necessarily have Android Rust std installed.
+rustup target add "${TARGET}"
 cargo build --manifest-path "${ROOT_DIR}/Cargo.toml" --package cultureops-product-bridge --release --target "${TARGET}"
 cargo build --manifest-path "${ROOT_DIR}/Cargo.toml" --package cultureops-mycology-android-bridge --release --target "${TARGET}"
 
