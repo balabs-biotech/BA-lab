@@ -9984,7 +9984,6 @@ mod stock_fulfillment_sqlite_port_tests {
     }
 }
 
-
 #[cfg(test)]
 mod transaction_scope_api_tests {
     use super::*;
