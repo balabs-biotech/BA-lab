@@ -25,13 +25,6 @@ object NativeProductBridge {
         accessToken: String,
     ): String?
 
-    /** Performs one bounded Mycology outbox delivery; call only on a background Executor. */
-    external fun nativeRunMycologySyncOnce(
-        databasePath: String,
-        projectUrl: String,
-        publishableKey: String,
-        accessToken: String,
-    ): String?
 
     internal fun validateSupabaseSession(
         projectUrl: String,
