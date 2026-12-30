@@ -614,8 +614,8 @@ mod tests {
             CultivationCycle, CultivationCycleId, CultivationEventId, CultivationRegister,
             CultureId, MaterialReference,
         };
-        use cultureops_storage_sqlite::SqliteLocalStore;
         use cultureops_mycology_storage_sqlite::MycologySqliteStore;
+        use cultureops_storage_sqlite::SqliteLocalStore;
         use std::sync::atomic::{AtomicU64, Ordering};
 
         static NEXT_DB: AtomicU64 = AtomicU64::new(1);
@@ -644,8 +644,12 @@ mod tests {
         register.register(cycle.clone()).unwrap();
         let mut tx = store.begin_local(&scope).unwrap();
         cultureops_core::MycologyCultivationRegisterPort::save_cultivation_register(
-            &persistence, &mut tx, &context, &register,
-        ).unwrap();
+            &persistence,
+            &mut tx,
+            &context,
+            &register,
+        )
+        .unwrap();
         tx.commit().unwrap();
 
         let initial_payload =
@@ -656,9 +660,13 @@ mod tests {
             initial_payload,
         )
         .unwrap();
-        let initial =
-            prepare_mycology_cultivation_envelope(&store, &persistence, &context, &initial_operation)
-                .unwrap();
+        let initial = prepare_mycology_cultivation_envelope(
+            &store,
+            &persistence,
+            &context,
+            &initial_operation,
+        )
+        .unwrap();
         assert_eq!(initial.envelope.expected_revision(), Some(0));
 
         cycle
@@ -668,8 +676,12 @@ mod tests {
         register.register(cycle.clone()).unwrap();
         let mut tx = store.begin_local(&scope).unwrap();
         cultureops_core::MycologyCultivationRegisterPort::save_cultivation_register(
-            &persistence, &mut tx, &context, &register,
-        ).unwrap();
+            &persistence,
+            &mut tx,
+            &context,
+            &register,
+        )
+        .unwrap();
         tx.commit().unwrap();
 
         let fruiting_payload =
@@ -680,9 +692,13 @@ mod tests {
             fruiting_payload,
         )
         .unwrap();
-        let fruiting =
-            prepare_mycology_cultivation_envelope(&store, &persistence, &context, &fruiting_operation)
-                .unwrap();
+        let fruiting = prepare_mycology_cultivation_envelope(
+            &store,
+            &persistence,
+            &context,
+            &fruiting_operation,
+        )
+        .unwrap();
         assert_eq!(fruiting.envelope.expected_revision(), Some(1));
 
         drop(store);
