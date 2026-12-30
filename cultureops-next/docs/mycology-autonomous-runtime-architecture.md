@@ -22,7 +22,7 @@ Inspection of the current Mycology PR and Rust workspace found:
 - `cultureops-core` is a broad compatibility/facade crate. It re-exports Mycology, GreenTech, and Laboratory types and owns generic application ports and synchronization contracts.
 - `cultureops-sync-runtime` depends on `cultureops-core` and provides a generic synchronous outbox worker policy.
 - `cultureops-storage-sqlite` depends on `cultureops-core`, `cultureops-laboratory`, `cultureops-application`, and `cultureops-green-tech`; it is therefore not a Mycology-only adapter.
-- `cultureops-product-bridge` depends on the product policy, broad core, Supabase adapter, SQLite adapter, and sync runtime. Its current source directly imports `run_one_mycology_cultivation_sync_worker` and Mycology-specific RPC/session composition.
+- `cultureops-product-bridge` retains the product-profile/capability ABI, shared session authentication, and SQLite initialization. The Mycology-specific sync worker has been moved to a dedicated crate; the shared bridge no longer imports `run_one_mycology_cultivation_sync_worker`. Its remaining SQLite dependency is still broad and is not yet a Mycology/Laboratory/GreenTech-independent storage boundary.
 - `cultureops-product-runtime` already enforces product capability boundaries, but this policy does not by itself make the native runtime composition independent.
 - Environmental and satellite functionality already exists in `cultureops-application-runtime`, `cultureops-green-tech`, `cultureops-storage-sqlite`, and `cultureops-supabase-adapter`. It must be inventoried and extracted/re-exposed carefully; do not rebuild NASA POWER or Sentinel-2 integrations.
 
@@ -63,7 +63,7 @@ The Android shell confirms that the coupling is not only inside Rust:
 
 - Mycology, Laboratory, and GreenTech all depend on the Android `:shared-shell` module.
 - `:shared-shell` contains generic product-shell/session UI as well as Mycology-specific `AndroidMycologySyncFactory`, `MycologySyncRunner`, and `NativeProductBridge`.
-- `NativeProductBridge` loads `cultureops_product_bridge` and exposes both generic product-profile/session functions and the Mycology-only `nativeRunMycologySyncOnce`.
+- `NativeProductBridge` loads `cultureops_product_bridge` and exposes shared product-profile/capability/session/storage functions only. Mycology now has a separate `MycologyNativeBridge` Kotlin object and loads `cultureops_mycology_bridge` from its own app module.
 - The Rust JNI exports are named for the exact Kotlin class `com.balabs.cultureops.shared.NativeProductBridge`; moving the Kotlin declaration without changing the Rust JNI symbol (or introducing a registered JNI binding) would break native calls. The product-profile/session JNI entry points should remain stable during the first extraction.
 - Mycology's `MainActivity` composes the Mycology worker from `:shared-shell`.
 - Laboratory's current `MainActivity` only renders the generic product shell; its Gradle module nevertheless includes the entire `:shared-shell` module.
@@ -81,23 +81,23 @@ The first low-risk extraction has now been applied to the Android/Kotlin layer:
 - Mycology owns a narrow `MycologySessionPort`; an Android adapter translates the shared authentication/session capability into that product-owned contract.
 - Mycology sync contract tests moved from `:shared-shell` to the Mycology app module and use a fake Mycology session port. They no longer need to construct internal shared-shell session implementation types.
 - The Android product-shell boundary check now asserts that Mycology sync orchestration, its factory, and its tests remain inside the Mycology module.
-- The shared shell still supplies neutral session/authentication primitives and the native JNI wrapper. The JNI library currently still exports the Mycology sync operation through `NativeProductBridge`; extracting that native symbol into a Mycology-only Rust library is a later step because it requires changing the JNI export/package and native build/package configuration together.
+- The shared shell still supplies session/authentication primitives and the generic native JNI wrapper. The Mycology worker now has a dedicated Rust crate, `cultureops-mycology-android-bridge`, with a JNI export matching `com.balabs.cultureops.mycology.MycologyNativeBridge`. The Android native build script builds both libraries and stages the Mycology library only under the Mycology app module's `src/main/jniLibs`.
 - No GreenTech files or behavior were changed. No Laboratory behavior was changed.
 
-This is an incremental boundary extraction, not yet full Mycology runtime autonomy. The native Rust product bridge and the multi-domain SQLite adapter remain coupled and are explicitly still in scope for later stages.
+This is an incremental boundary extraction. The Mycology sync orchestration and JNI composition now live in the Mycology Android module and a dedicated Rust crate. The generic product bridge no longer composes the Mycology worker. The shared session/authentication and SQLite adapters remain shared, and `cultureops-storage-sqlite` still has multi-domain dependencies; those are separate later boundaries.
 
 ## Validation status
 
 - Source and Gradle dependency declarations were inspected.
 - The new Mycology test location and ownership assertions were committed.
-- A GitHub Actions run has **not** yet been observed for this branch. Do not treat these source changes as compiled or tested until CI executes successfully.
+- The earlier Android extraction and JVM JSON dependency correction passed the CI workflows on commit `85be1e87dd373573a678af6a8dde164abb56ffa3`. The dedicated native bridge changes are newer and have not yet been validated by a completed CI run; do not treat them as compiled or tested until the current branch head passes.
 - Next validation must include Kotlin compilation, Mycology unit tests, all three Android app builds, Rust workspace tests, and the existing domain-boundary checks.
 
 ## Migration sequence
 
 1. **Characterize and protect:** record current Mycology behavior and tests; identify every production caller of the product bridge and sync runtime.
-2. **Extract Mycology composition:** introduce a Mycology-owned runtime/bridge boundary. Move only Mycology composition behind it; preserve existing ABI and Android behavior during transition.
-3. **Remove reverse coupling:** make the generic product bridge product-neutral, or reduce it to profile/capability functions only. It must not import a Mycology worker.
+2. **Extract Mycology composition:** completed for the Android sync runner/factory and native JNI worker. The dedicated Mycology Rust bridge and app-scoped native library are in place pending CI validation.
+3. **Remove reverse coupling:** the generic product bridge no longer imports the Mycology worker. Its shared session authentication and SQLite dependencies remain; further reduction requires a separate contract review.
 4. **Storage boundary:** split Mycology persistence from the multi-domain SQLite adapter only when tests prove transaction/outbox atomicity, tenant scoping, migration compatibility, and recovery behavior. Do not replace durable synchronous semantics with a memory cache or delayed IndexedDB flush.
 5. **Browser separately:** choose and validate browser persistence/worker architecture for Mycology without forcing Android to adopt a browser-specific abstraction.
 6. **Laboratory independently:** implement its own runtime and storage after Mycology's boundary is stable.
@@ -127,4 +127,4 @@ This is an incremental boundary extraction, not yet full Mycology runtime autono
 
 ## Immediate next engineering task
 
-Build a dependency/call-site inventory for `cultureops-product-bridge`, `cultureops-sync-runtime`, `cultureops-storage-sqlite`, and the Mycology Android shell. Then add characterization tests around the existing Mycology composition before moving code. The first code change should isolate Mycology composition without changing its domain behavior or public product profile ABI.
+Validate the dedicated native bridge crate and Android packaging in CI, then address the remaining multi-domain SQLite adapter coupling with storage/outbox characterization tests before changing any persistence boundary.
