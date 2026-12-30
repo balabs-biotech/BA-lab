@@ -220,7 +220,16 @@ mod tests {
         assert_eq!(payload["ok"], false);
         assert_eq!(payload["error"], "invalid_configuration");
     }
-}
+
+
+    #[test]
+    fn delivery_owner_tokens_use_fresh_cryptographic_entropy() {
+        let first = secure_delivery_owner_token().unwrap();
+        let second = secure_delivery_owner_token().unwrap();
+        assert_eq!(first.as_str().len(), 64);
+        assert!(first.as_str().bytes().all(|byte| byte.is_ascii_hexdigit()));
+        assert_ne!(first.as_str(), second.as_str());
+    }}
 
 /// JNI entry point for one authenticated Mycology outbox delivery.
 ///
