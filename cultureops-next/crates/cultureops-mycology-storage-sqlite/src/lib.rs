@@ -260,11 +260,15 @@ mod tests {
         assert_eq!(restored_cycle.events().len(), 4);
     }
 
-    fn register_with_events(event_count: usize) -> CultivationRegister {
+    fn register_with_identity(
+        event_count: usize,
+        culture_id: &str,
+        material: &str,
+    ) -> CultivationRegister {
         let mut cycle = CultivationCycle::start(
             CultivationCycleId::parse("CYC-APPEND").unwrap(),
-            CultureId::parse("CUL-1").unwrap(),
-            MaterialReference::new("MAT-1").unwrap(),
+            CultureId::parse(culture_id).unwrap(),
+            MaterialReference::new(material).unwrap(),
             CultivationEventId::parse("EVT-1").unwrap(),
             10,
         )
@@ -286,7 +290,7 @@ mod tests {
 
     #[test]
     fn append_only_validation_rejects_cycle_deletion() {
-        let previous = register_with_events(1);
+        let previous = register_with_identity(1, "CUL-1", "MAT-1");
         let next = CultivationRegister::new();
 
         assert!(validate_append_only(&previous, &next).is_err());
@@ -294,7 +298,7 @@ mod tests {
 
     #[test]
     fn append_only_validation_rejects_event_history_truncation() {
-        let previous = register_with_events(2);
+        let previous = register_with_identity(2, "CUL-1", "MAT-1");
         let next = register_with_events(1);
 
         assert!(validate_append_only(&previous, &next).is_err());
@@ -303,9 +307,19 @@ mod tests {
     #[test]
     fn append_only_validation_accepts_a_valid_history_extension() {
         let previous = register_with_events(1);
-        let next = register_with_events(3);
+        let next = register_with_identity(3, "CUL-1", "MAT-1");
 
         assert!(validate_append_only(&previous, &next).is_ok());
+    }
+
+    #[test]
+    fn append_only_validation_rejects_cycle_identity_changes() {
+        let previous = register_with_identity(1, "CUL-1", "MAT-1");
+        let changed_culture = register_with_identity(1, "CUL-2", "MAT-1");
+        let changed_material = register_with_identity(1, "CUL-1", "MAT-2");
+
+        assert!(validate_append_only(&previous, &changed_culture).is_err());
+        assert!(validate_append_only(&previous, &changed_material).is_err());
     }
 
     #[test]
