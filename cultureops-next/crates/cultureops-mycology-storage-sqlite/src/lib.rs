@@ -335,3 +335,150 @@ mod tests {
         assert!(decode(&payload.to_string()).is_err());
     }
 }
+
+
+#[cfg(test)]
+mod sqlite_integration_tests {
+    use super::*;
+    use cultureops_core::{
+        ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId, RequestId,
+        SyncOperationId, UserId,
+    };
+
+    fn test_context() -> ApplicationContext {
+        ApplicationContext::new(
+            UserId::parse("myco-sqlite-test-user").unwrap(),
+            OrganizationId::parse("myco-sqlite-test-org").unwrap(),
+            RequestId::parse("myco-sqlite-test-request").unwrap(),
+        )
+    }
+
+    fn test_path(label: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!(
+            "cultureops-myco-{label}-{}-{}.sqlite",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ))
+    }
+
+    fn one_cycle_register() -> CultivationRegister {
+        let cycle = CultivationCycle::start(
+            CultivationCycleId::parse("CYC-1").unwrap(),
+            CultureId::parse("CUL-1").unwrap(),
+            MaterialReference::new("MAT-1").unwrap(),
+            CultivationEventId::parse("EVT-1").unwrap(),
+            10,
+        )
+        .unwrap();
+        let mut register = CultivationRegister::new();
+        register.register(cycle).unwrap();
+        register
+    }
+
+    #[test]
+    fn committed_register_and_outbox_survive_database_reopen() {
+        let path = test_path("reopen");
+        let context = test_context();
+        let scope = LocalStorageScope::from_context(&context);
+        let register = one_cycle_register();
+
+        {
+            let store = SqliteLocalStore::open(&path).unwrap();
+            let adapter = MycologySqliteStore::new(&store);
+            let mut transaction = store.begin_local(&scope).unwrap();
+            adapter
+                .save_cultivation_register(&mut transaction, &context, &register)
+                .unwrap();
+            transaction.commit().unwrap();
+        }
+
+        {
+            let store = SqliteLocalStore::open(&path).unwrap();
+            let adapter = MycologySqliteStore::new(&store);
+            let mut transaction = store.begin_local(&scope).unwrap();
+            let restored = adapter
+                .load_cultivation_register(&mut transaction, &context)
+                .unwrap();
+            assert_eq!(restored.cycles().len(), 1);
+            let operation_id =
+                SyncOperationId::parse("myco-cultivation:5:CYC-1:EVT-1").unwrap();
+            assert!(store
+                .sync_operation_phase(&mut transaction, &scope, &operation_id)
+                .unwrap()
+                .is_some());
+            transaction.commit().unwrap();
+        }
+
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
+    #[test]
+    fn dropping_transaction_rolls_back_register_and_outbox_together() {
+        let path = test_path("rollback");
+        let context = test_context();
+        let scope = LocalStorageScope::from_context(&context);
+        let register = one_cycle_register();
+
+        {
+            let store = SqliteLocalStore::open(&path).unwrap();
+            let adapter = MycologySqliteStore::new(&store);
+            let mut transaction = store.begin_local(&scope).unwrap();
+            adapter
+                .save_cultivation_register(&mut transaction, &context, &register)
+                .unwrap();
+            // Dropping the uncommitted unit of work must roll back both writes.
+        }
+
+        {
+            let store = SqliteLocalStore::open(&path).unwrap();
+            let adapter = MycologySqliteStore::new(&store);
+            let mut transaction = store.begin_local(&scope).unwrap();
+            let restored = adapter
+                .load_cultivation_register(&mut transaction, &context)
+                .unwrap();
+            assert!(restored.cycles().is_empty());
+            let operation_id =
+                SyncOperationId::parse("myco-cultivation:5:CYC-1:EVT-1").unwrap();
+            assert!(store
+                .sync_operation_phase(&mut transaction, &scope, &operation_id)
+                .unwrap()
+                .is_none());
+            transaction.commit().unwrap();
+        }
+
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
+    #[test]
+    fn adapter_rejects_a_context_outside_the_transaction_scope() {
+        let path = test_path("scope");
+        let context = test_context();
+        let foreign_context = ApplicationContext::new(
+            UserId::parse("myco-foreign-user").unwrap(),
+            OrganizationId::parse("myco-sqlite-test-org").unwrap(),
+            RequestId::parse("myco-foreign-request").unwrap(),
+        );
+        let scope = LocalStorageScope::from_context(&context);
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let adapter = MycologySqliteStore::new(&store);
+        let mut transaction = store.begin_local(&scope).unwrap();
+
+        assert!(matches!(
+            adapter.load_cultivation_register(&mut transaction, &foreign_context),
+            Err(SqliteStorageError::ContextScopeMismatch)
+        ));
+
+        drop(transaction);
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+}
