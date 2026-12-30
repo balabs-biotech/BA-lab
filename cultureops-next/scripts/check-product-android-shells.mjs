@@ -60,7 +60,7 @@ assert.ok(nativeBuildText.includes("cultureops-mycology-android-bridge"), "nativ
 assert.ok(nativeBuildText.includes("apps/android/app/mycology/src/main/jniLibs/arm64-v8a"), "native build must stage Mycology JNI library inside its app module");
 
 const shellActivity = readFileSync(new URL("shared-shell/src/main/kotlin/com/balabs/cultureops/shared/ProductShellActivity.kt", root), "utf8");
-assert.ok(shellActivity.includes("filesDir.resolve(\"cultureops-next.sqlite\")"), "SQLite must be stored in the private Android files directory");
+assert.ok(shellActivity.includes("filesDir.resolve(localDatabaseFileName)"), "SQLite must be stored in the private Android files directory using the product-owned filename");
 assert.ok(shellActivity.includes("STOCKAGE LOCAL SQLITE"), "the shell must expose local storage readiness");
 
 for (const product of products) {
