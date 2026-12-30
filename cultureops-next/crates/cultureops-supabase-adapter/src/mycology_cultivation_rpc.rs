@@ -751,7 +751,10 @@ mod tests {
         register.register(cycle).unwrap();
         let mut tx = store.begin_local(&scope).unwrap();
         cultureops_core::MycologyCultivationRegisterPort::save_cultivation_register(
-            &persistence, &mut tx, &context, &register,
+            &persistence,
+            &mut tx,
+            &context,
+            &register,
         )
         .unwrap();
         tx.commit().unwrap();
