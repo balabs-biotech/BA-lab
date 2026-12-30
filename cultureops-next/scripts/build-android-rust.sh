@@ -28,14 +28,14 @@ export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="${LINKER}"
 export CC_aarch64_linux_android="${LINKER}"
 export AR_aarch64_linux_android="${TOOLCHAIN_BIN}/llvm-ar"
 export CFLAGS_aarch64_linux_android="--target=aarch64-linux-android24"
-cargo build \
-  --manifest-path "${ROOT_DIR}/Cargo.toml" \
-  --package cultureops-product-bridge \
-  --release \
-  --target aarch64-linux-android
 
-JNI_LIB_DIR="${ROOT_DIR}/apps/android/shared-shell/src/main/jniLibs/arm64-v8a"
-mkdir -p "${JNI_LIB_DIR}"
-cp "${ROOT_DIR}/target/aarch64-linux-android/release/libcultureops_product_bridge.so" \
-  "${JNI_LIB_DIR}/libcultureops_product_bridge.so"
-echo "Built and staged CultureOps Rust JNI library for arm64-v8a."
+TARGET="aarch64-linux-android"
+cargo build --manifest-path "${ROOT_DIR}/Cargo.toml" --package cultureops-product-bridge --release --target "${TARGET}"
+cargo build --manifest-path "${ROOT_DIR}/Cargo.toml" --package cultureops-mycology-android-bridge --release --target "${TARGET}"
+
+SHARED_JNI_DIR="${ROOT_DIR}/apps/android/shared-shell/src/main/jniLibs/arm64-v8a"
+MYCO_JNI_DIR="${ROOT_DIR}/apps/android/app/mycology/src/main/jniLibs/arm64-v8a"
+mkdir -p "${SHARED_JNI_DIR}" "${MYCO_JNI_DIR}"
+cp "${ROOT_DIR}/target/${TARGET}/release/libcultureops_product_bridge.so" "${SHARED_JNI_DIR}/libcultureops_product_bridge.so"
+cp "${ROOT_DIR}/target/${TARGET}/release/libcultureops_mycology_android_bridge.so" "${MYCO_JNI_DIR}/libcultureops_mycology_bridge.so"
+echo "Built and staged shared and Mycology-owned Rust JNI libraries for arm64-v8a."
