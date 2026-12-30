@@ -208,12 +208,7 @@ fn ensure_cultivation_context(
     transaction: &SqliteTransaction,
     context: &cultureops_core::ApplicationContext,
 ) -> Result<(), SqliteStorageError> {
-    if transaction.user_id != context.user_id().as_str()
-        || transaction.organization_id != context.organization_id().as_str()
-    {
-        return Err(SqliteStorageError::ContextScopeMismatch);
-    }
-    Ok(())
+    transaction.ensure_context_scope(context)
 }
 
 #[cfg(test)]
