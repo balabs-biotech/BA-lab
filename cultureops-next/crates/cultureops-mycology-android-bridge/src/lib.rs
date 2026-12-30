@@ -232,7 +232,6 @@ mod tests {
         assert_eq!(payload["error"], "invalid_configuration");
     }
 
-
     #[test]
     fn delivery_owner_tokens_use_fresh_cryptographic_entropy() {
         let first = secure_delivery_owner_token().unwrap();
