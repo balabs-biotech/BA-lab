@@ -208,7 +208,7 @@ fn block_on<F: std::future::Future>(future: F) -> F::Output {
 
 #[cfg(test)]
 mod tests {
-    use super::run_mycology_sync_once_json;
+    use super::{run_mycology_sync_once_json, secure_delivery_owner_token};
 
     #[test]
     fn rejects_missing_token_before_storage_or_network() {
@@ -240,7 +240,8 @@ mod tests {
         assert_eq!(first.as_str().len(), 64);
         assert!(first.as_str().bytes().all(|byte| byte.is_ascii_hexdigit()));
         assert_ne!(first.as_str(), second.as_str());
-    }}
+    }
+}
 
 /// JNI entry point for one authenticated Mycology outbox delivery.
 ///
