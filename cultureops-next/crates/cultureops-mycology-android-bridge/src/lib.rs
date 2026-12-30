@@ -4,10 +4,10 @@ use cultureops_core::{
     SessionCredential, SyncCapabilityDocument, SyncDeliveryOwnerToken, SyncDigestCapability,
     SyncPayloadSchemaCapability, SyncRetryPolicy,
 };
+use cultureops_mycology_storage_sqlite::MycologySqliteStore;
 use cultureops_product_config::{Capability, ProductId};
 use cultureops_product_runtime::ProductRuntimePolicy;
 use cultureops_storage_sqlite::SqliteLocalStore;
-use cultureops_mycology_storage_sqlite::MycologySqliteStore;
 use cultureops_supabase_adapter::{
     run_one_mycology_cultivation_sync_worker, MycologyCultivationRpcTransport,
     SupabaseSessionAuthenticationAdapter, SupabaseSessionAuthenticationError,
