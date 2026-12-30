@@ -40,8 +40,14 @@ assert.ok(existsSync(mycologyNative), "Mycology must own its JNI wrapper");
 assert.ok(existsSync(mycologyNativeCrate), "Mycology must have a dedicated Rust Android bridge crate");
 assert.ok(!readFileSync(productBridgeRust, "utf8").includes("run_one_mycology_cultivation_sync_worker"), "shared product bridge must not compose the Mycology sync worker");
 assert.ok(!bridgeText.includes("nativeRunMycologySyncOnce"), "shared Kotlin bridge must not expose Mycology sync");
-const mycologyGradle = readFileSync(new URL("app/mycology/build.gradle.kts", root), "utf8");
-assert.ok(mycologyGradle.includes('System.loadLibrary("cultureops_mycology_bridge")') || existsSync(new URL("app/mycology/src/main/jniLibs/arm64-v8a/libcultureops_mycology_bridge.so", root)), "Mycology app must package its dedicated native library");
+const mycologyNativeText = readFileSync(mycologyNative, "utf8");
+assert.ok(mycologyNativeText.includes('System.loadLibrary("cultureops_mycology_bridge")'), "Mycology must load its dedicated native library");
+assert.ok(mycologyNativeText.includes("external fun nativeRunMycologySyncOnce("), "Mycology must expose its native sync entry point");
+const mycologyNativeRust = readFileSync(new URL("../../crates/cultureops-mycology-android-bridge/src/lib.rs", root), "utf8");
+assert.ok(mycologyNativeRust.includes("Java_com_balabs_cultureops_mycology_MycologyNativeBridge_nativeRunMycologySyncOnce"), "Rust JNI export must match the Mycology Kotlin wrapper");
+const nativeBuildText = readFileSync(nativeBuild, "utf8");
+assert.ok(nativeBuildText.includes("cultureops-mycology-android-bridge"), "native build must compile the Mycology bridge crate");
+assert.ok(nativeBuildText.includes("apps/android/app/mycology/src/main/jniLibs/arm64-v8a"), "native build must stage Mycology JNI library inside its app module");
 
 const shellActivity = readFileSync(new URL("shared-shell/src/main/kotlin/com/balabs/cultureops/shared/ProductShellActivity.kt", root), "utf8");
 assert.ok(shellActivity.includes("filesDir.resolve(\"cultureops-next.sqlite\")"), "SQLite must be stored in the private Android files directory");
