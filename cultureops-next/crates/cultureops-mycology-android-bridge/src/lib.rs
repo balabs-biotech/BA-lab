@@ -1,11 +1,20 @@
 //! Mycology-owned Android JNI bridge for cultivation outbox synchronization.
 
-use cultureops_core::{SessionCredential, SyncCapabilityDocument, SyncDeliveryOwnerToken, SyncDigestCapability, SyncPayloadSchemaCapability, SyncRetryPolicy};
+use cultureops_core::{
+    SessionCredential, SyncCapabilityDocument, SyncDeliveryOwnerToken, SyncDigestCapability,
+    SyncPayloadSchemaCapability, SyncRetryPolicy,
+};
 use cultureops_product_config::{Capability, ProductId};
 use cultureops_product_runtime::ProductRuntimePolicy;
 use cultureops_storage_sqlite::SqliteLocalStore;
-use cultureops_supabase_adapter::{run_one_mycology_cultivation_sync_worker, MycologyCultivationRpcTransport, SupabaseSessionAuthenticationAdapter, SupabaseSessionAuthenticationError, UreqSupabaseEdgeFunctionTransport, UreqSupabaseRpcTransport};
-use cultureops_sync_runtime::{SyncRuntimeApplyResult, SyncRuntimePolicy, SyncRuntimeWorkerOutcome};
+use cultureops_supabase_adapter::{
+    run_one_mycology_cultivation_sync_worker, MycologyCultivationRpcTransport,
+    SupabaseSessionAuthenticationAdapter, SupabaseSessionAuthenticationError,
+    UreqSupabaseEdgeFunctionTransport, UreqSupabaseRpcTransport,
+};
+use cultureops_sync_runtime::{
+    SyncRuntimeApplyResult, SyncRuntimePolicy, SyncRuntimeWorkerOutcome,
+};
 use std::path::Path;
 
 /// Runs one authenticated Mycology outbox delivery using the existing shared runtime.
@@ -190,7 +199,12 @@ mod tests {
 
     #[test]
     fn rejects_missing_token_before_storage_or_network() {
-        let result = run_mycology_sync_once_json("", "https://project.supabase.co", "publishable-key", "");
+        let result = run_mycology_sync_once_json(
+            "",
+            "https://project.supabase.co",
+            "publishable-key",
+            "",
+        );
         let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
         assert_eq!(payload["ok"], false);
         assert_eq!(payload["error"], "missing_access_token");
@@ -198,7 +212,12 @@ mod tests {
 
     #[test]
     fn rejects_invalid_configuration_before_network_access() {
-        let result = run_mycology_sync_once_json("/tmp/mycology-bridge-test.sqlite", "http://remote.example", "publishable-key", "opaque-user-token");
+        let result = run_mycology_sync_once_json(
+            "/tmp/mycology-bridge-test.sqlite",
+            "http://remote.example",
+            "publishable-key",
+            "opaque-user-token",
+        );
         let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
         assert_eq!(payload["ok"], false);
         assert_eq!(payload["error"], "invalid_configuration");
