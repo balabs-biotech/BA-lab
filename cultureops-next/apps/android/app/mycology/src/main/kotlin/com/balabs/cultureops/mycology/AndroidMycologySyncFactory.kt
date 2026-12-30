@@ -23,7 +23,7 @@ object AndroidMycologySyncFactory {
         val sessions = AndroidSupabaseSessionFactory.create(
             applicationContext, projectUrl, publishableKey, worker, callbackExecutor,
         )
-        val databasePath = applicationContext.filesDir.resolve("cultureops-next.sqlite").absolutePath
+        val databasePath = applicationContext.filesDir.resolve("cultureops-mycology.sqlite").absolutePath
         return AndroidMycologySyncComponents(
             sessions,
             MycologySyncRunner(AndroidMycologySessionPort(sessions), databasePath, projectUrl, publishableKey),
