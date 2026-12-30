@@ -107,7 +107,7 @@ fn run_mycology_sync_once_json(
         let outcome = block_on(run_one_mycology_cultivation_sync_worker(
             &store,
             &store,
-            &store,
+            &mycology_persistence,
             &transport,
             &context,
             &capabilities,
