@@ -1544,7 +1544,7 @@ impl SqliteTransaction {
     /// Product-owned storage adapters use this guard before reading or writing
     /// records so a caller cannot accidentally mix a context with another
     /// user's or organization's transaction.
-    pub fn ensure_context_scope(
+    pub fn ensure_bound_context_scope(
         &self,
         context: &ApplicationContext,
     ) -> Result<(), SqliteStorageError> {
@@ -10029,9 +10029,9 @@ mod transaction_scope_api_tests {
         let scope = LocalStorageScope::from_context(&context);
         let transaction = store.begin_local(&scope).unwrap();
 
-        assert!(transaction.ensure_context_scope(&context).is_ok());
+        assert!(transaction.ensure_bound_context_scope(&context).is_ok());
         assert!(matches!(
-            transaction.ensure_context_scope(&foreign_context),
+            transaction.ensure_bound_context_scope(&foreign_context),
             Err(SqliteStorageError::ContextScopeMismatch)
         ));
 
