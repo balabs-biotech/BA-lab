@@ -128,3 +128,32 @@ This is an incremental boundary extraction. The Mycology sync orchestration and 
 ## Immediate next engineering task
 
 Validate the dedicated native bridge crate and Android packaging in CI, then address the remaining multi-domain SQLite adapter coupling with storage/outbox characterization tests before changing any persistence boundary.
+
+
+## Storage boundary inspection — 2026-12-30
+
+The dedicated Mycology Android bridge and all three Android application builds have now passed the CI run on commit `c92ad8a2b316f23082b544698b76fea8073b023b` (workflow run 52778248374, conclusion: success). The run also completed the Android session/data-boundary tests and published the three debug APK artifacts. This is CI artifact generation, not a production deployment or a real-device acceptance claim.
+
+A source inspection of `cultureops-storage-sqlite` confirms that the Mycology adapter is currently coupled to the shared transaction implementation in two ways:
+
+- `mycology_cultivation_store.rs` implements `MycologyCultivationRegisterPort<SqliteTransaction>` directly for `SqliteLocalStore`.
+- Saving the cultivation register enqueues newly appended domain events through `OfflineSyncQueuePort` using the same `SqliteTransaction`. The register write and outbox enqueue therefore share one transaction boundary.
+
+The transaction object owns a rusqlite connection plus the authenticated user and organization scope. Its fields are private to the storage crate. A separate Mycology storage crate cannot safely recreate this behavior by opening another connection or by writing directly to the generic record table: doing so would split the atomic register/outbox commit or bypass the transaction's scope enforcement.
+
+### Safe extraction sequence
+
+1. Keep the existing adapter as the behavioral reference; do not move the Mycology module or change its schema in isolation.
+2. Introduce a deliberately small public transaction/storage contract for product-owned adapters. It must expose scoped record operations and a transaction-scoped outbox enqueue operation without exposing raw SQL connections or allowing callers to select arbitrary tenant IDs.
+3. Add characterization tests for: scope mismatch rejection; append-only event history; register + outbox atomic rollback; stable idempotency keys; reopen/recovery of pending operations; and claim/ack/retry/conflict durability.
+4. Implement the Mycology-owned SQLite adapter against that contract and move the Mycology domain dependency out of the generic multi-domain SQLite crate.
+5. Switch only the Mycology bridge to the new adapter, then remove the Mycology dependency/module from the generic adapter once all callers and tests are gone.
+6. Keep the shared transaction/outbox implementation as narrow infrastructure only if Laboratory or other product adapters still need it. Do not create a second SQLite schema-version authority or duplicate the outbox state machine.
+
+### Current verified state
+
+- CI run `52778248374` on `c92ad8a2b316f23082b544698b76fea8073b023b`: success.
+- Mycology JNI compilation and Mycology Android build: passed.
+- Laboratory and GreenTech Android builds: passed; GreenTech source and behavior remain untouched.
+- Android session/data-boundary tests: passed.
+- The storage extraction itself has **not** been implemented yet. The next code change must first add tests/contracts for the transaction boundary above; no claim of independent Mycology SQLite persistence should be made until those tests pass.
