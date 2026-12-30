@@ -175,3 +175,37 @@ The actual first seam should be a product-owned crate (for example, `cultureops-
 The move is safe only after the new crate has characterization tests proving: (a) transaction scope mismatch is rejected; (b) event history is append-only; (c) a failed outbox enqueue rolls back the register write; (d) operation IDs remain stable and collision-safe; and (e) close/reopen preserves the register and pending outbox state. Then remove `mycology_cultivation_store.rs` and the `cultureops-mycology` dependency from the generic SQLite crate. Keep claim/ack/retry/conflict lifecycle tests in the shared outbox adapter; do not duplicate that state machine in the Mycology crate.
 
 The current bridge still imports `cultureops_storage_sqlite::SqliteLocalStore`, and the existing Mycology adapter remains in the generic storage crate. No wrapper, new storage crate, or persistence extraction has been implemented. This is the corrected implementation plan, not a completed extraction.
+
+
+## Implementation status update — 2026-12-30 (branch head `dda859c0a32dcb78aa38ec312fe93160052f3900`)
+
+The implementation has progressed beyond the earlier pending-validation notes above. The following changes are now present on the branch:
+
+- `cultureops-mycology-storage-sqlite` owns the Mycology cultivation-register codec and implements `MycologyCultivationRegisterPort` through a product-owned wrapper.
+- The wrapper uses the caller's existing `SqliteTransaction`; it does not open another connection or choose tenant scope.
+- The Mycology Android bridge passes the wrapper as the persistence port while the shared SQLite store remains the unit-of-work and durable outbox provider.
+- The Mycology adapter and its `cultureops-mycology` dependency have been removed from `cultureops-storage-sqlite`.
+- The Rust sync-worker generic seam now accepts a separate persistence port, so the worker no longer requires the generic store itself to implement the Mycology register port.
+- Append-only validation now rejects cycle deletion, event-history truncation, and changes to a cycle's culture/material identity. The decoder rejects non-chronological event history.
+
+### Latest CI evidence
+
+At branch head `dda859c0a32dcb78aa38ec312fe93160052f3900`, the following workflows completed successfully:
+
+- CI run `52850994042`: all 17 jobs passed, including Mycology Android, Rust stable, Rust 1.88, authenticated E2E, browser smoke/regression, Supabase migrations/replay, firmware, and repository checks.
+- Rust core run `52850990837`: passed.
+- GreenTech Android run `52850887254`: passed.
+
+This is CI validation, not a production deployment or a physical-device acceptance test. PR #519 remains open and unmerged. No deployment was performed.
+
+### Remaining acceptance work
+
+The extraction is compiling and its current tests pass, but the following storage-level characterization tests are still required before treating the persistence boundary as fully proven:
+
+1. A real transaction-scope mismatch test against `MycologySqliteStore`.
+2. A forced outbox-enqueue failure proving the register write and queued events roll back together.
+3. A close/reopen test proving the cultivation register and pending outbox survive process restart.
+4. Stable, collision-safe operation-ID tests for event identifiers with overlapping textual forms.
+5. Verify the same transaction is used by register persistence and outbox enqueue in an integration-level test.
+
+The shared outbox's claim/ack/retry/conflict durability remains the responsibility of `cultureops-storage-sqlite`; do not duplicate its state machine in the Mycology crate. GreenTech remains outside the refactor scope.
