@@ -1,6 +1,5 @@
 package com.balabs.cultureops.mycology
 
-import com.balabs.cultureops.shared.NativeProductBridge
 import org.json.JSONObject
 
 /** Result of one Mycology-specific synchronization invocation. */
@@ -26,7 +25,7 @@ class MycologySyncRunner internal constructor(
     private val publishableKey: String,
     private val nativeBridge: MycologySyncNativeBridge =
         MycologySyncNativeBridge { path, url, key, token ->
-            NativeProductBridge.nativeRunMycologySyncOnce(path, url, key, token)
+            MycologyNativeBridge.nativeRunMycologySyncOnce(path, url, key, token)
         },
 ) {
     fun runOnce(callback: (MycologySyncResult) -> Unit) {
