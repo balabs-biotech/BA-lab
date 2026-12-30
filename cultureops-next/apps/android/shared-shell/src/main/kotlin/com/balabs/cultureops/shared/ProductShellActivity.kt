@@ -127,7 +127,7 @@ abstract class ProductShellActivity : Activity() {
             NativeProductBridge.nativeProfileJson(productCode)
         }.getOrNull()
         val localStoreReady = runCatching {
-            NativeProductBridge.nativeOpenLocalStore(filesDir.resolve("cultureops-next.sqlite").absolutePath)
+            NativeProductBridge.nativeOpenLocalStore(filesDir.resolve(localDatabaseFileName).absolutePath)
         }.getOrDefault(false)
         val rustConnected = runCatching {
             rustProfile?.let { JSONObject(it).optString("display_name") == productName } == true
