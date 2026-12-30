@@ -77,6 +77,23 @@ fn encode(register: &CultivationRegister) -> Result<String, SqliteStorageError> 
     serde_json::to_string(&json!({"version":1,"cycles":cycles})).map_err(|_| invalid())
 }
 
+/// Deterministic, injective idempotency key for one cycle event.
+///
+/// The cycle identifier is length-prefixed so delimiters inside either opaque
+/// identifier cannot make two (cycle, event) pairs serialize to the same key.
+fn operation_id_for_event(
+    cycle_id: &str,
+    event_id: &str,
+) -> Result<SyncOperationId, SqliteStorageError> {
+    SyncOperationId::parse(format!(
+        "myco-cultivation:{}:{}:{}",
+        cycle_id.len(),
+        cycle_id,
+        event_id
+    ))
+    .map_err(|_| invalid())
+}
+
 fn validate_append_only(
     previous: &CultivationRegister,
     next: &CultivationRegister,
@@ -200,16 +217,10 @@ impl MycologyCultivationRegisterPort<SqliteTransaction> for MycologySqliteStore<
                 .map(|old_cycle| old_cycle.events().len())
                 .unwrap_or(0);
             for event in cycle.events().iter().skip(old_len) {
-                let cycle_id = cycle.id().as_str();
-                let event_id = event.id().as_str();
-                let operation_id = format!(
-                    "myco-cultivation:{}:{}:{}",
-                    cycle_id.len(),
-                    cycle_id,
-                    event_id
-                );
+                let operation_id =
+                    operation_id_for_event(cycle.id().as_str(), event.id().as_str())?;
                 let operation = cultureops_core::mycology_cultivation_sync_operation_v1(
-                    SyncOperationId::parse(operation_id).map_err(|_| invalid())?,
+                    operation_id,
                     scope.clone(),
                     cultureops_core::MycologyCultivationSyncPayload::new(cycle, event.clone()),
                 )
@@ -231,6 +242,18 @@ impl MycologyCultivationRegisterPort<SqliteTransaction> for MycologySqliteStore<
 mod tests {
     use super::*;
     use cultureops_mycology::CultivationCycleStatus;
+
+    #[test]
+    fn operation_ids_are_stable_and_collision_safe_for_delimiter_rich_identifiers() {
+        let first = operation_id_for_event("A:1", "B").unwrap();
+        let same_first = operation_id_for_event("A:1", "B").unwrap();
+        let second = operation_id_for_event("A", "1:B").unwrap();
+
+        assert_eq!(first, same_first);
+        assert_ne!(first, second);
+        assert_eq!(first.as_str(), "myco-cultivation:3:A:1:B");
+        assert_eq!(second.as_str(), "myco-cultivation:1:A:1:B");
+    }
 
     #[test]
     fn codec_round_trip_preserves_event_history_and_terminal_state() {
@@ -416,20 +439,56 @@ mod sqlite_integration_tests {
     }
 
     #[test]
-    fn dropping_transaction_rolls_back_register_and_outbox_together() {
-        let path = test_path("rollback");
+    fn outbox_enqueue_failure_rolls_back_prior_event_and_register_writes() {
+        let path = test_path("enqueue-failure");
         let context = test_context();
         let scope = LocalStorageScope::from_context(&context);
-        let register = one_cycle_register();
+        let mut cycle = CultivationCycle::start(
+            CultivationCycleId::parse("CYC-1").unwrap(),
+            CultureId::parse("CUL-1").unwrap(),
+            MaterialReference::new("MAT-1").unwrap(),
+            CultivationEventId::parse("EVT-1").unwrap(),
+            10,
+        )
+        .unwrap();
+        cycle
+            .begin_fruiting(CultivationEventId::parse("EVT-2").unwrap(), 20)
+            .unwrap();
+        let mut register = CultivationRegister::new();
+        register.register(cycle).unwrap();
+
+        {
+            let store = SqliteLocalStore::open(&path).unwrap();
+            let mut transaction = store.begin_local(&scope).unwrap();
+            let conflicting_id = operation_id_for_event("CYC-1", "EVT-2").unwrap();
+            let conflicting_operation = SyncOperation::new(
+                conflicting_id,
+                scope.clone(),
+                "conflicting-existing-payload".to_owned(),
+            );
+            assert_eq!(
+                <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::enqueue(
+                    &store,
+                    &mut transaction,
+                    &scope,
+                    conflicting_operation,
+                )
+                .unwrap(),
+                SyncEnqueueOutcome::Queued
+            );
+            transaction.commit().unwrap();
+        }
 
         {
             let store = SqliteLocalStore::open(&path).unwrap();
             let adapter = MycologySqliteStore::new(&store);
             let mut transaction = store.begin_local(&scope).unwrap();
-            adapter
-                .save_cultivation_register(&mut transaction, &context, &register)
-                .unwrap();
-            // Dropping the uncommitted unit of work must roll back both writes.
+            assert!(matches!(
+                adapter.save_cultivation_register(&mut transaction, &context, &register),
+                Err(SqliteStorageError::SyncOperationPayloadMismatch)
+            ));
+            // Event 1 was enqueued before event 2 failed. Dropping this transaction
+            // must roll back event 1 and the register while preserving the pre-existing row.
         }
 
         {
@@ -440,11 +499,17 @@ mod sqlite_integration_tests {
                 .load_cultivation_register(&mut transaction, &context)
                 .unwrap();
             assert!(restored.cycles().is_empty());
-            let operation_id = SyncOperationId::parse("myco-cultivation:5:CYC-1:EVT-1").unwrap();
+
+            let first_event = operation_id_for_event("CYC-1", "EVT-1").unwrap();
+            let conflicting_event = operation_id_for_event("CYC-1", "EVT-2").unwrap();
             assert!(store
-                .sync_operation_phase(&mut transaction, &scope, &operation_id)
+                .sync_operation_phase(&mut transaction, &scope, &first_event)
                 .unwrap()
                 .is_none());
+            assert!(store
+                .sync_operation_phase(&mut transaction, &scope, &conflicting_event)
+                .unwrap()
+                .is_some());
             transaction.commit().unwrap();
         }
 
