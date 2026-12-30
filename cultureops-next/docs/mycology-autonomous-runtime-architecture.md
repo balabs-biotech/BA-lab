@@ -157,3 +157,17 @@ The transaction object owns a rusqlite connection plus the authenticated user an
 - Laboratory and GreenTech Android builds: passed; GreenTech source and behavior remain untouched.
 - Android session/data-boundary tests: passed.
 - The storage extraction itself has **not** been implemented yet. The next code change must first add tests/contracts for the transaction boundary above; no claim of independent Mycology SQLite persistence should be made until those tests pass.
+
+
+### Rust ownership constraint and extraction choice
+
+A follow-up API review identified an important Rust constraint: `MycologyCultivationRegisterPort` is defined in `cultureops-core`, while `SqliteLocalStore` and `SqliteTransaction` are both currently defined in `cultureops-storage-sqlite`. A new crate cannot implement that foreign trait directly for those two foreign types (orphan rule). Simply moving the existing `impl` into a new crate will not compile.
+
+The extraction must therefore choose one of two explicit ownership designs:
+
+- **Preferred first seam — product-owned adapter wrapper:** define a local `MycologySqliteStore` newtype in the Mycology storage crate around the shared SQLite transaction provider. Implement the Mycology persistence port for that local type and delegate only the transaction-scoped primitives it needs. The wrapper must not open a second connection or accept caller-supplied tenant identifiers. This removes Mycology serialization/domain persistence from the generic crate while retaining one transaction and schema owner.
+- **Later seam — shared SQLite infrastructure crate:** move the transaction provider and schema/outbox machinery into a neutral infrastructure crate, then let product adapters depend on it. This is a larger extraction and should follow, not precede, the wrapper characterization tests.
+
+The first seam is acceptable only if the wrapper can also participate in the worker's local-unit-of-work and sync-queue contracts using the same transaction object. If those traits cannot be delegated without exposing raw connections or duplicating sync state-machine logic, stop and use the second seam instead.
+
+The current bridge still imports `cultureops_storage_sqlite::SqliteLocalStore`; no wrapper or new storage crate has been added yet. This is an identified design constraint, not a completed extraction.
