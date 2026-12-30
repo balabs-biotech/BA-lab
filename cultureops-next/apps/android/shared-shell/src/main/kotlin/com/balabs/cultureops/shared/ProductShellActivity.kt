@@ -22,6 +22,7 @@ abstract class ProductShellActivity : Activity() {
     protected abstract val accentColor: Int
     protected abstract val productDescription: String
     protected abstract val productCode: Int
+    protected open val localDatabaseFileName = "cultureops-next.sqlite"
 
     protected abstract val sections: List<ProductSection>
     private var selectedSection: Int? = null
@@ -50,7 +51,7 @@ abstract class ProductShellActivity : Activity() {
     }.getOrDefault(false)
 
     protected fun localStoreReady(): Boolean = runCatching {
-        NativeProductBridge.nativeOpenLocalStore(filesDir.resolve("cultureops-next.sqlite").absolutePath)
+        NativeProductBridge.nativeOpenLocalStore(filesDir.resolve(localDatabaseFileName).absolutePath)
     }.getOrDefault(false)
 
 
