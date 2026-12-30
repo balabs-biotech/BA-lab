@@ -7,6 +7,7 @@ use cultureops_core::{
 use cultureops_product_config::{Capability, ProductId};
 use cultureops_product_runtime::ProductRuntimePolicy;
 use cultureops_storage_sqlite::SqliteLocalStore;
+use cultureops_mycology_storage_sqlite::MycologySqliteStore;
 use cultureops_supabase_adapter::{
     run_one_mycology_cultivation_sync_worker, MycologyCultivationRpcTransport,
     SupabaseSessionAuthenticationAdapter, SupabaseSessionAuthenticationError,
@@ -63,6 +64,7 @@ fn run_mycology_sync_once_json(
 
         let store = SqliteLocalStore::open(Path::new(database_path))
             .map_err(|_| "local_storage_unavailable")?;
+        let mycology_persistence = MycologySqliteStore::new(&store);
         let transport = MycologyCultivationRpcTransport::new(
             UreqSupabaseRpcTransport::default(),
             project_url,
