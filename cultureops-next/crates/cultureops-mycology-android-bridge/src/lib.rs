@@ -1,0 +1,283 @@
+//! Mycology-owned Android JNI bridge for cultivation outbox synchronization.
+
+use cultureops_core::{SessionCredential, SyncCapabilityDocument, SyncDeliveryOwnerToken, SyncDigestCapability, SyncPayloadSchemaCapability, SyncRetryPolicy};
+use cultureops_product_config::{Capability, ProductId};
+use cultureops_product_runtime::ProductRuntimePolicy;
+use cultureops_storage_sqlite::SqliteLocalStore;
+use cultureops_supabase_adapter::{run_one_mycology_cultivation_sync_worker, MycologyCultivationRpcTransport, SupabaseSessionAuthenticationAdapter, SupabaseSessionAuthenticationError, UreqSupabaseEdgeFunctionTransport, UreqSupabaseRpcTransport};
+use cultureops_sync_runtime::{SyncRuntimeApplyResult, SyncRuntimePolicy, SyncRuntimeWorkerOutcome};
+use std::path::Path;
+
+/// Runs one authenticated Mycology outbox delivery using the existing shared runtime.
+///
+/// This function is synchronous because the native ureq transport performs blocking
+/// HTTP. Android must call it from its background Executor, not from the UI thread.
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+fn run_mycology_sync_once_json(
+    database_path: &str,
+    project_url: &str,
+    publishable_key: &str,
+    access_token: &str,
+) -> String {
+    let result = (|| {
+        if access_token.trim().is_empty() {
+            return Err("missing_access_token");
+        }
+        if ProductRuntimePolicy::for_product(ProductId::Mycology)
+            .require(Capability::Mycology)
+            .is_err()
+        {
+            return Err("product_capability_denied");
+        }
+
+        let auth = SupabaseSessionAuthenticationAdapter::new(
+            UreqSupabaseEdgeFunctionTransport::default(),
+            project_url,
+            publishable_key,
+        )
+        .map_err(|_| "invalid_configuration")?;
+        let session = auth
+            .authenticate_session(&SessionCredential::new(access_token))
+            .map_err(|error| match error {
+                SupabaseSessionAuthenticationError::InvalidSession => "session_expired",
+                SupabaseSessionAuthenticationError::Transport(_) => "authentication_unavailable",
+                SupabaseSessionAuthenticationError::Forbidden => "session_forbidden",
+                SupabaseSessionAuthenticationError::NoOrganizationMembership => {
+                    "organization_membership_missing"
+                }
+                SupabaseSessionAuthenticationError::AmbiguousOrganizationMembership => {
+                    "organization_selection_required"
+                }
+                _ => "session_validation_failed",
+            })?;
+        let context = session.context().clone();
+
+        let store = SqliteLocalStore::open(Path::new(database_path))
+            .map_err(|_| "local_storage_unavailable")?;
+        let transport = MycologyCultivationRpcTransport::new(
+            UreqSupabaseRpcTransport::default(),
+            project_url,
+            publishable_key,
+            session,
+        )
+        .map_err(|_| "invalid_rpc_configuration")?;
+
+        let capabilities = SyncCapabilityDocument::new(
+            1,
+            vec![1],
+            vec![
+                SyncPayloadSchemaCapability::new("mycology.cultivation-event", vec![1])
+                    .map_err(|_| "invalid_sync_capabilities")?,
+            ],
+            false,
+            1,
+            4096,
+            2048,
+            vec![SyncDigestCapability::new("sha256", "rfc8785-jcs")
+                .map_err(|_| "invalid_sync_capabilities")?],
+            vec!["per-item-results".into()],
+        )
+        .map_err(|_| "invalid_sync_capabilities")?;
+        let retry_policy = SyncRetryPolicy::new(5, 60).map_err(|_| "invalid_sync_retry_policy")?;
+        let runtime_policy =
+            SyncRuntimePolicy::new(120, 60, 10).map_err(|_| "invalid_sync_runtime_policy")?;
+        let now = unix_time_seconds();
+        let owner = format!(
+            "myco-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        );
+        let owner =
+            SyncDeliveryOwnerToken::parse(owner).map_err(|_| "invalid_delivery_owner_token")?;
+
+        let outcome = block_on(run_one_mycology_cultivation_sync_worker(
+            &store,
+            &store,
+            &store,
+            &transport,
+            &context,
+            &capabilities,
+            8,
+            now,
+            &retry_policy,
+            None,
+            &runtime_policy,
+            90,
+            || Ok::<_, &'static str>(owner),
+            unix_time_seconds,
+        ))
+        .map_err(|_| "sync_worker_failed")?;
+
+        let (outcome_code, reauthentication_required) = match &outcome {
+            SyncRuntimeWorkerOutcome::Idle => ("idle", false),
+            SyncRuntimeWorkerOutcome::WaitUntil(_) => ("wait_until", false),
+            SyncRuntimeWorkerOutcome::ClaimUnavailable => ("claim_unavailable", false),
+            SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::Accepted { .. }) => {
+                ("delivered", false)
+            }
+            SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::ConflictRecorded {
+                ..
+            }) => ("conflict_recorded", false),
+            SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::Unauthorized {
+                reauthentication_required,
+                ..
+            }) => (
+                if *reauthentication_required {
+                    "reauthentication_required"
+                } else {
+                    "unauthorized"
+                },
+                *reauthentication_required,
+            ),
+            SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::RetryableFailure {
+                ..
+            }) => ("retry_scheduled", false),
+            SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::Rejected { .. }) => {
+                ("rejected", false)
+            }
+            SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::PayloadMismatch) => {
+                ("payload_mismatch", false)
+            }
+            SyncRuntimeWorkerOutcome::RecoveredAcknowledgement => {
+                ("recovered_acknowledgement", false)
+            }
+            SyncRuntimeWorkerOutcome::RecoveredRetrySchedule => ("recovered_retry_schedule", false),
+            SyncRuntimeWorkerOutcome::ReevaluateQueue => ("reevaluate_queue", false),
+            SyncRuntimeWorkerOutcome::Paused => ("paused", false),
+        };
+        Ok::<_, &'static str>(serde_json::json!({
+            "ok": true,
+            "outcome": outcome_code,
+            "reauthentication_required": reauthentication_required,
+        }))
+    })();
+
+    match result {
+        Ok(payload) => payload.to_string(),
+        Err(code) => serde_json::json!({ "ok": false, "error": code }).to_string(),
+    }
+}
+
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+fn unix_time_seconds() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+        .min(i64::MAX as u64) as i64
+}
+
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+fn block_on<F: std::future::Future>(future: F) -> F::Output {
+    use std::task::{Context, Poll, Waker};
+    let waker = Waker::noop().clone();
+    let mut context = Context::from_waker(&waker);
+    let mut future = std::pin::pin!(future);
+    loop {
+        match future.as_mut().poll(&mut context) {
+            Poll::Ready(output) => return output,
+            Poll::Pending => std::thread::yield_now(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod session_bridge_tests {
+    use super::authenticate_supabase_session_json;
+
+    #[test]
+    fn native_mycology_worker_rejects_missing_token_before_opening_storage_or_network() {
+        let result = super::run_mycology_sync_once_json(
+            "",
+            "https://project.supabase.co",
+            "publishable-key",
+            "",
+        );
+        let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
+        assert_eq!(payload["ok"], false);
+        assert_eq!(payload["error"], "missing_access_token");
+    }
+
+    #[test]
+    fn native_mycology_worker_rejects_invalid_configuration_before_network_access() {
+        let result = super::run_mycology_sync_once_json(
+            "/tmp/mycology-bridge-test.sqlite",
+            "http://remote.example",
+            "publishable-key",
+            "opaque-user-token",
+        );
+        let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
+        assert_eq!(payload["ok"], false);
+        assert_eq!(payload["error"], "invalid_configuration");
+    }
+
+    #[test]
+    fn rejects_empty_access_token_without_claiming_an_authenticated_session() {
+        let result = authenticate_supabase_session_json(
+            "https://project.supabase.co",
+            "publishable-key",
+            "",
+        );
+        let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
+        assert_eq!(payload["ok"], false);
+        assert_eq!(payload["error"], "a Supabase access token is required");
+    }
+
+    #[test]
+    fn rejects_invalid_project_configuration_before_network_access() {
+        let result = authenticate_supabase_session_json(
+            "http://remote.example",
+            "publishable-key",
+            "opaque-user-token",
+        );
+        let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
+        assert_eq!(payload["ok"], false);
+        assert_eq!(payload["error"], "invalid_configuration");
+    }
+}
+
+/// JNI entry point for one authenticated Mycology outbox delivery.
+///
+/// The call performs bounded blocking HTTP and must be dispatched by Kotlin
+/// through SupabaseSessionOperationRunner's background Executor.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_balabs_cultureops_mycology_MycologyNativeBridge_nativeRunMycologySyncOnce(
+    mut env: jni::JNIEnv<'_>,
+    _this: jni::objects::JObject<'_>,
+    database_path: jni::objects::JString<'_>,
+    project_url: jni::objects::JString<'_>,
+    publishable_key: jni::objects::JString<'_>,
+    access_token: jni::objects::JString<'_>,
+) -> jni::sys::jstring {
+    let Ok(database_path) = env.get_string(&database_path) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(project_url) = env.get_string(&project_url) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(publishable_key) = env.get_string(&publishable_key) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(access_token) = env.get_string(&access_token) else {
+        return std::ptr::null_mut();
+    };
+    let database_path: String = database_path.into();
+    let project_url: String = project_url.into();
+    let publishable_key: String = publishable_key.into();
+    let access_token: String = access_token.into();
+    let result = run_mycology_sync_once_json(
+        &database_path,
+        &project_url,
+        &publishable_key,
+        &access_token,
+    );
+    match env.new_string(result) {
+        Ok(value) => value.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
