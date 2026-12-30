@@ -615,6 +615,7 @@ mod tests {
             CultureId, MaterialReference,
         };
         use cultureops_storage_sqlite::SqliteLocalStore;
+        use cultureops_mycology_storage_sqlite::MycologySqliteStore;
         use std::sync::atomic::{AtomicU64, Ordering};
 
         static NEXT_DB: AtomicU64 = AtomicU64::new(1);
@@ -624,6 +625,7 @@ mod tests {
             std::process::id()
         ));
         let store = SqliteLocalStore::open(&path).unwrap();
+        let persistence = MycologySqliteStore::new(&store);
         let context = ApplicationContext::new(
             UserId::parse("envelope-user").unwrap(),
             OrganizationId::parse("envelope-org").unwrap(),
@@ -641,7 +643,9 @@ mod tests {
         let mut register = CultivationRegister::new();
         register.register(cycle.clone()).unwrap();
         let mut tx = store.begin_local(&scope).unwrap();
-        tx.save_mycology_cultivation_register(&register).unwrap();
+        cultureops_core::MycologyCultivationRegisterPort::save_cultivation_register(
+            &persistence, &mut tx, &context, &register,
+        ).unwrap();
         tx.commit().unwrap();
 
         let initial_payload =
@@ -653,7 +657,7 @@ mod tests {
         )
         .unwrap();
         let initial =
-            prepare_mycology_cultivation_envelope(&store, &store, &context, &initial_operation)
+            prepare_mycology_cultivation_envelope(&store, &persistence, &context, &initial_operation)
                 .unwrap();
         assert_eq!(initial.envelope.expected_revision(), Some(0));
 
@@ -663,7 +667,9 @@ mod tests {
         let mut register = CultivationRegister::new();
         register.register(cycle.clone()).unwrap();
         let mut tx = store.begin_local(&scope).unwrap();
-        tx.save_mycology_cultivation_register(&register).unwrap();
+        cultureops_core::MycologyCultivationRegisterPort::save_cultivation_register(
+            &persistence, &mut tx, &context, &register,
+        ).unwrap();
         tx.commit().unwrap();
 
         let fruiting_payload =
@@ -675,7 +681,7 @@ mod tests {
         )
         .unwrap();
         let fruiting =
-            prepare_mycology_cultivation_envelope(&store, &store, &context, &fruiting_operation)
+            prepare_mycology_cultivation_envelope(&store, &persistence, &context, &fruiting_operation)
                 .unwrap();
         assert_eq!(fruiting.envelope.expected_revision(), Some(1));
 
@@ -709,6 +715,7 @@ mod tests {
             std::process::id()
         ));
         let store = SqliteLocalStore::open(&path).unwrap();
+        let persistence = MycologySqliteStore::new(&store);
         let context = ApplicationContext::new(
             UserId::parse("worker-user").unwrap(),
             OrganizationId::parse("worker-org").unwrap(),
@@ -780,7 +787,7 @@ mod tests {
         let mismatch = block_on(run_one_mycology_cultivation_sync_worker(
             &store,
             &store,
-            &store,
+            &persistence,
             &client,
             &mismatched_context,
             &capabilities,
@@ -806,7 +813,7 @@ mod tests {
         let outcome = block_on(run_one_mycology_cultivation_sync_worker(
             &store,
             &store,
-            &store,
+            &persistence,
             &client,
             &context,
             &capabilities,
