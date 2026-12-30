@@ -84,10 +84,8 @@ fn validate_append_only(
     // Existing cycles and event histories are immutable prefixes.
     for old_cycle in previous.cycles() {
         let new_cycle = next.cycle(old_cycle.id()).map_err(|_| invalid())?;
-        if new_cycle.inoculum_culture_id().as_str()
-            != old_cycle.inoculum_culture_id().as_str()
-            || new_cycle.substrate_material().as_str()
-                != old_cycle.substrate_material().as_str()
+        if new_cycle.inoculum_culture_id().as_str() != old_cycle.inoculum_culture_id().as_str()
+            || new_cycle.substrate_material().as_str() != old_cycle.substrate_material().as_str()
             || new_cycle.events().len() < old_cycle.events().len()
             || !new_cycle.events().starts_with(old_cycle.events())
         {
