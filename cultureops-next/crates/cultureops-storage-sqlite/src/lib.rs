@@ -9983,3 +9983,46 @@ mod stock_fulfillment_sqlite_port_tests {
         let _ = std::fs::remove_file(path);
     }
 }
+
+
+#[cfg(test)]
+mod transaction_scope_api_tests {
+    use super::*;
+
+    #[test]
+    fn transaction_scope_check_accepts_only_its_bound_user_and_organization() {
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-transaction-scope-api-{}-{}.sqlite",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = ApplicationContext::new(
+            UserId::parse("scope-api-user").unwrap(),
+            OrganizationId::parse("scope-api-org").unwrap(),
+            RequestId::parse("scope-api-request").unwrap(),
+        );
+        let foreign_context = ApplicationContext::new(
+            UserId::parse("scope-api-other-user").unwrap(),
+            OrganizationId::parse("scope-api-org").unwrap(),
+            RequestId::parse("scope-api-other-request").unwrap(),
+        );
+        let scope = LocalStorageScope::from_context(&context);
+        let transaction = store.begin_local(&scope).unwrap();
+
+        assert!(transaction.ensure_context_scope(&context).is_ok());
+        assert!(matches!(
+            transaction.ensure_context_scope(&foreign_context),
+            Err(SqliteStorageError::ContextScopeMismatch)
+        ));
+
+        drop(transaction);
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+}
