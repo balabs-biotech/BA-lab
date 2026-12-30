@@ -162,7 +162,13 @@ jobs:
           echo "ANDROID_SDK_ROOT=/usr/local/lib/android/sdk" >> "$GITHUB_ENV"
           SDKMANAGER="/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+      - name: Build and stage shared and Mycology Rust JNI libraries
+        env:
+          ANDROID_NDK_VERSION: "27.2.12479018"
+        run: bash cultureops-next/scripts/build-android-rust.sh
+      - name: Assemble Mycology Android application with its dedicated JNI library
+        run: gradle -p cultureops-next/apps/android :app:mycology:assembleDebug
       - name: Run Mycology Android unit tests
         run: gradle -p cultureops-next/apps/android :app:mycology:testDebugUnitTest
 
