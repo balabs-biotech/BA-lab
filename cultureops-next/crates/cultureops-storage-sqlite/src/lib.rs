@@ -1539,6 +1539,23 @@ impl SqliteTransaction {
         ensure_sync_scope(self, scope)
     }
 
+    /// Verifies that an application context matches this transaction's bound scope.
+    ///
+    /// Product-owned storage adapters use this guard before reading or writing
+    /// records so a caller cannot accidentally mix a context with another
+    /// user's or organization's transaction.
+    pub fn ensure_context_scope(
+        &self,
+        context: &ApplicationContext,
+    ) -> Result<(), SqliteStorageError> {
+        if self.user_id != context.user_id().as_str()
+            || self.organization_id != context.organization_id().as_str()
+        {
+            return Err(SqliteStorageError::ContextScopeMismatch);
+        }
+        Ok(())
+    }
+
     /// Replaces one record in this transaction's exact user/organization scope.
     /// Intended for revision-aware caches, never append-only user records.
     pub fn upsert_record(
