@@ -364,7 +364,7 @@ mod sqlite_integration_tests {
     use super::*;
     use cultureops_core::{
         ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId, RequestId,
-        SyncOperationId, UserId,
+        SyncEnqueueOutcome, SyncOperation, SyncOperationId, UserId,
     };
 
     fn test_context() -> ApplicationContext {
