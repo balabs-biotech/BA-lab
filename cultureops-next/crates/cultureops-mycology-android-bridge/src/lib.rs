@@ -199,12 +199,8 @@ mod tests {
 
     #[test]
     fn rejects_missing_token_before_storage_or_network() {
-        let result = run_mycology_sync_once_json(
-            "",
-            "https://project.supabase.co",
-            "publishable-key",
-            "",
-        );
+        let result =
+            run_mycology_sync_once_json("", "https://project.supabase.co", "publishable-key", "");
         let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
         assert_eq!(payload["ok"], false);
         assert_eq!(payload["error"], "missing_access_token");
@@ -265,4 +261,3 @@ pub extern "system" fn Java_com_balabs_cultureops_mycology_MycologyNativeBridge_
         Err(_) => std::ptr::null_mut(),
     }
 }
-

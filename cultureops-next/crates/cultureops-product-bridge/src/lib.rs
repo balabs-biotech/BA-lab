@@ -8,7 +8,9 @@ use cultureops_core::{SessionAuthenticationPort, SessionCredential};
 use cultureops_product_config::{Capability, ProductId, ProductProfile};
 use cultureops_product_runtime::ProductRuntimePolicy;
 use cultureops_storage_sqlite::SqliteLocalStore;
-use cultureops_supabase_adapter::{SupabaseSessionAuthenticationAdapter, UreqSupabaseEdgeFunctionTransport};
+use cultureops_supabase_adapter::{
+    SupabaseSessionAuthenticationAdapter, UreqSupabaseEdgeFunctionTransport,
+};
 use std::ffi::{c_char, CStr, CString};
 use std::path::Path;
 
@@ -379,7 +381,8 @@ mod tests {
         assert!(!super::open_local_store(""));
         assert!(!super::open_local_store("   "));
     }
-}/// JNI entry point that initializes SQLite in the app-private files directory.
+}
+/// JNI entry point that initializes SQLite in the app-private files directory.
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_com_balabs_cultureops_shared_NativeProductBridge_nativeOpenLocalStore(
