@@ -1,6 +1,5 @@
 package com.balabs.cultureops.mycology
 
-import com.balabs.cultureops.shared.MycologySyncResult
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
