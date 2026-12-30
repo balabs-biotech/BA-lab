@@ -8,6 +8,7 @@ class MainActivity : ProductShellActivity() {
     override val productName = "CultureOps Laboratory"
     override val domainName = "Laboratory"
     override val productCode = 2
+    override val localDatabaseFileName = "cultureops-laboratory.sqlite"
     override val accentColor = Color.parseColor("#BCA36B")
     override val productDescription = "Structurer les protocoles, expériences, échantillons et mesures."
     override val sections = listOf(
