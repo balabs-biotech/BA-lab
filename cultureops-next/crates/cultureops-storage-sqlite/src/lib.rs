@@ -3993,7 +3993,9 @@ mod tests {
             OrganizationId::parse("adapter-org").unwrap(),
             RequestId::parse("adapter-request").unwrap(),
         );
-        let transaction = store.begin(&owner).unwrap();
+        let transaction = store
+            .begin_local(&LocalStorageScope::from_context(&owner))
+            .unwrap();
 
         assert!(transaction
             .ensure_scope(&LocalStorageScope::from_context(&owner))
@@ -10004,6 +10006,7 @@ mod stock_fulfillment_sqlite_port_tests {
 #[cfg(test)]
 mod transaction_scope_api_tests {
     use super::*;
+    use cultureops_core::{OrganizationId, RequestId, UserId};
 
     #[test]
     fn transaction_scope_check_accepts_only_its_bound_user_and_organization() {
