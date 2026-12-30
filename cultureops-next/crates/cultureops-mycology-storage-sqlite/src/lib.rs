@@ -336,7 +336,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod sqlite_integration_tests {
     use super::*;
@@ -403,8 +402,7 @@ mod sqlite_integration_tests {
                 .load_cultivation_register(&mut transaction, &context)
                 .unwrap();
             assert_eq!(restored.cycles().len(), 1);
-            let operation_id =
-                SyncOperationId::parse("myco-cultivation:5:CYC-1:EVT-1").unwrap();
+            let operation_id = SyncOperationId::parse("myco-cultivation:5:CYC-1:EVT-1").unwrap();
             assert!(store
                 .sync_operation_phase(&mut transaction, &scope, &operation_id)
                 .unwrap()
@@ -442,8 +440,7 @@ mod sqlite_integration_tests {
                 .load_cultivation_register(&mut transaction, &context)
                 .unwrap();
             assert!(restored.cycles().is_empty());
-            let operation_id =
-                SyncOperationId::parse("myco-cultivation:5:CYC-1:EVT-1").unwrap();
+            let operation_id = SyncOperationId::parse("myco-cultivation:5:CYC-1:EVT-1").unwrap();
             assert!(store
                 .sync_operation_phase(&mut transaction, &scope, &operation_id)
                 .unwrap()
