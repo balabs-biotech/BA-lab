@@ -77,6 +77,22 @@ fn encode(register: &CultivationRegister) -> Result<String, SqliteStorageError> 
     serde_json::to_string(&json!({"version":1,"cycles":cycles})).map_err(|_| invalid())
 }
 
+fn validate_append_only(
+    previous: &CultivationRegister,
+    next: &CultivationRegister,
+) -> Result<(), SqliteStorageError> {
+    // Existing cycles and event histories are immutable prefixes.
+    for old_cycle in previous.cycles() {
+        let new_cycle = next.cycle(old_cycle.id()).map_err(|_| invalid())?;
+        if new_cycle.events().len() < old_cycle.events().len()
+            || !new_cycle.events().starts_with(old_cycle.events())
+        {
+            return Err(invalid());
+        }
+    }
+    Ok(())
+}
+
 fn decode(payload: &str) -> Result<CultivationRegister, SqliteStorageError> {
     let value: Value = serde_json::from_str(payload).map_err(|_| invalid())?;
     if value.get("version").and_then(Value::as_u64) != Some(1) {
@@ -173,15 +189,7 @@ impl MycologyCultivationRegisterPort<SqliteTransaction> for MycologySqliteStore<
             None => CultivationRegister::new(),
         };
 
-        // Existing cycles and event histories are immutable prefixes.
-        for old_cycle in previous.cycles() {
-            let new_cycle = next.cycle(old_cycle.id()).map_err(|_| invalid())?;
-            if new_cycle.events().len() < old_cycle.events().len()
-                || !new_cycle.events().starts_with(old_cycle.events())
-            {
-                return Err(invalid());
-            }
-        }
+        validate_append_only(&previous, next)?;
 
         let scope = LocalStorageScope::from_context(context);
         for cycle in next.cycles() {
@@ -250,6 +258,54 @@ mod tests {
             .unwrap();
         assert_eq!(restored_cycle.status(), CultivationCycleStatus::Closed);
         assert_eq!(restored_cycle.events().len(), 4);
+    }
+
+    fn register_with_events(event_count: usize) -> CultivationRegister {
+        let mut cycle = CultivationCycle::start(
+            CultivationCycleId::parse("CYC-APPEND").unwrap(),
+            CultureId::parse("CUL-1").unwrap(),
+            MaterialReference::new("MAT-1").unwrap(),
+            CultivationEventId::parse("EVT-1").unwrap(),
+            10,
+        )
+        .unwrap();
+        if event_count >= 2 {
+            cycle
+                .begin_fruiting(CultivationEventId::parse("EVT-2").unwrap(), 20)
+                .unwrap();
+        }
+        if event_count >= 3 {
+            cycle
+                .record_harvest(CultivationEventId::parse("EVT-3").unwrap(), 1, 500.0, 30)
+                .unwrap();
+        }
+        let mut register = CultivationRegister::new();
+        register.register(cycle).unwrap();
+        register
+    }
+
+    #[test]
+    fn append_only_validation_rejects_cycle_deletion() {
+        let previous = register_with_events(1);
+        let next = CultivationRegister::new();
+
+        assert!(validate_append_only(&previous, &next).is_err());
+    }
+
+    #[test]
+    fn append_only_validation_rejects_event_history_truncation() {
+        let previous = register_with_events(2);
+        let next = register_with_events(1);
+
+        assert!(validate_append_only(&previous, &next).is_err());
+    }
+
+    #[test]
+    fn append_only_validation_accepts_a_valid_history_extension() {
+        let previous = register_with_events(1);
+        let next = register_with_events(3);
+
+        assert!(validate_append_only(&previous, &next).is_ok());
     }
 
     #[test]
