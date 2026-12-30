@@ -51,7 +51,7 @@ const laboratoryActivityText = readFileSync(new URL("app/laboratory/src/main/kot
 assert.ok(mycologyActivityText.includes('override val localDatabaseFileName = "cultureops-mycology.sqlite"'), "Mycology must own a dedicated local database file");
 assert.ok(laboratoryActivityText.includes('override val localDatabaseFileName = "cultureops-laboratory.sqlite"'), "Laboratory must own a dedicated local database file");
 assert.ok(mycologyNativeText.includes("cultureops-mycology.sqlite"), "Mycology sync worker must use its product-owned database file");
-assert.doesNotMatch(mycologyNativeText, /cultureops-next\\.sqlite/, "Mycology must not open the legacy shared database file");
+assert.ok(!mycologyNativeText.includes("cultureops-next.sqlite"), "Mycology must not open the legacy shared database file");
 const mycologyNativeRust = readFileSync(new URL("../../crates/cultureops-mycology-android-bridge/src/lib.rs", root), "utf8");
 assert.ok(mycologyNativeRust.includes("Java_com_balabs_cultureops_mycology_MycologyNativeBridge_nativeRunMycologySyncOnce"), "Rust JNI export must match the Mycology Kotlin wrapper");
 const nativeBuildText = readFileSync(nativeBuild, "utf8");
@@ -80,7 +80,7 @@ for (const product of products) {
   assert.ok(gradleText.includes(`applicationId = "${product.applicationId}"`), `wrong applicationId for ${product.module}`);
   assert.ok(gradleText.includes('implementation(project(":shared-shell"))'), `${product.module} must reuse only the shared shell`);
   assert.ok(!gradleText.includes(":app:"), `${product.module} must not depend on another product application`);
-  const labelResource = manifestText.match(/android:label="@string\\/([^"]+)"/)?.[1];
+  const labelResource = manifestText.match(/android:label="@string\/([^"]+)"/)?.[1];
   const labelIsCorrect = manifestText.includes(`android:label="${product.label}"`) ||
     (labelResource && existsSync(strings) &&
       readFileSync(strings, "utf8").includes(`<string name="${labelResource}">${product.label}</string>`));
