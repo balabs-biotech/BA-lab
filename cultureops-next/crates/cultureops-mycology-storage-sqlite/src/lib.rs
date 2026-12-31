@@ -217,6 +217,17 @@ pub fn list_cultivation_cycles_json(
                 cultureops_mycology::CultivationCycleStatus::Closed => "closed",
                 cultureops_mycology::CultivationCycleStatus::Aborted => "aborted",
             };
+            let events: Vec<Value> = cycle
+                .events()
+                .iter()
+                .map(|event| {
+                    json!({
+                        "id": event.id().as_str(),
+                        "occurred_at": event.occurred_at(),
+                        "kind": encode_kind(event.kind()),
+                    })
+                })
+                .collect();
             json!({
                 "id": cycle.id().as_str(),
                 "culture": cycle.inoculum_culture_id().as_str(),
@@ -225,6 +236,7 @@ pub fn list_cultivation_cycles_json(
                 "event_count": cycle.events().len(),
                 "last_event_at": cycle.events().last().map(|event| event.occurred_at()),
                 "last_flush": cycle.last_flush_number(),
+                "events": events,
             })
         })
         .collect();
