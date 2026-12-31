@@ -43,6 +43,9 @@ class MainActivity : ProductShellActivity() {
     private var cultureIdInput: EditText? = null
     private var materialReferenceInput: EditText? = null
     private var fruitingCycleIdInput: EditText? = null
+    private var harvestCycleIdInput: EditText? = null
+    private var harvestFlushInput: EditText? = null
+    private var harvestWeightInput: EditText? = null
     private var cycleListView: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -137,6 +140,20 @@ class MainActivity : ProductShellActivity() {
         container.addView(fruitingCycleIdInput, fieldParams())
         container.addView(actionButton("Démarrer la fructification hors ligne") {
             beginCultivationFruiting()
+        })
+        container.addView(label("ENREGISTRER UNE RÉCOLTE", 12, accentColor).apply {
+            setPadding(0, dp(24), 0, dp(8))
+        })
+        harvestCycleIdInput = operationField("Identifiant du cycle en fructification")
+        harvestFlushInput = operationField("Numéro du flush (1, 2, 3…)")
+        harvestWeightInput = operationField("Poids frais récolté en grammes")
+        harvestFlushInput?.inputType = InputType.TYPE_CLASS_NUMBER
+        harvestWeightInput?.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        container.addView(harvestCycleIdInput, fieldParams())
+        container.addView(harvestFlushInput, fieldParams())
+        container.addView(harvestWeightInput, fieldParams())
+        container.addView(actionButton("Enregistrer la récolte hors ligne") {
+            recordCultivationHarvest()
         })
         cycleListView = label("Les cycles enregistrés apparaîtront ici.", 13, Color.rgb(192, 193, 189))
         container.addView(cycleListView)
@@ -300,6 +317,71 @@ class MainActivity : ProductShellActivity() {
                                 "invalid_request_id" -> "Impossible de préparer la commande locale."
                                 "local_storage_unavailable" -> "Transition impossible : vérifie le cycle et son état actuel."
                                 else -> "Échec du passage en fructification. Vérifie l’identifiant et réessaie."
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun recordCultivationHarvest() {
+        val cycleId = harvestCycleIdInput?.text?.toString()?.trim().orEmpty()
+        val flushNumber = harvestFlushInput?.text?.toString()?.toIntOrNull()
+        val freshWeightG = harvestWeightInput?.text?.toString()?.replace(',', '.')?.toDoubleOrNull()
+        if (cycleId.isBlank() || flushNumber == null || flushNumber <= 0 ||
+            freshWeightG == null || !freshWeightG.isFinite() || freshWeightG <= 0.0
+        ) {
+            showStatus("Renseigne le cycle, un numéro de flush positif et un poids frais supérieur à zéro.")
+            return
+        }
+        val sessions = syncComponents?.sessions
+        if (sessions == null) {
+            showStatus("Stockage local indisponible : configuration de l’application absente.")
+            return
+        }
+        showStatus("Vérification de l’identité locale…")
+        AndroidMycologySessionPort(sessions).localOperationIdentity { identity ->
+            if (identity == null) {
+                showStatus("Opération refusée : aucune identité locale précédemment validée.")
+                return@localOperationIdentity
+            }
+            val requestId = UUID.randomUUID().toString()
+            val eventId = UUID.randomUUID().toString()
+            val occurredAt = System.currentTimeMillis() / 1000L
+            showStatus("Enregistrement local du flush $flushNumber…")
+            worker.execute {
+                val raw = try {
+                    MycologyNativeBridge.nativeRecordCultivationHarvest(
+                        getDatabasePath(localDatabaseFileName).absolutePath,
+                        identity.userId,
+                        identity.organizationId,
+                        requestId,
+                        cycleId,
+                        eventId,
+                        flushNumber,
+                        freshWeightG,
+                        occurredAt,
+                    )
+                } catch (_: Exception) {
+                    null
+                }
+                runOnUiThread {
+                    val payload = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
+                    if (payload?.optBoolean("ok") == true) {
+                        showStatus("Flush $flushNumber enregistré : ${freshWeightG} g frais. En attente de synchronisation.")
+                        harvestFlushInput?.text?.clear()
+                        harvestWeightInput?.text?.clear()
+                        loadCultivationCycles()
+                    } else {
+                        val error = payload?.optString("error").orEmpty()
+                        showStatus(
+                            when (error) {
+                                "local_identity_unavailable" -> "Opération refusée : identité locale indisponible."
+                                "invalid_local_identity" -> "Identité locale invalide. Reconnecte-toi."
+                                "invalid_request_id" -> "Impossible de préparer la commande locale."
+                                "local_storage_unavailable" -> "Récolte refusée : vérifie le statut du cycle, le numéro de flush et la chronologie."
+                                else -> "Échec de l’enregistrement de la récolte. Vérifie les valeurs et réessaie."
                             },
                         )
                     }
