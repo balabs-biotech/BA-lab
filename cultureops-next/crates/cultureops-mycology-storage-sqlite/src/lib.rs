@@ -561,19 +561,10 @@ mod sqlite_integration_tests {
         )
         .unwrap();
 
-        begin_cultivation_fruiting(
-            &store,
-            &context,
-            "CYC-FRUIT-1",
-            "EVT-FRUIT-2",
-            200,
-        )
-        .unwrap();
+        begin_cultivation_fruiting(&store, &context, "CYC-FRUIT-1", "EVT-FRUIT-2", 200).unwrap();
 
-        let listed: Value = serde_json::from_str(
-            &list_cultivation_cycles_json(&store, &context).unwrap(),
-        )
-        .unwrap();
+        let listed: Value =
+            serde_json::from_str(&list_cultivation_cycles_json(&store, &context).unwrap()).unwrap();
         assert_eq!(listed[0]["status"], "fruiting");
         assert_eq!(listed[0]["event_count"], 2);
 
@@ -587,19 +578,13 @@ mod sqlite_integration_tests {
             .is_some());
         transaction.commit().unwrap();
 
-        assert!(begin_cultivation_fruiting(
-            &store,
-            &context,
-            "CYC-FRUIT-1",
-            "EVT-FRUIT-2",
-            300,
-        )
-        .is_err());
+        assert!(
+            begin_cultivation_fruiting(&store, &context, "CYC-FRUIT-1", "EVT-FRUIT-2", 300,)
+                .is_err()
+        );
 
-        let after_duplicate: Value = serde_json::from_str(
-            &list_cultivation_cycles_json(&store, &context).unwrap(),
-        )
-        .unwrap();
+        let after_duplicate: Value =
+            serde_json::from_str(&list_cultivation_cycles_json(&store, &context).unwrap()).unwrap();
         assert_eq!(after_duplicate[0]["event_count"], 2);
 
         drop(store);
