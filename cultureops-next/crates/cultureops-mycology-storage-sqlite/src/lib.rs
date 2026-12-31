@@ -519,6 +519,64 @@ mod sqlite_integration_tests {
     }
 
     #[test]
+    fn cultivation_register_is_partitioned_by_user_and_organization() {
+        let path = test_path("partition-isolation");
+        let owner = test_context();
+        let owner_scope = LocalStorageScope::from_context(&owner);
+        let register = one_cycle_register();
+
+        {
+            let store = SqliteLocalStore::open(&path).unwrap();
+            let adapter = MycologySqliteStore::new(&store);
+            let mut transaction = store.begin_local(&owner_scope).unwrap();
+            adapter
+                .save_cultivation_register(&mut transaction, &owner, &register)
+                .unwrap();
+            transaction.commit().unwrap();
+        }
+
+        let foreign_contexts = [
+            ApplicationContext::new(
+                UserId::parse("myco-other-user").unwrap(),
+                OrganizationId::parse("myco-sqlite-test-org").unwrap(),
+                RequestId::parse("myco-other-user-request").unwrap(),
+            ),
+            ApplicationContext::new(
+                UserId::parse("myco-sqlite-test-user").unwrap(),
+                OrganizationId::parse("myco-other-org").unwrap(),
+                RequestId::parse("myco-other-org-request").unwrap(),
+            ),
+        ];
+
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let adapter = MycologySqliteStore::new(&store);
+        for foreign_context in foreign_contexts {
+            let foreign_scope = LocalStorageScope::from_context(&foreign_context);
+            let mut transaction = store.begin_local(&foreign_scope).unwrap();
+            let isolated = adapter
+                .load_cultivation_register(&mut transaction, &foreign_context)
+                .unwrap();
+            assert!(
+                isolated.cycles().is_empty(),
+                "a different user or organization must not observe the owner's cultivation cycles"
+            );
+            transaction.commit().unwrap();
+        }
+
+        let mut owner_transaction = store.begin_local(&owner_scope).unwrap();
+        let owner_register = adapter
+            .load_cultivation_register(&mut owner_transaction, &owner)
+            .unwrap();
+        assert_eq!(owner_register.cycles().len(), 1);
+        owner_transaction.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
+    #[test]
     fn adapter_rejects_a_context_outside_the_transaction_scope() {
         let path = test_path("scope");
         let context = test_context();
