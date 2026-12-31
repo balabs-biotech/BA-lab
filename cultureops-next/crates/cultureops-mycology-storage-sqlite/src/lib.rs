@@ -517,6 +517,70 @@ mod sqlite_integration_tests {
     }
 
     #[test]
+    fn begin_fruiting_commits_cycle_transition_and_outbox_event_atomically() {
+        let path = test_path("begin-fruiting");
+        let context = test_context();
+        let store = SqliteLocalStore::open(&path).unwrap();
+
+        create_cultivation_cycle(
+            &store,
+            &context,
+            "CYC-FRUIT-1",
+            "CUL-1",
+            "MAT-1",
+            "EVT-FRUIT-1",
+            100,
+        )
+        .unwrap();
+
+        begin_cultivation_fruiting(
+            &store,
+            &context,
+            "CYC-FRUIT-1",
+            "EVT-FRUIT-2",
+            200,
+        )
+        .unwrap();
+
+        let listed: Value = serde_json::from_str(
+            &list_cultivation_cycles_json(&store, &context).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(listed[0]["status"], "fruiting");
+        assert_eq!(listed[0]["event_count"], 2);
+
+        let scope = LocalStorageScope::from_context(&context);
+        let operation_id =
+            SyncOperationId::parse("myco-cultivation:11:CYC-FRUIT-1:EVT-FRUIT-2").unwrap();
+        let mut transaction = store.begin_local(&scope).unwrap();
+        assert!(store
+            .sync_operation_phase(&mut transaction, &scope, &operation_id)
+            .unwrap()
+            .is_some());
+        transaction.commit().unwrap();
+
+        assert!(begin_cultivation_fruiting(
+            &store,
+            &context,
+            "CYC-FRUIT-1",
+            "EVT-FRUIT-2",
+            300,
+        )
+        .is_err());
+
+        let after_duplicate: Value = serde_json::from_str(
+            &list_cultivation_cycles_json(&store, &context).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(after_duplicate[0]["event_count"], 2);
+
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
+    #[test]
     fn create_cultivation_cycle_commits_register_and_outbox_together() {
         let path = test_path("create-cycle-command");
         let context = test_context();
