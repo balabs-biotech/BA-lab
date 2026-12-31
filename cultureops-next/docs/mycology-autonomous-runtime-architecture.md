@@ -300,3 +300,8 @@ The coordinator tests cover offline restore with and without a cached identity, 
 This closes the identity-cache gap, but it does **not** by itself complete offline-first cultivation workflows. Mycology still needs a product-owned local command boundary that turns this validated local identity into a scoped Rust `ApplicationContext`, generates a fresh request ID, and invokes the Mycology SQLite adapter without requiring a network token. The cache must remain a local partition key only; all remote RPCs continue to require current server-validated authentication and organization membership.
 
 The encrypted Android Keystore vault also still needs device/emulator acceptance testing, including key invalidation, corrupt preference records, and process restart. Automated JVM tests do not substitute for those platform tests.
+
+
+### Additional local-scope guard
+
+The coordinator does not expose a persisted identity merely because the encrypted record exists. It first requires a restore attempt with a stored refresh token that fails transiently at the network boundary, or a fresh successful server validation. This prevents local scope from being consumed before session restoration has established whether credentials are present or rejected. The offline coordinator test now checks that the identity is unavailable before restore and becomes available only after the transient offline result.
