@@ -277,3 +277,26 @@ Therefore the current implementation proves durable local storage and sync recov
 6. Only then connect the Mycology cycle UI to local commands and verify process-restart/offline-entry behavior.
 
 This work should be implemented and tested before adding more forms to the Mycology UI. It is a shared session-infrastructure prerequisite, not a reason to merge the Mycology and Laboratory business runtimes.
+
+
+## Offline identity cache implemented — 2026-12-31
+
+The shared Android session layer now stores the last server-validated user/organization pair as a separate encrypted local identity record:
+
+- The identity record is encrypted with AES-256-GCM using a dedicated Android Keystore alias, separate from the refresh-token key. Only ciphertext and IV are stored in app-private preferences.
+- No access token is persisted. The refresh token remains in its existing encrypted vault.
+- The identity is written only after server-side access-token validation succeeds.
+- A transient refresh network failure retains the last validated local identity while leaving the in-memory access token empty.
+- Explicit logout, a rejected/revoked refresh, invalid credentials, or a missing refresh token clears the cached identity.
+- A newly validated identity replaces the previous local partition.
+- Malformed, tampered, or undecryptable identity records are deleted and return no local scope.
+- The session runner exposes the cached identity through a local-only callback. It does not expose a token or make authenticated network operations available.
+- Mycology's home screen no longer claims that all local data is accessible merely because the device is offline; it reports whether a cached partition is recognized.
+
+The coordinator tests cover offline restore with and without a cached identity, absence of a protected access token while offline, logout and revocation clearing, replacement after a newly validated sign-in, and scope-value validation.
+
+### Remaining offline acceptance
+
+This closes the identity-cache gap, but it does **not** by itself complete offline-first cultivation workflows. Mycology still needs a product-owned local command boundary that turns this validated local identity into a scoped Rust `ApplicationContext`, generates a fresh request ID, and invokes the Mycology SQLite adapter without requiring a network token. The cache must remain a local partition key only; all remote RPCs continue to require current server-validated authentication and organization membership.
+
+The encrypted Android Keystore vault also still needs device/emulator acceptance testing, including key invalidation, corrupt preference records, and process restart. Automated JVM tests do not substitute for those platform tests.
