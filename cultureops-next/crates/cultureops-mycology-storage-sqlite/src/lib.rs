@@ -164,6 +164,34 @@ pub fn close_cultivation_cycle(
     transaction.commit()
 }
 
+/// Aborts a cultivation cycle and queues its reason-bearing event atomically.
+pub fn abort_cultivation_cycle(
+    store: &SqliteLocalStore,
+    context: &ApplicationContext,
+    cycle_id: &str,
+    event_id: &str,
+    reason: Option<String>,
+    occurred_at: i64,
+) -> Result<(), SqliteStorageError> {
+    use cultureops_core::ApplicationTransaction;
+
+    let scope = LocalStorageScope::from_context(context);
+    let adapter = MycologySqliteStore::new(store);
+    let mut transaction = store.begin_local(&scope)?;
+    let mut register = adapter.load_cultivation_register(&mut transaction, context)?;
+    register
+        .cycle_mut(&CultivationCycleId::parse(cycle_id).map_err(|_| invalid())?)
+        .map_err(|_| invalid())?
+        .abort(
+            CultivationEventId::parse(event_id).map_err(|_| invalid())?,
+            reason,
+            occurred_at,
+        )
+        .map_err(|_| invalid())?;
+    adapter.save_cultivation_register(&mut transaction, context, &register)?;
+    transaction.commit()
+}
+
 /// Reads the current tenant's cultivation cycles for the Mycology UI.
 ///
 /// The returned JSON is a read model only; event history remains append-only
