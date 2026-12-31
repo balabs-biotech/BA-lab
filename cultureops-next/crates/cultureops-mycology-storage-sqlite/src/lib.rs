@@ -108,6 +108,36 @@ pub fn record_cultivation_harvest(
     transaction.commit()
 }
 
+/// Reports a contamination observation, quarantines the cycle and queues the event atomically.
+pub fn report_cultivation_contamination(
+    store: &SqliteLocalStore,
+    context: &ApplicationContext,
+    cycle_id: &str,
+    event_id: &str,
+    observation: &str,
+    occurred_at: i64,
+) -> Result<(), SqliteStorageError> {
+    use cultureops_core::ApplicationTransaction;
+
+    let scope = LocalStorageScope::from_context(context);
+    let adapter = MycologySqliteStore::new(store);
+    let mut transaction = store.begin_local(&scope)?;
+
+    let mut register = adapter.load_cultivation_register(&mut transaction, context)?;
+    register
+        .cycle_mut(&CultivationCycleId::parse(cycle_id).map_err(|_| invalid())?)
+        .map_err(|_| invalid())?
+        .report_contamination(
+            CultivationEventId::parse(event_id).map_err(|_| invalid())?,
+            observation,
+            occurred_at,
+        )
+        .map_err(|_| invalid())?;
+
+    adapter.save_cultivation_register(&mut transaction, context, &register)?;
+    transaction.commit()
+}
+
 /// Reads the current tenant's cultivation cycles for the Mycology UI.
 ///
 /// The returned JSON is a read model only; event history remains append-only
@@ -684,6 +714,51 @@ mod sqlite_integration_tests {
             serde_json::from_str(&list_cultivation_cycles_json(&store, &context).unwrap()).unwrap();
         assert_eq!(after_invalid[0]["last_flush"], 1);
         assert_eq!(after_invalid[0]["event_count"], 3);
+
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
+    #[test]
+    fn contamination_report_quarantines_cycle_and_queues_event_atomically() {
+        let path = test_path("contamination-report");
+        let context = test_context();
+        let store = SqliteLocalStore::open(&path).unwrap();
+
+        create_cultivation_cycle(
+            &store, &context, "CYC-CONTAM-1", "CUL-1", "MAT-1", "EVT-CONTAM-1", 100,
+        ).unwrap();
+        begin_cultivation_fruiting(
+            &store, &context, "CYC-CONTAM-1", "EVT-CONTAM-2", 200,
+        ).unwrap();
+
+        report_cultivation_contamination(
+            &store, &context, "CYC-CONTAM-1", "EVT-CONTAM-3",
+            "green growth observed on substrate", 300,
+        ).unwrap();
+
+        let listed: Value = serde_json::from_str(
+            &list_cultivation_cycles_json(&store, &context).unwrap()
+        ).unwrap();
+        assert_eq!(listed[0]["status"], "quarantined");
+        assert_eq!(listed[0]["event_count"], 3);
+
+        let scope = LocalStorageScope::from_context(&context);
+        let operation_id = operation_id_for_event("CYC-CONTAM-1", "EVT-CONTAM-3").unwrap();
+        let mut transaction = store.begin_local(&scope).unwrap();
+        assert!(store.sync_operation_phase(&mut transaction, &scope, &operation_id)
+            .unwrap().is_some());
+        transaction.commit().unwrap();
+
+        assert!(record_cultivation_harvest(
+            &store, &context, "CYC-CONTAM-1", "EVT-CONTAM-4", 1, 100.0, 400,
+        ).is_err());
+        let after_rejected_harvest: Value = serde_json::from_str(
+            &list_cultivation_cycles_json(&store, &context).unwrap()
+        ).unwrap();
+        assert_eq!(after_rejected_harvest[0]["event_count"], 3);
 
         drop(store);
         let _ = std::fs::remove_file(&path);
