@@ -71,6 +71,26 @@ class NativeSupabaseSessionValidatorTest {
         assertEquals(SessionValidation.Rejected, forbidden.validate("access"))
     }
 
+
+    @Test
+    fun treatsUnavailableNativeBridgeAndMalformedTransportResponseAsTransient() {
+        val bridgeUnavailable = NativeSupabaseSessionValidator(
+            "https://project.supabase.co",
+            "public-key",
+        ) { _, _, _ ->
+            SupabaseSessionValidationResult.Rejected("native_bridge_unavailable")
+        }
+        val malformedResponse = NativeSupabaseSessionValidator(
+            "https://project.supabase.co",
+            "public-key",
+        ) { _, _, _ ->
+            SupabaseSessionValidationResult.Rejected("invalid_native_auth_response")
+        }
+
+        assertEquals(SessionValidation.Unavailable, bridgeUnavailable.validate("access"))
+        assertEquals(SessionValidation.Unavailable, malformedResponse.validate("access"))
+    }
+
     @Test
     fun blankAccessTokenIsRejectedWithoutCallingNativeBridge() {
         var called = false
