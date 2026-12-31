@@ -1,8 +1,9 @@
 //! Mycology-owned Android JNI bridge for cultivation outbox synchronization.
 
 use cultureops_core::{
-    SessionCredential, SyncCapabilityDocument, SyncDeliveryOwnerToken, SyncDigestCapability,
-    SyncPayloadSchemaCapability, SyncRetryPolicy,
+    ApplicationContext, OrganizationId, RequestId, SessionCredential, SyncCapabilityDocument,
+    SyncDeliveryOwnerToken, SyncDigestCapability, SyncPayloadSchemaCapability, SyncRetryPolicy,
+    UserId,
 };
 use cultureops_mycology_storage_sqlite::MycologySqliteStore;
 use cultureops_product_config::{Capability, ProductId};
@@ -17,6 +18,52 @@ use cultureops_sync_runtime::{
     SyncRuntimeApplyResult, SyncRuntimePolicy, SyncRuntimeWorkerOutcome,
 };
 use std::path::Path;
+
+/// Creates a cultivation cycle in the Mycology-owned local SQLite database.
+///
+/// The cached identity is used exclusively to select the local tenant partition.
+/// This command never authenticates or dispatches a remote request.
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+fn create_mycology_cycle_json(
+    database_path: &str,
+    user_id: &str,
+    organization_id: &str,
+    request_id: &str,
+    cycle_id: &str,
+    culture_id: &str,
+    material_reference: &str,
+    event_id: &str,
+    occurred_at: i64,
+) -> String {
+    let result = (|| {
+        if user_id.trim().is_empty() || organization_id.trim().is_empty() {
+            return Err("local_identity_unavailable");
+        }
+        let context = ApplicationContext::new(
+            UserId::parse(user_id).map_err(|_| "invalid_local_identity")?,
+            OrganizationId::parse(organization_id).map_err(|_| "invalid_local_identity")?,
+            RequestId::parse(request_id).map_err(|_| "invalid_request_id")?,
+        );
+        let store = SqliteLocalStore::open(Path::new(database_path))
+            .map_err(|_| "local_storage_unavailable")?;
+        cultureops_mycology_storage_sqlite::create_cultivation_cycle(
+            &store,
+            &context,
+            cycle_id,
+            culture_id,
+            material_reference,
+            event_id,
+            occurred_at,
+        )
+        .map_err(|_| "local_storage_unavailable")?;
+        Ok::<_, &'static str>(serde_json::json!({ "ok": true }))
+    })();
+
+    match result {
+        Ok(payload) => payload.to_string(),
+        Err(code) => serde_json::json!({ "ok": false, "error": code }).to_string(),
+    }
+}
 
 /// Generates a fresh opaque delivery-owner token from the operating system CSPRNG.
 /// The token is a lease ownership secret, not an authentication credential.
