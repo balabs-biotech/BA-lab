@@ -15,6 +15,7 @@ class SupabaseSessionOperationRunnerTest {
             FakeVault("refresh"),
             FakeAuth(RefreshResult.Success(SessionTokens("access", "rotated"))),
             FakeValidator(SessionValidation.Valid("user", "org")),
+            FakeLocalIdentityStore(),
         )
         val runner = SupabaseSessionOperationRunner(coordinator, worker, callbacks)
         var result: SessionOperationResult? = null
@@ -46,6 +47,7 @@ class SupabaseSessionOperationRunnerTest {
             },
             FakeAuth(),
             FakeValidator(),
+            FakeLocalIdentityStore(),
         )
         val runner = SupabaseSessionOperationRunner(coordinator, worker, callbacks)
         var result: SessionOperationResult? = null
@@ -67,6 +69,7 @@ class SupabaseSessionOperationRunnerTest {
             FakeVault("refresh"),
             FakeAuth(RefreshResult.Success(SessionTokens("access-private", "rotated"))),
             FakeValidator(SessionValidation.Valid("user", "org")),
+            FakeLocalIdentityStore(),
         )
         val runner = SupabaseSessionOperationRunner(coordinator, worker, callbacks)
         var sessionResult: SessionOperationResult? = null
@@ -94,6 +97,7 @@ class SupabaseSessionOperationRunnerTest {
             FakeVault(null),
             FakeAuth(),
             FakeValidator(),
+            FakeLocalIdentityStore(),
         )
         val runner = SupabaseSessionOperationRunner(coordinator, worker, callbacks)
         var protectedResult: ProtectedOperationResult<String>? = null
@@ -110,6 +114,14 @@ class SupabaseSessionOperationRunnerTest {
         val size: Int get() = tasks.size
         override fun execute(command: Runnable) { tasks.addLast(command) }
         fun runNext() = tasks.removeFirst().run()
+    }
+
+    private class FakeLocalIdentityStore(
+        private var identity: LocalOperationIdentity? = null,
+    ) : LocalOperationIdentityStore {
+        override fun save(identity: LocalOperationIdentity) { this.identity = identity }
+        override fun restore(): LocalOperationIdentity? = identity
+        override fun clear() { identity = null }
     }
 
     private class FakeVault(private var token: String?) : RefreshTokenStore {
