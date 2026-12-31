@@ -16,6 +16,7 @@ object AndroidSupabaseSessionFactory {
             refreshTokens = AndroidKeystoreRefreshTokenVault(context.applicationContext),
             refreshClient = SupabaseHttpRefreshClient(projectUrl, publishableKey),
             validator = NativeSupabaseSessionValidator(projectUrl, publishableKey),
+            localIdentities = AndroidKeystoreLocalOperationIdentityVault(context.applicationContext),
         )
         return SupabaseSessionOperationRunner(coordinator, worker, callbackExecutor)
     }
