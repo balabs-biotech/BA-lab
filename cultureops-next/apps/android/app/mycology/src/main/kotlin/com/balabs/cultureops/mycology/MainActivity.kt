@@ -49,6 +49,8 @@ class MainActivity : ProductShellActivity() {
     private var contaminationCycleIdInput: EditText? = null
     private var contaminationObservationInput: EditText? = null
     private var closeCycleIdInput: EditText? = null
+    private var abortCycleIdInput: EditText? = null
+    private var abortReasonInput: EditText? = null
     private var cycleListView: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -181,6 +183,16 @@ class MainActivity : ProductShellActivity() {
         container.addView(closeCycleIdInput, fieldParams())
         container.addView(actionButton("Clôturer le cycle hors ligne") {
             closeCultivationCycle()
+        })
+        container.addView(label("ABANDONNER UN CYCLE", 12, accentColor).apply {
+            setPadding(0, dp(24), 0, dp(8))
+        })
+        abortCycleIdInput = operationField("Identifiant du cycle à abandonner")
+        abortReasonInput = operationField("Motif obligatoire de l’abandon")
+        container.addView(abortCycleIdInput, fieldParams())
+        container.addView(abortReasonInput, fieldParams())
+        container.addView(actionButton("Abandonner le cycle hors ligne") {
+            abortCultivationCycle()
         })
         cycleListView = label("Les cycles enregistrés apparaîtront ici.", 13, Color.rgb(192, 193, 189))
         container.addView(cycleListView)
@@ -527,6 +539,67 @@ class MainActivity : ProductShellActivity() {
                                 "invalid_request_id" -> "Impossible de préparer la commande locale."
                                 "local_storage_unavailable" -> "Clôture impossible : vérifie le cycle, son état et la chronologie."
                                 else -> "Échec de clôture. Vérifie l’identifiant et réessaie."
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun abortCultivationCycle() {
+        val cycleId = abortCycleIdInput?.text?.toString()?.trim().orEmpty()
+        val reason = abortReasonInput?.text?.toString()?.trim().orEmpty()
+        if (cycleId.isBlank() || reason.isBlank()) {
+            showStatus("Renseigne le cycle et le motif de l’abandon.")
+            return
+        }
+        val sessions = syncComponents?.sessions
+        if (sessions == null) {
+            showStatus("Stockage local indisponible : configuration de l’application absente.")
+            return
+        }
+        showStatus("Vérification de l’identité locale…")
+        AndroidMycologySessionPort(sessions).localOperationIdentity { identity ->
+            if (identity == null) {
+                showStatus("Abandon refusé : aucune identité locale précédemment validée.")
+                return@localOperationIdentity
+            }
+            val requestId = UUID.randomUUID().toString()
+            val eventId = UUID.randomUUID().toString()
+            val occurredAt = System.currentTimeMillis() / 1000L
+            showStatus("Enregistrement de l’abandon et de son motif…")
+            worker.execute {
+                val raw = try {
+                    MycologyNativeBridge.nativeAbortCultivationCycle(
+                        getDatabasePath(localDatabaseFileName).absolutePath,
+                        identity.userId,
+                        identity.organizationId,
+                        requestId,
+                        cycleId,
+                        eventId,
+                        reason,
+                        occurredAt,
+                    )
+                } catch (_: Exception) {
+                    null
+                }
+                runOnUiThread {
+                    val payload = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
+                    if (payload?.optBoolean("ok") == true) {
+                        showStatus("Cycle abandonné. Le motif est conservé dans l’historique et la synchronisation.")
+                        abortCycleIdInput?.text?.clear()
+                        abortReasonInput?.text?.clear()
+                        loadCultivationCycles()
+                    } else {
+                        val error = payload?.optString("error").orEmpty()
+                        showStatus(
+                            when (error) {
+                                "local_identity_unavailable" -> "Abandon refusé : identité locale indisponible."
+                                "invalid_local_identity" -> "Identité locale invalide. Reconnecte-toi."
+                                "invalid_request_id" -> "Impossible de préparer la commande locale."
+                                "local_storage_unavailable" -> "Abandon impossible : vérifie le cycle, son état, le motif et la chronologie."
+                                else -> "Échec de l’abandon. Vérifie les informations et réessaie."
                             },
                         )
                     }
