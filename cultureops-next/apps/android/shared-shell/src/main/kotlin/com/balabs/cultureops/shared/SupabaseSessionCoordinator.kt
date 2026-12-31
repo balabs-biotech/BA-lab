@@ -11,7 +11,7 @@ internal interface RefreshTokenStore {
  * Last server-validated identity used only to partition local data while offline.
  * It is never a credential and must never authorize a remote operation.
  */
-internal data class LocalOperationIdentity(
+data class LocalOperationIdentity(
     val userId: String,
     val organizationId: String,
 ) {
