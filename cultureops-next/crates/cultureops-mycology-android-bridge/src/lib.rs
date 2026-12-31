@@ -153,6 +153,8 @@ fn begin_mycology_fruiting_json(
 
 /// Records a harvest in the caller's validated local Mycology partition.
 #[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+// This adapter mirrors the flat JNI command payload; the JNI ABI itself is fixed.
+#[allow(clippy::too_many_arguments)]
 fn record_mycology_harvest_json(
     database_path: &str,
     user_id: &str,
