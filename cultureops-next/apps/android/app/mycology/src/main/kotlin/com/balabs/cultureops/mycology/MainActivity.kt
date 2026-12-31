@@ -14,7 +14,9 @@ import com.balabs.cultureops.shared.ProductSection
 import com.balabs.cultureops.shared.SessionOperationResult
 import com.balabs.cultureops.shared.SessionState
 import com.balabs.cultureops.shared.SupabasePasswordAuthClient
+import java.util.UUID
 import java.util.concurrent.Executor
+import org.json.JSONObject
 import java.util.concurrent.Executors
 
 class MainActivity : ProductShellActivity() {
@@ -37,6 +39,9 @@ class MainActivity : ProductShellActivity() {
     private var statusView: TextView? = null
     private var emailInput: EditText? = null
     private var passwordInput: EditText? = null
+    private var cycleIdInput: EditText? = null
+    private var cultureIdInput: EditText? = null
+    private var materialReferenceInput: EditText? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -115,6 +120,17 @@ class MainActivity : ProductShellActivity() {
                 }
             }
         })
+        container.addView(label("NOUVEAU CYCLE DE CULTURE", 12, accentColor).apply {
+            setPadding(0, dp(28), 0, dp(8))
+        })
+        cycleIdInput = operationField("Identifiant du cycle")
+        cultureIdInput = operationField("Identifiant de la culture / souche")
+        materialReferenceInput = operationField("Référence du substrat")
+        container.addView(cycleIdInput, fieldParams())
+        container.addView(cultureIdInput, fieldParams())
+        container.addView(materialReferenceInput, fieldParams())
+        container.addView(actionButton("Créer le cycle hors ligne") { createCultivationCycle() })
+
         container.addView(actionButton("Synchroniser les opérations en attente") {
             val sync = syncComponents?.sync
             if (sync == null) {
@@ -150,6 +166,77 @@ class MainActivity : ProductShellActivity() {
             container.addView(actionButton(section.title) { openSection(index) })
         }
         return true
+    }
+
+    private fun operationField(fieldHint: String) = EditText(this).apply {
+        hint = fieldHint
+        inputType = InputType.TYPE_CLASS_TEXT
+        setSingleLine(true)
+        setTextColor(Color.rgb(238, 233, 223))
+        setHintTextColor(Color.rgb(140, 145, 148))
+    }
+
+    private fun createCultivationCycle() {
+        val cycleId = cycleIdInput?.text?.toString()?.trim().orEmpty()
+        val cultureId = cultureIdInput?.text?.toString()?.trim().orEmpty()
+        val materialReference = materialReferenceInput?.text?.toString()?.trim().orEmpty()
+        if (cycleId.isBlank() || cultureId.isBlank() || materialReference.isBlank()) {
+            showStatus("Renseigne l’identifiant du cycle, la culture et le substrat.")
+            return
+        }
+        val sessions = syncComponents?.sessions
+        if (sessions == null) {
+            showStatus("Stockage local indisponible : configuration de l’application absente.")
+            return
+        }
+        showStatus("Vérification de l’identité locale…")
+        AndroidMycologySessionPort(sessions).localOperationIdentity { identity ->
+            if (identity == null) {
+                showStatus("Création refusée : aucune identité locale précédemment validée.")
+                return@localOperationIdentity
+            }
+            val requestId = UUID.randomUUID().toString()
+            val eventId = UUID.randomUUID().toString()
+            val occurredAt = System.currentTimeMillis() / 1000L
+            showStatus("Création locale du cycle…")
+            worker.execute {
+                val raw = try {
+                    MycologyNativeBridge.nativeCreateCultivationCycle(
+                        getDatabasePath(localDatabaseFileName).absolutePath,
+                        identity.userId,
+                        identity.organizationId,
+                        requestId,
+                        cycleId,
+                        cultureId,
+                        materialReference,
+                        eventId,
+                        occurredAt,
+                    )
+                } catch (_: Exception) {
+                    null
+                }
+                runOnUiThread {
+                    val payload = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
+                    if (payload?.optBoolean("ok") == true) {
+                        showStatus("Cycle créé localement. L’événement est en attente de synchronisation.")
+                        cycleIdInput?.text?.clear()
+                        cultureIdInput?.text?.clear()
+                        materialReferenceInput?.text?.clear()
+                    } else {
+                        val error = payload?.optString("error").orEmpty()
+                        showStatus(
+                            when (error) {
+                                "local_identity_unavailable" -> "Création refusée : identité locale indisponible."
+                                "invalid_local_identity" -> "Identité locale invalide. Reconnecte-toi."
+                                "invalid_request_id" -> "Impossible de préparer la commande locale."
+                                "local_storage_unavailable" -> "Base locale indisponible."
+                                else -> "Échec de création du cycle. Vérifie les identifiants et réessaie."
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
 
     private fun signIn() {
