@@ -151,6 +151,49 @@ fn begin_mycology_fruiting_json(
     }
 }
 
+/// Records a harvest in the caller's validated local Mycology partition.
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+fn record_mycology_harvest_json(
+    database_path: &str,
+    user_id: &str,
+    organization_id: &str,
+    request_id: &str,
+    cycle_id: &str,
+    event_id: &str,
+    flush_number: u32,
+    fresh_weight_g: f64,
+    occurred_at: i64,
+) -> String {
+    let result = (|| {
+        if user_id.trim().is_empty() || organization_id.trim().is_empty() {
+            return Err("local_identity_unavailable");
+        }
+        let context = ApplicationContext::new(
+            UserId::parse(user_id).map_err(|_| "invalid_local_identity")?,
+            OrganizationId::parse(organization_id).map_err(|_| "invalid_local_identity")?,
+            RequestId::parse(request_id).map_err(|_| "invalid_request_id")?,
+        );
+        let store = SqliteLocalStore::open(Path::new(database_path))
+            .map_err(|_| "local_storage_unavailable")?;
+        cultureops_mycology_storage_sqlite::record_cultivation_harvest(
+            &store,
+            &context,
+            cycle_id,
+            event_id,
+            flush_number,
+            fresh_weight_g,
+            occurred_at,
+        )
+        .map_err(|_| "local_storage_unavailable")?;
+        Ok::<_, &'static str>(serde_json::json!({ "ok": true }))
+    })();
+
+    match result {
+        Ok(payload) => payload.to_string(),
+        Err(code) => serde_json::json!({ "ok": false, "error": code }).to_string(),
+    }
+}
+
 /// Generates a fresh opaque delivery-owner token from the operating system CSPRNG.
 /// The token is a lease ownership secret, not an authentication credential.
 #[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
