@@ -441,7 +441,13 @@ mod sqlite_integration_tests {
         let store = SqliteLocalStore::open(&path).unwrap();
 
         create_cultivation_cycle(
-            &store, &context, "CYC-LIST-1", "CUL-1", "MAT-1", "EVT-LIST-1", 100,
+            &store,
+            &context,
+            "CYC-LIST-1",
+            "CUL-1",
+            "MAT-1",
+            "EVT-LIST-1",
+            100,
         )
         .unwrap();
 
