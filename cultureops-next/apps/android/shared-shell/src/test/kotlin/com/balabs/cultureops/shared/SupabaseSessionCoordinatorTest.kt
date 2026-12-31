@@ -10,7 +10,7 @@ class SupabaseSessionCoordinatorTest {
         val vault = FakeVault("refresh-old")
         val auth = FakeAuth(RefreshResult.Success(SessionTokens("access-new", "refresh-new")))
         val validator = FakeValidator(SessionValidation.Valid("user-1", "org-1"))
-        val coordinator = SupabaseSessionCoordinator(vault, auth, validator)
+        val coordinator = SupabaseSessionCoordinator(vault, auth, validator, FakeLocalIdentityStore(null))
 
         assertEquals(SessionState.Authenticated("user-1", "org-1"), coordinator.restore())
         assertEquals("refresh-new", vault.token)
@@ -19,7 +19,7 @@ class SupabaseSessionCoordinatorTest {
 
     @Test
     fun missingRefreshTokenStartsSignedOut() {
-        val coordinator = SupabaseSessionCoordinator(FakeVault(null), FakeAuth(), FakeValidator())
+        val coordinator = SupabaseSessionCoordinator(FakeVault(null), FakeAuth(), FakeValidator(), FakeLocalIdentityStore(null))
 
         assertEquals(SessionState.SignedOut, coordinator.restore())
         assertNull(coordinator.accessTokenForProtectedRequest())
@@ -32,6 +32,7 @@ class SupabaseSessionCoordinatorTest {
             vault,
             FakeAuth(RefreshResult.NetworkFailure),
             FakeValidator(),
+            FakeLocalIdentityStore(null),
         )
 
         assertEquals(SessionState.Offline, coordinator.restore())
@@ -60,6 +61,7 @@ class SupabaseSessionCoordinatorTest {
             vault,
             FakeAuth(),
             FakeValidator(SessionValidation.Rejected),
+            FakeLocalIdentityStore(null),
         )
 
         assertEquals(
@@ -77,6 +79,7 @@ class SupabaseSessionCoordinatorTest {
             vault,
             FakeAuth(),
             FakeValidator(SessionValidation.Valid("user", "org")),
+            FakeLocalIdentityStore(null),
         )
         coordinator.establish(SessionTokens("access", "refresh"))
 
