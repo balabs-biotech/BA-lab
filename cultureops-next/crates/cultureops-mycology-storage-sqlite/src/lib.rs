@@ -878,6 +878,13 @@ mod sqlite_integration_tests {
             serde_json::from_str(&list_cultivation_cycles_json(&store, &context).unwrap()).unwrap();
         assert_eq!(listed[0]["status"], "aborted");
         assert_eq!(listed[0]["event_count"], 4);
+        assert_eq!(listed[0]["last_event_at"], 400);
+        assert_eq!(listed[0]["events"].as_array().unwrap().len(), 4);
+        assert_eq!(listed[0]["events"][3]["kind"]["type"], "aborted");
+        assert_eq!(
+            listed[0]["events"][3]["kind"]["reason"],
+            "contamination confirmed"
+        );
         assert!(
             abort_cultivation_cycle(&store, &context, "CYC-ABORT-1", "EVT-ABORT-5", None, 500,)
                 .is_err()
