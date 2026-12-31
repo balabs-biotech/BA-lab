@@ -305,3 +305,8 @@ The encrypted Android Keystore vault also still needs device/emulator acceptance
 ### Additional local-scope guard
 
 The coordinator does not expose a persisted identity merely because the encrypted record exists. It first requires a restore attempt with a stored refresh token that fails transiently at the network boundary, or a fresh successful server validation. This prevents local scope from being consumed before session restoration has established whether credentials are present or rejected. The offline coordinator test now checks that the identity is unavailable before restore and becomes available only after the transient offline result.
+
+
+### Vault testability and corruption coverage
+
+The encrypted local identity vault now has a platform-neutral implementation behind the Android Keystore/SharedPreferences adapter. Its JVM tests cover successful round-trip, decryption failure, malformed length-prefixed payloads, invalid empty user scope, and deletion of invalid records. The Android wrapper uses a dedicated AES-GCM key alias; the existing refresh-token vault continues using its original key alias and record keys.
