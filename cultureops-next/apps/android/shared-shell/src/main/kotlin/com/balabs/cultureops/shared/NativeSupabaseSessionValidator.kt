@@ -32,6 +32,7 @@ internal class NativeSupabaseSessionValidator(
 
 /** Distinguishes transient validation transport failures from revoked/unauthorized sessions. */
 private fun String.isTransientValidationFailure(): Boolean {
+    if (this == "native_bridge_unavailable" || this == "invalid_native_auth_response") return true
     if (startsWith("Supabase authentication transport failed:")) return true
     val status = substringAfter(
         "unexpected Supabase authentication status:",
