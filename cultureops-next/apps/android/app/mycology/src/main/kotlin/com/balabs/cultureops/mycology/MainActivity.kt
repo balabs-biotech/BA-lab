@@ -52,6 +52,7 @@ class MainActivity : ProductShellActivity() {
     private var abortCycleIdInput: EditText? = null
     private var abortReasonInput: EditText? = null
     private var cycleListView: LinearLayout? = null
+    private var cycleDetailView: LinearLayout? = null
     private val cycleSelection = MycologyCycleSelection()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -198,6 +199,8 @@ class MainActivity : ProductShellActivity() {
         cycleListView = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         cycleListView?.addView(label("Sélectionne un cycle pour préparer les opérations.", 13, Color.rgb(192, 193, 189)))
         container.addView(cycleListView)
+        cycleDetailView = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        container.addView(cycleDetailView)
 
         container.addView(actionButton("Synchroniser les opérations en attente") {
             val sync = syncComponents?.sync
@@ -676,6 +679,7 @@ class MainActivity : ProductShellActivity() {
                         cycleListView?.addView(actionButton(summary) {
                             if (cycleSelection.select(cycleId)) {
                                 populateCycleOperationFields(cycleId)
+                                renderCycleDetail(cycle)
                                 showStatus("Cycle " + cycleId + " sélectionné. Les opérations utiliseront cet identifiant.")
                             }
                         }, fieldParams())
@@ -685,6 +689,45 @@ class MainActivity : ProductShellActivity() {
         }
     }
 
+    private fun renderCycleDetail(cycle: JSONObject) {
+        val cycleId = cycle.optString("id").trim()
+        val status = when (cycle.optString("status")) {
+            "incubating" -> "Incubation"
+            "fruiting" -> "Fructification"
+            "quarantined" -> "Quarantaine"
+            "closed" -> "Clôturé"
+            "aborted" -> "Arrêté"
+            else -> "État inconnu"
+        }
+        val events = cycle.optJSONArray("events")
+        val descriptions = mutableListOf<String>()
+        if (events != null) {
+            for (index in 0 until events.length()) {
+                val event = events.optJSONObject(index) ?: continue
+                val kind = event.optJSONObject("kind") ?: JSONObject()
+                val description = when (kind.optString("type")) {
+                    "inoculated" -> "Inoculation"
+                    "fruiting" -> "Début de fructification"
+                    "harvest" -> "Récolte · flush " + kind.optInt("flush") + ", " + kind.optDouble("weight_g") + " g"
+                    "contamination" -> "Contamination · " + kind.optString("observation")
+                    "closed" -> "Clôture"
+                    "aborted" -> "Abandon · " + kind.optString("reason")
+                    else -> "Événement"
+                }
+                val timestamp = event.optLong("occurred_at")
+                val date = if (timestamp > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(timestamp * 1000L)) else "Date inconnue"
+                descriptions.add(description + " · " + date)
+            }
+        }
+        val lines = MycologyCycleDetailFormatter.format(cycleId, status, cycle.optString("culture"), cycle.optString("material"), cycle.optInt("event_count"), cycle.optInt("last_flush"), descriptions)
+        cycleDetailView?.removeAllViews()
+        cycleDetailView?.addView(label("DÉTAIL DU CYCLE", 12, accentColor))
+        lines.forEachIndexed { index, line ->
+            val size = if (index == 0) 18 else 13
+            val color = if (index == 0) Color.rgb(238, 233, 223) else Color.rgb(192, 193, 189)
+            cycleDetailView?.addView(label(line, size, color))
+        }
+    }
     private fun populateCycleOperationFields(cycleId: String) {
         fruitingCycleIdInput?.setText(cycleId)
         harvestCycleIdInput?.setText(cycleId)
