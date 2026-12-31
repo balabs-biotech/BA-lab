@@ -19,22 +19,36 @@ use cultureops_sync_runtime::{
 };
 use std::path::Path;
 
+/// Input for a local Mycology cycle-creation command.
+struct MycologyCycleCommand<'a> {
+    database_path: &'a str,
+    user_id: &'a str,
+    organization_id: &'a str,
+    request_id: &'a str,
+    cycle_id: &'a str,
+    culture_id: &'a str,
+    material_reference: &'a str,
+    event_id: &'a str,
+    occurred_at: i64,
+}
+
 /// Creates a cultivation cycle in the Mycology-owned local SQLite database.
 ///
 /// The cached identity is used exclusively to select the local tenant partition.
 /// This command never authenticates or dispatches a remote request.
 #[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
-fn create_mycology_cycle_json(
-    database_path: &str,
-    user_id: &str,
-    organization_id: &str,
-    request_id: &str,
-    cycle_id: &str,
-    culture_id: &str,
-    material_reference: &str,
-    event_id: &str,
-    occurred_at: i64,
-) -> String {
+fn create_mycology_cycle_json(command: MycologyCycleCommand<'_>) -> String {
+    let MycologyCycleCommand {
+        database_path,
+        user_id,
+        organization_id,
+        request_id,
+        cycle_id,
+        culture_id,
+        material_reference,
+        event_id,
+        occurred_at,
+    } = command;
     let result = (|| {
         if user_id.trim().is_empty() || organization_id.trim().is_empty() {
             return Err("local_identity_unavailable");
@@ -259,17 +273,17 @@ mod tests {
 
     #[test]
     fn local_cycle_creation_requires_a_cached_partition_identity() {
-        let result = super::create_mycology_cycle_json(
-            "/tmp/mycology-bridge-test.sqlite",
-            "",
-            "org-1",
-            "req-1",
-            "cycle-1",
-            "culture-1",
-            "material-1",
-            "event-1",
-            100,
-        );
+        let result = super::create_mycology_cycle_json(super::MycologyCycleCommand {
+            database_path: "/tmp/mycology-bridge-test.sqlite",
+            user_id: "",
+            organization_id: "org-1",
+            request_id: "req-1",
+            cycle_id: "cycle-1",
+            culture_id: "culture-1",
+            material_reference: "material-1",
+            event_id: "event-1",
+            occurred_at: 100,
+        });
         let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
         assert_eq!(payload["ok"], false);
         assert_eq!(payload["error"], "local_identity_unavailable");
@@ -356,17 +370,17 @@ pub extern "system" fn Java_com_balabs_cultureops_mycology_MycologyNativeBridge_
         return std::ptr::null_mut();
     };
     let event_id: String = event_id.into();
-    let result = create_mycology_cycle_json(
-        &database_path,
-        &user_id,
-        &organization_id,
-        &request_id,
-        &cycle_id,
-        &culture_id,
-        &material_reference,
-        &event_id,
-        occurred_at as i64,
-    );
+    let result = create_mycology_cycle_json(MycologyCycleCommand {
+        database_path: &database_path,
+        user_id: &user_id,
+        organization_id: &organization_id,
+        request_id: &request_id,
+        cycle_id: &cycle_id,
+        culture_id: &culture_id,
+        material_reference: &material_reference,
+        event_id: &event_id,
+        occurred_at: occurred_at as i64,
+    });
     match env.new_string(result) {
         Ok(value) => value.into_raw(),
         Err(_) => std::ptr::null_mut(),
