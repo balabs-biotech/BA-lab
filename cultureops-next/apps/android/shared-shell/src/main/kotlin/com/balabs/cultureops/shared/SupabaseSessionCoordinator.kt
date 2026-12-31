@@ -139,16 +139,26 @@ internal class SupabaseSessionCoordinator(
         return when (val validation = validator.validate(tokens.accessToken)) {
             is SessionValidation.Valid -> {
                 val identity = LocalOperationIdentity(validation.userId, validation.organizationId)
-                // Persist the local partition only after the server validates this identity.
-                localIdentities.save(identity)
+                // Persist the rotated refresh token first: losing it after server-side rotation
+                // would strand the session if the local identity cache is temporarily unwritable.
                 try {
                     refreshTokens.save(tokens.refreshToken)
                 } catch (error: Exception) {
                     localIdentities.clear()
                     throw error
                 }
+
+                // The local partition cache is a convenience, not an authentication prerequisite.
+                // If its write fails, remove any previous account's scope and keep online auth
+                // available; offline local operations remain disabled until a later validated save.
+                localIdentityAvailable = try {
+                    localIdentities.save(identity)
+                    true
+                } catch (_: Exception) {
+                    localIdentities.clear()
+                    false
+                }
                 accessToken = tokens.accessToken
-                localIdentityAvailable = true
                 SessionState.Authenticated(validation.userId, validation.organizationId)
             }
             SessionValidation.Rejected -> rejectAndClear()
