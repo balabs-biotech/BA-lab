@@ -728,36 +728,53 @@ mod sqlite_integration_tests {
         let store = SqliteLocalStore::open(&path).unwrap();
 
         create_cultivation_cycle(
-            &store, &context, "CYC-CONTAM-1", "CUL-1", "MAT-1", "EVT-CONTAM-1", 100,
-        ).unwrap();
-        begin_cultivation_fruiting(
-            &store, &context, "CYC-CONTAM-1", "EVT-CONTAM-2", 200,
-        ).unwrap();
+            &store,
+            &context,
+            "CYC-CONTAM-1",
+            "CUL-1",
+            "MAT-1",
+            "EVT-CONTAM-1",
+            100,
+        )
+        .unwrap();
+        begin_cultivation_fruiting(&store, &context, "CYC-CONTAM-1", "EVT-CONTAM-2", 200).unwrap();
 
         report_cultivation_contamination(
-            &store, &context, "CYC-CONTAM-1", "EVT-CONTAM-3",
-            "green growth observed on substrate", 300,
-        ).unwrap();
+            &store,
+            &context,
+            "CYC-CONTAM-1",
+            "EVT-CONTAM-3",
+            "green growth observed on substrate",
+            300,
+        )
+        .unwrap();
 
-        let listed: Value = serde_json::from_str(
-            &list_cultivation_cycles_json(&store, &context).unwrap()
-        ).unwrap();
+        let listed: Value =
+            serde_json::from_str(&list_cultivation_cycles_json(&store, &context).unwrap()).unwrap();
         assert_eq!(listed[0]["status"], "quarantined");
         assert_eq!(listed[0]["event_count"], 3);
 
         let scope = LocalStorageScope::from_context(&context);
         let operation_id = operation_id_for_event("CYC-CONTAM-1", "EVT-CONTAM-3").unwrap();
         let mut transaction = store.begin_local(&scope).unwrap();
-        assert!(store.sync_operation_phase(&mut transaction, &scope, &operation_id)
-            .unwrap().is_some());
+        assert!(store
+            .sync_operation_phase(&mut transaction, &scope, &operation_id)
+            .unwrap()
+            .is_some());
         transaction.commit().unwrap();
 
         assert!(record_cultivation_harvest(
-            &store, &context, "CYC-CONTAM-1", "EVT-CONTAM-4", 1, 100.0, 400,
-        ).is_err());
-        let after_rejected_harvest: Value = serde_json::from_str(
-            &list_cultivation_cycles_json(&store, &context).unwrap()
-        ).unwrap();
+            &store,
+            &context,
+            "CYC-CONTAM-1",
+            "EVT-CONTAM-4",
+            1,
+            100.0,
+            400,
+        )
+        .is_err());
+        let after_rejected_harvest: Value =
+            serde_json::from_str(&list_cultivation_cycles_json(&store, &context).unwrap()).unwrap();
         assert_eq!(after_rejected_harvest[0]["event_count"], 3);
 
         drop(store);
