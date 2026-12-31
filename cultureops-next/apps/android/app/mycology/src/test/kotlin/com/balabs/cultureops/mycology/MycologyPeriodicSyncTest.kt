@@ -11,6 +11,18 @@ class MycologyPeriodicSyncTest {
             MycologyPeriodicDisposition.RETRY,
             periodicDisposition(MycologySyncResult.Failure(IllegalStateException("temporary"))),
         )
+        assertEquals(
+            MycologyPeriodicDisposition.RETRY,
+            periodicDisposition(MycologySyncResult.Rejected("sync_worker_failed")),
+        )
+        assertEquals(
+            MycologyPeriodicDisposition.RETRY,
+            periodicDisposition(MycologySyncResult.Rejected("authentication_unavailable")),
+        )
+        assertEquals(
+            MycologyPeriodicDisposition.RETRY,
+            periodicDisposition(MycologySyncResult.Rejected("local_storage_unavailable")),
+        )
     }
 
     @Test
@@ -22,6 +34,10 @@ class MycologyPeriodicSyncTest {
         assertEquals(
             MycologyPeriodicDisposition.COMPLETE,
             periodicDisposition(MycologySyncResult.Rejected("permanent_rejection")),
+        )
+        assertEquals(
+            MycologyPeriodicDisposition.COMPLETE,
+            periodicDisposition(MycologySyncResult.Rejected("invalid_configuration")),
         )
         assertEquals(
             MycologyPeriodicDisposition.COMPLETE,
