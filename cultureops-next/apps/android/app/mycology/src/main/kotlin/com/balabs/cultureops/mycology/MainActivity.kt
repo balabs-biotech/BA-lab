@@ -673,6 +673,27 @@ class MainActivity : ProductShellActivity() {
                             append(cycle.optInt("event_count"))
                             append(" · Récoltes : ")
                             append(cycle.optInt("last_flush"))
+                            val events = cycle.optJSONArray("events")
+                            if (events != null && events.length() > 0) {
+                                append("\nHistorique :")
+                                for (eventIndex in 0 until events.length()) {
+                                    val event = events.optJSONObject(eventIndex) ?: continue
+                                    val kind = event.optJSONObject("kind") ?: JSONObject()
+                                    val eventLabel = when (kind.optString("type")) {
+                                        "inoculated" -> "Inoculation"
+                                        "fruiting" -> "Début de fructification"
+                                        "harvest" -> "Récolte · flush " + kind.optInt("flush") + ", " + kind.optDouble("weight_g") + " g"
+                                        "contamination" -> "Contamination · " + kind.optString("observation")
+                                        "closed" -> "Clôture"
+                                        "aborted" -> "Abandon · " + kind.optString("reason").ifBlank { "sans motif" }
+                                        else -> "Événement"
+                                    }
+                                    append("\n  • ")
+                                    append(eventLabel)
+                                    append(" · ")
+                                    append(event.optLong("occurred_at"))
+                                }
+                            }
                             append("\n\n")
                         }
                     }.trim()
