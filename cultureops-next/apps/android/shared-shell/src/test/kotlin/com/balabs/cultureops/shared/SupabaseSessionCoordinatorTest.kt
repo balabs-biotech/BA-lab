@@ -231,6 +231,7 @@ class SupabaseSessionCoordinatorTest {
             coordinator.restore(),
         )
         assertEquals("refresh-rotated", vault.token)
+        assertNull(identities.identity)
         assertNull(coordinator.localOperationIdentity())
         assertEquals("access-new", coordinator.accessTokenForProtectedRequest())
     }
