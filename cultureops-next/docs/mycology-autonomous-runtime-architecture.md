@@ -321,3 +321,48 @@ A further session edge case is now handled explicitly. Supabase can successfully
 - During a new password sign-in, a transient validation outage persists the returned refresh token for later revalidation but clears any previous user's local identity. This avoids exposing the wrong account's local partition.
 - Permanent invalid-session, forbidden, or membership rejections still clear both refresh credentials and cached identity.
 - Tests cover both refresh-restore and new-sign-in behavior, including the no-access-token invariant.
+
+
+## Android operator UX audit — 2026-12-31 (PR #519 head `a486feff9a826dbd584455f462bd2666ba4cbdcd`)
+
+This section records the current app screen as inspected at the PR head. It supersedes any earlier wording that could be read as saying the operator-facing Mycology workflow is complete.
+
+### What is implemented in the current home screen
+
+The Mycology `MainActivity` renders a single vertically scrolling native screen containing:
+- sign-in and session-restore actions;
+- create-cycle fields (cycle ID, culture ID, substrate reference);
+- start-fruiting action;
+- harvest fields (cycle ID, flush number, fresh weight);
+- contamination report and quarantine action;
+- close-cycle and abort-cycle actions;
+- a local cycle list with event history;
+- manual synchronization and logout;
+- four section navigation entries.
+
+The operation handlers validate required fields before calling the Mycology native bridge. Harvest input rejects non-positive, non-finite, or unparsable values. Successful local mutations refresh the local cycle list. These are functional paths, not yet a finished operator experience.
+
+### Confirmed UX gaps
+
+1. **The four section destinations are placeholders.** Mycology does not override `renderProductSection`; selecting Souches, Cultures, Substrats, or Récoltes therefore reaches the generic shared-shell “Parcours en préparation” screen. The section names must not be presented as completed modules.
+2. **The command surface is one long form.** All operational commands are stacked on the home screen. There is no compact dashboard, section-specific workspace, or contextual action layout.
+3. **Cycle IDs are repeatedly typed.** The operator must manually enter the same cycle identifier in separate fields for fruiting, harvest, contamination, closure, and abort. This creates avoidable transcription risk.
+4. **Cycle history is plain text.** The list shows identifiers, status, culture, substrate, event count, last flush, and event history, but it is not a selectable cycle card/detail view.
+5. **Sync feedback is transient.** Manual sync writes its outcome into the shared status text; there is no durable per-operation queue/conflict panel or explicit reconciliation workflow in this screen.
+6. **Localization is incomplete.** The inspected screen strings are hard-coded in French. English, Arabic/RTL, and Amazigh language selection are not implemented in this screen.
+
+### Recommended implementation order
+
+1. Introduce a selectable cycle list and a cycle-detail state. Keep the existing Rust command boundary and local transaction semantics unchanged.
+2. Replace repeated free-text cycle IDs with a selected-cycle context for actions that operate on an existing cycle. Keep explicit confirmation for destructive/terminal actions such as abort and close.
+3. Split the home screen into concise overview and domain workspaces; do not merely move the same long form into another scroll container.
+4. Add a durable sync/outbox status view that distinguishes pending, retrying, acknowledged, rejected, and conflict/reconciliation-required states using the existing shared outbox contract. Do not invent a second Mycology queue.
+5. Extract user-facing strings into Android resources and add language/RTL coverage before claiming multilingual readiness.
+6. Verify keyboard, focus order, content descriptions, dynamic type/scaling, and representative narrow/wide Android layouts.
+
+### Scope and verification
+
+- This audit is based on source inspection of the Mycology app and the shared generic shell; it is not a screenshot-based or physical-device usability test.
+- No behavior or UI code was changed by this audit.
+- The existing CI run on `a486feff` remains the evidence for compilation and automated tests. It does not prove device-level UX, Android Keystore behavior, or real offline process-restart acceptance.
+- GreenTech and Laboratory implementation remain untouched. Mycology stays the sole active product workstream until its operator workflows are accepted.
