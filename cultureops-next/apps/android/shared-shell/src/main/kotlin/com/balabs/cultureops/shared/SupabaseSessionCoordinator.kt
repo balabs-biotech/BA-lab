@@ -113,8 +113,7 @@ internal class SupabaseSessionCoordinator(
     fun logout(): SessionState {
         accessToken = null
         localIdentityAvailable = false
-        refreshTokens.clear()
-        localIdentities.clear()
+        clearPersistedSession()
         return SessionState.SignedOut
     }
 
@@ -172,8 +171,24 @@ internal class SupabaseSessionCoordinator(
     private fun rejectAndClear(): SessionState {
         accessToken = null
         localIdentityAvailable = false
-        refreshTokens.clear()
-        localIdentities.clear()
+        clearPersistedSession()
         return SessionState.ReauthenticationRequired
     }
+}
+
+
+/** Attempts to clear both records even if one backing-store write fails. */
+private fun SupabaseSessionCoordinator.clearPersistedSession() {
+    var failure: Exception? = null
+    try {
+        clearRefreshToken()
+    } catch (error: Exception) {
+        failure = error
+    }
+    try {
+        clearLocalIdentity()
+    } catch (error: Exception) {
+        if (failure == null) failure = error
+    }
+    failure?.let { throw it }
 }
