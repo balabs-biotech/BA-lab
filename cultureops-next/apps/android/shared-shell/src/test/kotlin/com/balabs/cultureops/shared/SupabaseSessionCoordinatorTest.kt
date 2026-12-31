@@ -22,6 +22,7 @@ class SupabaseSessionCoordinatorTest {
         val coordinator = SupabaseSessionCoordinator(FakeVault(null), FakeAuth(), FakeValidator(), FakeLocalIdentityStore(null))
 
         assertEquals(SessionState.SignedOut, coordinator.restore())
+        assertNull(coordinator.localOperationIdentity())
         assertNull(coordinator.accessTokenForProtectedRequest())
     }
 
@@ -100,6 +101,7 @@ class SupabaseSessionCoordinatorTest {
             identities,
         )
 
+        assertNull(coordinator.localOperationIdentity())
         assertEquals(SessionState.Offline, coordinator.restore())
         assertEquals(LocalOperationIdentity("user-1", "org-1"), coordinator.localOperationIdentity())
         assertNull(coordinator.accessTokenForProtectedRequest())
