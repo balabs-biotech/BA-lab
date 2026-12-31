@@ -100,6 +100,21 @@ class MainActivity : ProductShellActivity() {
         container.addView(passwordInput, fieldParams())
 
         container.addView(actionButton("Se connecter") { signIn() })
+        container.addView(actionButton("Réessayer la restauration de session") {
+            val sessions = syncComponents?.sessions
+            if (sessions == null) {
+                showStatus("Configuration Supabase absente.")
+            } else {
+                showStatus("Vérification de la session…")
+                sessions.restore { result ->
+                    when (result) {
+                        is SessionOperationResult.Success -> showSessionState(result.state)
+                        is SessionOperationResult.Failure ->
+                            showStatus("Restauration impossible : ${result.cause.message ?: "erreur"}")
+                    }
+                }
+            }
+        })
         container.addView(actionButton("Synchroniser les opérations en attente") {
             val sync = syncComponents?.sync
             if (sync == null) {
