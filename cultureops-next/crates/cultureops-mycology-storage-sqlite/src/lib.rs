@@ -14,7 +14,6 @@ use cultureops_mycology::{
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError, SqliteTransaction};
 use serde_json::{json, Value};
 
-
 /// Creates one cultivation cycle and queues its inoculation event atomically.
 ///
 /// The caller supplies a locally cached, previously server-validated identity
@@ -482,18 +481,29 @@ mod sqlite_integration_tests {
         let store = SqliteLocalStore::open(&path).unwrap();
 
         create_cultivation_cycle(
-            &store, &context, "CYC-DUP", "CUL-1", "MAT-1", "EVT-DUP-1", 100,
+            &store,
+            &context,
+            "CYC-DUP",
+            "CUL-1",
+            "MAT-1",
+            "EVT-DUP-1",
+            100,
         )
         .unwrap();
         assert!(create_cultivation_cycle(
-            &store, &context, "CYC-DUP", "CUL-1", "MAT-1", "EVT-DUP-2", 200,
+            &store,
+            &context,
+            "CYC-DUP",
+            "CUL-1",
+            "MAT-1",
+            "EVT-DUP-2",
+            200,
         )
         .is_err());
 
         let scope = LocalStorageScope::from_context(&context);
         let mut transaction = store.begin_local(&scope).unwrap();
-        let second_event =
-            SyncOperationId::parse("myco-cultivation:7:CYC-DUP:EVT-DUP-2").unwrap();
+        let second_event = SyncOperationId::parse("myco-cultivation:7:CYC-DUP:EVT-DUP-2").unwrap();
         assert!(store
             .sync_operation_phase(&mut transaction, &scope, &second_event)
             .unwrap()
