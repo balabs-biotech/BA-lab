@@ -42,6 +42,7 @@ class MainActivity : ProductShellActivity() {
     private var cycleIdInput: EditText? = null
     private var cultureIdInput: EditText? = null
     private var materialReferenceInput: EditText? = null
+    private var cycleListView: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -130,6 +131,9 @@ class MainActivity : ProductShellActivity() {
         container.addView(cultureIdInput, fieldParams())
         container.addView(materialReferenceInput, fieldParams())
         container.addView(actionButton("Créer le cycle hors ligne") { createCultivationCycle() })
+        container.addView(actionButton("Actualiser les cycles locaux") { loadCultivationCycles() })
+        cycleListView = label("Les cycles enregistrés apparaîtront ici.", 13, Color.rgb(192, 193, 189))
+        container.addView(cycleListView)
 
         container.addView(actionButton("Synchroniser les opérations en attente") {
             val sync = syncComponents?.sync
@@ -222,6 +226,7 @@ class MainActivity : ProductShellActivity() {
                         cycleIdInput?.text?.clear()
                         cultureIdInput?.text?.clear()
                         materialReferenceInput?.text?.clear()
+                        loadCultivationCycles()
                     } else {
                         val error = payload?.optString("error").orEmpty()
                         showStatus(
@@ -234,6 +239,79 @@ class MainActivity : ProductShellActivity() {
                             },
                         )
                     }
+                }
+            }
+        }
+    }
+
+    private fun loadCultivationCycles() {
+        val sessions = syncComponents?.sessions
+        if (sessions == null) {
+            showStatus("Stockage local indisponible : configuration de l’application absente.")
+            return
+        }
+        cycleListView?.text = "Lecture des cycles locaux…"
+        AndroidMycologySessionPort(sessions).localOperationIdentity { identity ->
+            if (identity == null) {
+                cycleListView?.text = "Aucune identité locale validée. Reconnecte-toi pour ouvrir cet espace."
+                return@localOperationIdentity
+            }
+            val requestId = UUID.randomUUID().toString()
+            worker.execute {
+                val raw = try {
+                    MycologyNativeBridge.nativeListCultivationCycles(
+                        getDatabasePath(localDatabaseFileName).absolutePath,
+                        identity.userId,
+                        identity.organizationId,
+                        requestId,
+                    )
+                } catch (_: Exception) {
+                    null
+                }
+                runOnUiThread {
+                    val payload = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
+                    val cycles = payload?.optJSONArray("cycles")
+                    if (payload?.optBoolean("ok") != true || cycles == null) {
+                        cycleListView?.text = when (payload?.optString("error")) {
+                            "local_identity_unavailable" -> "Identité locale indisponible."
+                            "invalid_local_identity" -> "Identité locale invalide. Reconnecte-toi."
+                            "local_storage_unavailable" -> "Base Myco locale indisponible."
+                            else -> "Impossible de lire les cycles locaux."
+                        }
+                        return@runOnUiThread
+                    }
+                    if (cycles.length() == 0) {
+                        cycleListView?.text = "Aucun cycle enregistré dans cet espace."
+                        return@runOnUiThread
+                    }
+                    cycleListView?.text = buildString {
+                        append("CYCLES ENREGISTRÉS · ")
+                        append(cycles.length())
+                        append("\n\n")
+                        for (index in 0 until cycles.length()) {
+                            val cycle = cycles.optJSONObject(index) ?: continue
+                            val status = when (cycle.optString("status")) {
+                                "incubating" -> "Incubation"
+                                "fruiting" -> "Fructification"
+                                "quarantined" -> "Quarantaine"
+                                "closed" -> "Clôturé"
+                                "aborted" -> "Arrêté"
+                                else -> "État inconnu"
+                            }
+                            append(cycle.optString("id"))
+                            append(" · ")
+                            append(status)
+                            append("\nCulture : ")
+                            append(cycle.optString("culture"))
+                            append(" · Substrat : ")
+                            append(cycle.optString("material"))
+                            append("\nÉvénements : ")
+                            append(cycle.optInt("event_count"))
+                            append(" · Récoltes : ")
+                            append(cycle.optInt("last_flush"))
+                            append("\n\n")
+                        }
+                    }.trim()
                 }
             }
         }
