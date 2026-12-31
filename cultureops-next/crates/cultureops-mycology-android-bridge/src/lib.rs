@@ -418,6 +418,24 @@ mod tests {
     }
 
     #[test]
+    fn local_harvest_recording_requires_a_cached_partition_identity() {
+        let result = super::record_mycology_harvest_json(
+            "/tmp/mycology-bridge-test.sqlite",
+            "",
+            "org-1",
+            "req-1",
+            "cycle-1",
+            "event-1",
+            1,
+            1250.0,
+            100,
+        );
+        let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
+        assert_eq!(payload["ok"], false);
+        assert_eq!(payload["error"], "local_identity_unavailable");
+    }
+
+    #[test]
     fn local_fruiting_transition_requires_a_cached_partition_identity() {
         let result = super::begin_mycology_fruiting_json(
             "/tmp/mycology-bridge-test.sqlite",
