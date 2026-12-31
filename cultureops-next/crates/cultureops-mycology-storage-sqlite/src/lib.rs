@@ -436,6 +436,77 @@ mod sqlite_integration_tests {
     }
 
     #[test]
+    fn create_cultivation_cycle_commits_register_and_outbox_together() {
+        let path = test_path("create-cycle-command");
+        let context = test_context();
+        let store = SqliteLocalStore::open(&path).unwrap();
+
+        create_cultivation_cycle(
+            &store,
+            &context,
+            "CYC-COMMAND-1",
+            "CUL-1",
+            "MAT-1",
+            "EVT-COMMAND-1",
+            100,
+        )
+        .unwrap();
+
+        let scope = LocalStorageScope::from_context(&context);
+        let adapter = MycologySqliteStore::new(&store);
+        let mut transaction = store.begin_local(&scope).unwrap();
+        let register = adapter
+            .load_cultivation_register(&mut transaction, &context)
+            .unwrap();
+        assert_eq!(register.cycles().len(), 1);
+        assert_eq!(register.cycles()[0].id().as_str(), "CYC-COMMAND-1");
+
+        let operation_id =
+            SyncOperationId::parse("myco-cultivation:13:CYC-COMMAND-1:EVT-COMMAND-1").unwrap();
+        assert!(store
+            .sync_operation_phase(&mut transaction, &scope, &operation_id)
+            .unwrap()
+            .is_some());
+        transaction.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
+    #[test]
+    fn create_cultivation_cycle_rejects_duplicate_without_adding_an_outbox_event() {
+        let path = test_path("duplicate-cycle-command");
+        let context = test_context();
+        let store = SqliteLocalStore::open(&path).unwrap();
+
+        create_cultivation_cycle(
+            &store, &context, "CYC-DUP", "CUL-1", "MAT-1", "EVT-DUP-1", 100,
+        )
+        .unwrap();
+        assert!(create_cultivation_cycle(
+            &store, &context, "CYC-DUP", "CUL-1", "MAT-1", "EVT-DUP-2", 200,
+        )
+        .is_err());
+
+        let scope = LocalStorageScope::from_context(&context);
+        let mut transaction = store.begin_local(&scope).unwrap();
+        let second_event =
+            SyncOperationId::parse("myco-cultivation:7:CYC-DUP:EVT-DUP-2").unwrap();
+        assert!(store
+            .sync_operation_phase(&mut transaction, &scope, &second_event)
+            .unwrap()
+            .is_none());
+        transaction.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
+    #[test]
     fn committed_register_and_outbox_survive_database_reopen() {
         let path = test_path("reopen");
         let context = test_context();
