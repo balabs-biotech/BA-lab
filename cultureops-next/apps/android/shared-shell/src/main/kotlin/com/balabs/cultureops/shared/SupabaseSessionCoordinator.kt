@@ -104,6 +104,7 @@ internal class SupabaseSessionCoordinator(
     @Synchronized
     fun establish(tokens: SessionTokens): SessionState {
         accessToken = null
+        localIdentityAvailable = false
         return activate(tokens)
     }
 
@@ -153,6 +154,7 @@ internal class SupabaseSessionCoordinator(
 
     private fun rejectAndClear(): SessionState {
         accessToken = null
+        localIdentityAvailable = false
         refreshTokens.clear()
         localIdentities.clear()
         return SessionState.ReauthenticationRequired
