@@ -584,6 +584,63 @@ pub extern "system" fn Java_com_balabs_cultureops_mycology_MycologyNativeBridge_
     }
 }
 
+/// JNI entry point for recording one Mycology harvest flush offline.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_balabs_cultureops_mycology_MycologyNativeBridge_nativeRecordCultivationHarvest(
+    mut env: jni::JNIEnv<'_>,
+    _this: jni::objects::JObject<'_>,
+    database_path: jni::objects::JString<'_>,
+    user_id: jni::objects::JString<'_>,
+    organization_id: jni::objects::JString<'_>,
+    request_id: jni::objects::JString<'_>,
+    cycle_id: jni::objects::JString<'_>,
+    event_id: jni::objects::JString<'_>,
+    flush_number: jni::sys::jint,
+    fresh_weight_g: jni::sys::jdouble,
+    occurred_at: jni::sys::jlong,
+) -> jni::sys::jstring {
+    let Ok(database_path) = env.get_string(&database_path) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(user_id) = env.get_string(&user_id) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(organization_id) = env.get_string(&organization_id) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(request_id) = env.get_string(&request_id) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(cycle_id) = env.get_string(&cycle_id) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(event_id) = env.get_string(&event_id) else {
+        return std::ptr::null_mut();
+    };
+    let database_path: String = database_path.into();
+    let user_id: String = user_id.into();
+    let organization_id: String = organization_id.into();
+    let request_id: String = request_id.into();
+    let cycle_id: String = cycle_id.into();
+    let event_id: String = event_id.into();
+    let result = record_mycology_harvest_json(
+        &database_path,
+        &user_id,
+        &organization_id,
+        &request_id,
+        &cycle_id,
+        &event_id,
+        flush_number as u32,
+        fresh_weight_g,
+        occurred_at as i64,
+    );
+    match env.new_string(result) {
+        Ok(value) => value.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
 /// JNI entry point for listing cycles from the Mycology-owned local SQLite partition.
 #[cfg(target_os = "android")]
 #[no_mangle]
