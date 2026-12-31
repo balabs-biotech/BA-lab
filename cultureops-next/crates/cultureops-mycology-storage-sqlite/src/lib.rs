@@ -501,6 +501,16 @@ mod sqlite_integration_tests {
         assert_eq!(payload[0]["status"], "incubating");
         assert_eq!(payload[0]["event_count"], 1);
 
+        let other_context = ApplicationContext::new(
+            UserId::parse("myco-other-user").unwrap(),
+            OrganizationId::parse("myco-other-org").unwrap(),
+            RequestId::parse("myco-other-request").unwrap(),
+        );
+        let other_tenant_cycles =
+            list_cultivation_cycles_json(&store, &other_context).unwrap();
+        let other_tenant_payload: Value = serde_json::from_str(&other_tenant_cycles).unwrap();
+        assert!(other_tenant_payload.as_array().unwrap().is_empty());
+
         drop(store);
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
