@@ -158,6 +158,13 @@ begin
   if v_receipt->>'cycle_revision' <> '3' then
     raise exception 'FAIL: closed event did not increment revision: %', v_receipt;
   end if;
+  if not exists (
+    select 1 from public.mycology_cultivation_cycles c
+     where c.organization_id = v_org and c.id = 'CYC-RPC-CLOSED'
+       and c.status = 'closed' and c.revision = 3
+  ) then
+    raise exception 'FAIL: closed cycle state was not persisted';
+  end if;
 
   begin
     v_payload := format(
@@ -193,6 +200,18 @@ begin
   );
   if v_receipt->>'cycle_revision' <> '2' then
     raise exception 'FAIL: aborted event did not increment revision: %', v_receipt;
+  end if;
+  if not exists (
+    select 1 from public.mycology_cultivation_cycles c
+     where c.organization_id = v_org and c.id = 'CYC-RPC-ABORTED'
+       and c.status = 'aborted' and c.revision = 2
+  ) or not exists (
+    select 1 from public.mycology_cultivation_events e
+     where e.organization_id = v_org and e.event_id = 'EVT-RPC-ABORTED-2'
+       and e.event_kind = 'aborted'
+       and e.payload->'event'->'kind'->>'reason' = 'operator cancelled'
+  ) then
+    raise exception 'FAIL: aborted state or reason was not persisted';
   end if;
 
   begin
