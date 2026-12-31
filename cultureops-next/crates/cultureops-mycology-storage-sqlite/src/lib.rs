@@ -14,6 +14,41 @@ use cultureops_mycology::{
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError, SqliteTransaction};
 use serde_json::{json, Value};
 
+
+/// Creates one cultivation cycle and queues its inoculation event atomically.
+///
+/// The caller supplies a locally cached, previously server-validated identity
+/// only to construct the SQLite partition context. This function performs no
+/// remote authorization and makes no network request.
+pub fn create_cultivation_cycle(
+    store: &SqliteLocalStore,
+    context: &ApplicationContext,
+    cycle_id: &str,
+    culture_id: &str,
+    material_reference: &str,
+    event_id: &str,
+    occurred_at: i64,
+) -> Result<(), SqliteStorageError> {
+    use cultureops_core::ApplicationTransaction;
+
+    let scope = LocalStorageScope::from_context(context);
+    let adapter = MycologySqliteStore::new(store);
+    let mut transaction = store.begin_local(&scope)?;
+
+    let mut register = adapter.load_cultivation_register(&mut transaction, context)?;
+    let cycle = CultivationCycle::start(
+        CultivationCycleId::parse(cycle_id).map_err(|_| invalid())?,
+        CultureId::parse(culture_id).map_err(|_| invalid())?,
+        MaterialReference::new(material_reference).map_err(|_| invalid())?,
+        CultivationEventId::parse(event_id).map_err(|_| invalid())?,
+        occurred_at,
+    )
+    .map_err(|_| invalid())?;
+    register.register(cycle).map_err(|_| invalid())?;
+    adapter.save_cultivation_register(&mut transaction, context, &register)?;
+    transaction.commit()
+}
+
 const RECORD_TYPE: &str = "mycology.cultivation-register.v1";
 const RECORD_ID: &str = "current";
 
