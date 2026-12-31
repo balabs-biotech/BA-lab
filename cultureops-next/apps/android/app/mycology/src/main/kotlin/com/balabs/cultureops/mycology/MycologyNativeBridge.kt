@@ -54,6 +54,17 @@ internal object MycologyNativeBridge {
         occurredAt: Long,
     ): String?
 
+    external fun nativeAbortCultivationCycle(
+        databasePath: String,
+        userId: String,
+        organizationId: String,
+        requestId: String,
+        cycleId: String,
+        eventId: String,
+        reason: String,
+        occurredAt: Long,
+    ): String?
+
     external fun nativeCloseCultivationCycle(
         databasePath: String,
         userId: String,
