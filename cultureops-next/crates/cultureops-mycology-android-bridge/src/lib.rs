@@ -98,11 +98,9 @@ fn list_mycology_cycles_json(
         );
         let store = SqliteLocalStore::open(Path::new(database_path))
             .map_err(|_| "local_storage_unavailable")?;
-        let cycles = cultureops_mycology_storage_sqlite::list_cultivation_cycles_json(
-            &store,
-            &context,
-        )
-        .map_err(|_| "local_storage_unavailable")?;
+        let cycles =
+            cultureops_mycology_storage_sqlite::list_cultivation_cycles_json(&store, &context)
+                .map_err(|_| "local_storage_unavailable")?;
         let cycles: serde_json::Value =
             serde_json::from_str(&cycles).map_err(|_| "invalid_local_read_model")?;
         Ok::<_, &'static str>(serde_json::json!({ "ok": true, "cycles": cycles }))
@@ -449,12 +447,7 @@ pub extern "system" fn Java_com_balabs_cultureops_mycology_MycologyNativeBridge_
     let user_id: String = user_id.into();
     let organization_id: String = organization_id.into();
     let request_id: String = request_id.into();
-    let result = list_mycology_cycles_json(
-        &database_path,
-        &user_id,
-        &organization_id,
-        &request_id,
-    );
+    let result = list_mycology_cycles_json(&database_path, &user_id, &organization_id, &request_id);
     match env.new_string(result) {
         Ok(value) => value.into_raw(),
         Err(_) => std::ptr::null_mut(),
