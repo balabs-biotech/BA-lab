@@ -323,6 +323,19 @@ mod tests {
     }
 
     #[test]
+    fn local_cycle_listing_requires_a_cached_partition_identity() {
+        let result = super::list_mycology_cycles_json(
+            "/tmp/mycology-bridge-test.sqlite",
+            "",
+            "org-1",
+            "req-1",
+        );
+        let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
+        assert_eq!(payload["ok"], false);
+        assert_eq!(payload["error"], "local_identity_unavailable");
+    }
+
+    #[test]
     fn rejects_missing_token_before_storage_or_network() {
         let result =
             run_mycology_sync_once_json("", "https://project.supabase.co", "publishable-key", "");
