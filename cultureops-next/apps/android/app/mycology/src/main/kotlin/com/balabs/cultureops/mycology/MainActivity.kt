@@ -191,14 +191,16 @@ class MainActivity : ProductShellActivity() {
                 is SessionState.Authenticated -> "Connecté · organisation ${state.organizationId}"
                 SessionState.SignedOut -> "Déconnecté."
                 SessionState.Offline -> {
-                    syncComponents?.sessions?.localOperationIdentity { identity ->
-                        showStatus(
-                            if (identity != null) {
-                                "Hors ligne · partition locale ${identity.organizationId} reconnue. Synchronisation en attente."
-                            } else {
-                                "Hors ligne · aucune identité locale validée. Reconnecte-toi avant toute opération."
-                            },
-                        )
+                    syncComponents?.sessions?.let { sessions ->
+                        AndroidMycologySessionPort(sessions).localOperationIdentity { identity ->
+                            showStatus(
+                                if (identity != null) {
+                                    "Hors ligne · espace local reconnu. Les opérations locales peuvent être préparées."
+                                } else {
+                                    "Hors ligne · aucune identité locale validée. Reconnecte-toi avant toute opération."
+                                },
+                            )
+                        }
                     }
                     "Hors ligne · vérification de la partition locale…"
                 }
