@@ -33,6 +33,17 @@ class SupabaseSessionOperationRunner internal constructor(
         submit(coordinator::logout, callback)
 
     /**
+     * Reads the last server-validated local partition for offline database scoping.
+     * This value is not a credential and must never be used for remote authorization.
+     */
+    fun localOperationIdentity(callback: (LocalOperationIdentity?) -> Unit) {
+        worker.execute {
+            val identity = runCatching { coordinator.localOperationIdentity() }.getOrNull()
+            callbackExecutor.execute { callback(identity) }
+        }
+    }
+
+    /**
      * Executes a protected request on the worker while keeping the access token inside
      * the operation boundary. The callback receives only the operation result.
      */
