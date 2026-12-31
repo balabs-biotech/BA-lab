@@ -1,9 +1,15 @@
 package com.balabs.cultureops.mycology
 
+import androidx.work.ExistingPeriodicWorkPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MycologyPeriodicSyncTest {
+    @Test
+    fun schedulerUpdatesAnExistingPeriodicRequestWhenConfigurationChanges() {
+        assertEquals(ExistingPeriodicWorkPolicy.UPDATE, mycologyPeriodicWorkPolicy())
+    }
+
     @Test
     fun offlineAndTransientFailuresAreRetried() {
         assertEquals(MycologyPeriodicDisposition.RETRY, periodicDisposition(MycologySyncResult.Offline))
