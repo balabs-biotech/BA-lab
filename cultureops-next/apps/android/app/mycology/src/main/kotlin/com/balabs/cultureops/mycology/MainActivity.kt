@@ -51,7 +51,8 @@ class MainActivity : ProductShellActivity() {
     private var closeCycleIdInput: EditText? = null
     private var abortCycleIdInput: EditText? = null
     private var abortReasonInput: EditText? = null
-    private var cycleListView: TextView? = null
+    private var cycleListView: LinearLayout? = null
+    private val cycleSelection = MycologyCycleSelection()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -194,7 +195,8 @@ class MainActivity : ProductShellActivity() {
         container.addView(actionButton("Abandonner le cycle hors ligne") {
             abortCultivationCycle()
         })
-        cycleListView = label("Les cycles enregistrés apparaîtront ici.", 13, Color.rgb(192, 193, 189))
+        cycleListView = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        cycleListView?.addView(label("Sélectionne un cycle pour préparer les opérations.", 13, Color.rgb(192, 193, 189)))
         container.addView(cycleListView)
 
         container.addView(actionButton("Synchroniser les opérations en attente") {
@@ -644,66 +646,47 @@ class MainActivity : ProductShellActivity() {
                         }
                         return@runOnUiThread
                     }
+                    cycleListView?.removeAllViews()
+                    cycleListView?.addView(label("CYCLES ENREGISTRÉS · " + cycles.length(), 12, accentColor))
                     if (cycles.length() == 0) {
-                        cycleListView?.text = "Aucun cycle enregistré dans cet espace."
+                        cycleListView?.addView(label("Aucun cycle enregistré dans cet espace.", 13, Color.rgb(192, 193, 189)))
                         return@runOnUiThread
                     }
-                    cycleListView?.text = buildString {
-                        append("CYCLES ENREGISTRÉS · ")
-                        append(cycles.length())
-                        append("\n\n")
-                        for (index in 0 until cycles.length()) {
-                            val cycle = cycles.optJSONObject(index) ?: continue
-                            val status = when (cycle.optString("status")) {
-                                "incubating" -> "Incubation"
-                                "fruiting" -> "Fructification"
-                                "quarantined" -> "Quarantaine"
-                                "closed" -> "Clôturé"
-                                "aborted" -> "Arrêté"
-                                else -> "État inconnu"
-                            }
-                            append(cycle.optString("id"))
-                            append(" · ")
-                            append(status)
-                            append("\nCulture : ")
-                            append(cycle.optString("culture"))
-                            append(" · Substrat : ")
-                            append(cycle.optString("material"))
-                            append("\nÉvénements : ")
-                            append(cycle.optInt("event_count"))
-                            append(" · Récoltes : ")
-                            append(cycle.optInt("last_flush"))
-                            val events = cycle.optJSONArray("events")
-                            if (events != null && events.length() > 0) {
-                                append("\nHistorique :")
-                                for (eventIndex in 0 until events.length()) {
-                                    val event = events.optJSONObject(eventIndex) ?: continue
-                                    val kind = event.optJSONObject("kind") ?: JSONObject()
-                                    val eventLabel = when (kind.optString("type")) {
-                                        "inoculated" -> "Inoculation"
-                                        "fruiting" -> "Début de fructification"
-                                        "harvest" -> "Récolte · flush " + kind.optInt("flush") + ", " + kind.optDouble("weight_g") + " g"
-                                        "contamination" -> "Contamination · " + kind.optString("observation")
-                                        "closed" -> "Clôture"
-                                        "aborted" -> "Abandon · " + kind.optString("reason").ifBlank { "sans motif" }
-                                        else -> "Événement"
-                                    }
-                                    append("\n  • ")
-                                    append(eventLabel)
-                                    append(" · ")
-                                    append(
-                                        java.text.DateFormat.getDateTimeInstance().format(
-                                            java.util.Date(event.optLong("occurred_at") * 1000L),
-                                        ),
-                                    )
-                                }
-                            }
-                            append("\n\n")
+                    for (index in 0 until cycles.length()) {
+                        val cycle = cycles.optJSONObject(index) ?: continue
+                        val cycleId = cycle.optString("id").trim()
+                        if (cycleId.isBlank()) continue
+                        val status = when (cycle.optString("status")) {
+                            "incubating" -> "Incubation"
+                            "fruiting" -> "Fructification"
+                            "quarantined" -> "Quarantaine"
+                            "closed" -> "Clôturé"
+                            "aborted" -> "Arrêté"
+                            else -> "État inconnu"
                         }
-                    }.trim()
+                        val summary = cycleId + " · " + status +
+                            "\nCulture : " + cycle.optString("culture") +
+                            " · Substrat : " + cycle.optString("material") +
+                            "\nÉvénements : " + cycle.optInt("event_count") +
+                            " · Récoltes : " + cycle.optInt("last_flush")
+                        cycleListView?.addView(actionButton(summary) {
+                            if (cycleSelection.select(cycleId)) {
+                                populateCycleOperationFields(cycleId)
+                                showStatus("Cycle " + cycleId + " sélectionné. Les opérations utiliseront cet identifiant.")
+                            }
+                        }, fieldParams())
+                    }
                 }
             }
         }
+    }
+
+    private fun populateCycleOperationFields(cycleId: String) {
+        fruitingCycleIdInput?.setText(cycleId)
+        harvestCycleIdInput?.setText(cycleId)
+        contaminationCycleIdInput?.setText(cycleId)
+        closeCycleIdInput?.setText(cycleId)
+        abortCycleIdInput?.setText(cycleId)
     }
 
     private fun signIn() {
