@@ -21,6 +21,16 @@ internal object MycologyNativeBridge {
         occurredAt: Long,
     ): String?
 
+    external fun nativeBeginCultivationFruiting(
+        databasePath: String,
+        userId: String,
+        organizationId: String,
+        requestId: String,
+        cycleId: String,
+        eventId: String,
+        occurredAt: Long,
+    ): String?
+
     external fun nativeListCultivationCycles(
         databasePath: String,
         userId: String,
