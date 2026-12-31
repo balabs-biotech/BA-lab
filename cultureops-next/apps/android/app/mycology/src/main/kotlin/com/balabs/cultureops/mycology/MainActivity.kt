@@ -691,7 +691,11 @@ class MainActivity : ProductShellActivity() {
                                     append("\n  • ")
                                     append(eventLabel)
                                     append(" · ")
-                                    append(event.optLong("occurred_at"))
+                                    append(
+                                        java.text.DateFormat.getDateTimeInstance().format(
+                                            java.util.Date(event.optLong("occurred_at") * 1000L),
+                                        ),
+                                    )
                                 }
                             }
                             append("\n\n")
