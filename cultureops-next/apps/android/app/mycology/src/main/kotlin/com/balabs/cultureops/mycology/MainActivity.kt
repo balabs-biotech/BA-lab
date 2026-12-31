@@ -175,7 +175,18 @@ class MainActivity : ProductShellActivity() {
             when (state) {
                 is SessionState.Authenticated -> "Connecté · organisation ${state.organizationId}"
                 SessionState.SignedOut -> "Déconnecté."
-                SessionState.Offline -> "Hors ligne. Les données locales restent accessibles."
+                SessionState.Offline -> {
+                    syncComponents?.sessions?.localOperationIdentity { identity ->
+                        showStatus(
+                            if (identity != null) {
+                                "Hors ligne · partition locale ${identity.organizationId} reconnue. Synchronisation en attente."
+                            } else {
+                                "Hors ligne · aucune identité locale validée. Reconnecte-toi avant toute opération."
+                            },
+                        )
+                    }
+                    "Hors ligne · vérification de la partition locale…"
+                }
                 SessionState.ReauthenticationRequired -> "Authentification requise. Reconnecte-toi."
             },
         )
