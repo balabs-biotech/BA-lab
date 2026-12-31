@@ -1,5 +1,6 @@
 package com.balabs.cultureops.mycology
 
+import com.balabs.cultureops.shared.LocalOperationIdentity
 import java.util.ArrayDeque
 import java.util.concurrent.Executor
 import org.junit.Assert.assertEquals
@@ -135,11 +136,17 @@ class MycologySyncRunnerTest {
         override fun restore(callback: (MycologySessionRestoreResult) -> Unit) {
             worker.execute {
                 token = refreshedToken
-                callbacks.execute { callback(
-                    if (token == null) MycologySessionRestoreResult.SignedOut
-                    else MycologySessionRestoreResult.Authenticated,
-                ) }
+                callbacks.execute {
+                    callback(
+                        if (token == null) MycologySessionRestoreResult.SignedOut
+                        else MycologySessionRestoreResult.Authenticated,
+                    )
+                }
             }
+        }
+
+        override fun localOperationIdentity(callback: (LocalOperationIdentity?) -> Unit) {
+            worker.execute { callbacks.execute { callback(null) } }
         }
     }
 
