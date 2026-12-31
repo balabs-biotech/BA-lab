@@ -310,3 +310,14 @@ The coordinator does not expose a persisted identity merely because the encrypte
 ### Vault testability and corruption coverage
 
 The encrypted local identity vault now has a platform-neutral implementation behind the Android Keystore/SharedPreferences adapter. Its JVM tests cover successful round-trip, decryption failure, malformed length-prefixed payloads, invalid empty user scope, and deletion of invalid records. The Android wrapper uses a dedicated AES-GCM key alias; the existing refresh-token vault continues using its original key alias and record keys.
+
+
+### Transient validation outage after refresh rotation
+
+A further session edge case is now handled explicitly. Supabase can successfully rotate a refresh token while the subsequent Auth/membership validation request is temporarily unavailable. Treating every validation error as a revoked session would erase a still-valid rotated refresh token and discard the last known local partition.
+
+- Rust-auth transport failures and transient HTTP statuses (408, 425, 429, and 5xx) now map to a distinct unavailable validation result.
+- After a successful refresh but transient validation outage, the newly rotated refresh token is persisted, network access remains locked, and a previously validated local identity is retained only on the restore path.
+- During a new password sign-in, a transient validation outage persists the returned refresh token for later revalidation but clears any previous user's local identity. This avoids exposing the wrong account's local partition.
+- Permanent invalid-session, forbidden, or membership rejections still clear both refresh credentials and cached identity.
+- Tests cover both refresh-restore and new-sign-in behavior, including the no-access-token invariant.
