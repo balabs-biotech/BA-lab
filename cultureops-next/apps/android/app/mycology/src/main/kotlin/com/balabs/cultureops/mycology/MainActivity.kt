@@ -46,6 +46,8 @@ class MainActivity : ProductShellActivity() {
     private var harvestCycleIdInput: EditText? = null
     private var harvestFlushInput: EditText? = null
     private var harvestWeightInput: EditText? = null
+    private var contaminationCycleIdInput: EditText? = null
+    private var contaminationObservationInput: EditText? = null
     private var cycleListView: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -154,6 +156,22 @@ class MainActivity : ProductShellActivity() {
         container.addView(harvestWeightInput, fieldParams())
         container.addView(actionButton("Enregistrer la récolte hors ligne") {
             recordCultivationHarvest()
+        })
+        container.addView(label("SIGNALER UNE CONTAMINATION", 12, accentColor).apply {
+            setPadding(0, dp(24), 0, dp(8))
+        })
+        contaminationCycleIdInput = operationField("Identifiant du cycle concerné")
+        contaminationObservationInput = operationField("Observation : aspect, couleur, odeur…")
+        contaminationObservationInput?.apply {
+            setSingleLine(false)
+            minLines = 2
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        container.addView(contaminationCycleIdInput, fieldParams())
+        container.addView(contaminationObservationInput, fieldParams())
+        container.addView(actionButton("Signaler et mettre en quarantaine hors ligne") {
+            reportCultivationContamination()
         })
         cycleListView = label("Les cycles enregistrés apparaîtront ici.", 13, Color.rgb(192, 193, 189))
         container.addView(cycleListView)
@@ -382,6 +400,66 @@ class MainActivity : ProductShellActivity() {
                                 "invalid_request_id" -> "Impossible de préparer la commande locale."
                                 "local_storage_unavailable" -> "Récolte refusée : vérifie le statut du cycle, le numéro de flush et la chronologie."
                                 else -> "Échec de l’enregistrement de la récolte. Vérifie les valeurs et réessaie."
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun reportCultivationContamination() {
+        val cycleId = contaminationCycleIdInput?.text?.toString()?.trim().orEmpty()
+        val observation = contaminationObservationInput?.text?.toString()?.trim().orEmpty()
+        if (cycleId.isBlank() || observation.isBlank()) {
+            showStatus("Renseigne le cycle et une observation concrète de contamination.")
+            return
+        }
+        val sessions = syncComponents?.sessions
+        if (sessions == null) {
+            showStatus("Stockage local indisponible : configuration de l’application absente.")
+            return
+        }
+        showStatus("Vérification de l’identité locale…")
+        AndroidMycologySessionPort(sessions).localOperationIdentity { identity ->
+            if (identity == null) {
+                showStatus("Signalement refusé : aucune identité locale précédemment validée.")
+                return@localOperationIdentity
+            }
+            val requestId = UUID.randomUUID().toString()
+            val eventId = UUID.randomUUID().toString()
+            val occurredAt = System.currentTimeMillis() / 1000L
+            showStatus("Enregistrement du signalement et mise en quarantaine…")
+            worker.execute {
+                val raw = try {
+                    MycologyNativeBridge.nativeReportCultivationContamination(
+                        getDatabasePath(localDatabaseFileName).absolutePath,
+                        identity.userId,
+                        identity.organizationId,
+                        requestId,
+                        cycleId,
+                        eventId,
+                        observation,
+                        occurredAt,
+                    )
+                } catch (_: Exception) {
+                    null
+                }
+                runOnUiThread {
+                    val payload = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
+                    if (payload?.optBoolean("ok") == true) {
+                        showStatus("Contamination signalée. Cycle placé en quarantaine ; récoltes bloquées jusqu'à clôture.")
+                        contaminationObservationInput?.text?.clear()
+                        loadCultivationCycles()
+                    } else {
+                        val error = payload?.optString("error").orEmpty()
+                        showStatus(
+                            when (error) {
+                                "local_identity_unavailable" -> "Signalement refusé : identité locale indisponible."
+                                "invalid_local_identity" -> "Identité locale invalide. Reconnecte-toi."
+                                "invalid_request_id" -> "Impossible de préparer la commande locale."
+                                "local_storage_unavailable" -> "Signalement refusé : vérifie le cycle, son état et la chronologie."
+                                else -> "Échec du signalement. Vérifie les informations et réessaie."
                             },
                         )
                     }
