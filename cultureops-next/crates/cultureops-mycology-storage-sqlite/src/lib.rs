@@ -506,8 +506,7 @@ mod sqlite_integration_tests {
             OrganizationId::parse("myco-other-org").unwrap(),
             RequestId::parse("myco-other-request").unwrap(),
         );
-        let other_tenant_cycles =
-            list_cultivation_cycles_json(&store, &other_context).unwrap();
+        let other_tenant_cycles = list_cultivation_cycles_json(&store, &other_context).unwrap();
         let other_tenant_payload: Value = serde_json::from_str(&other_tenant_cycles).unwrap();
         assert!(other_tenant_payload.as_array().unwrap().is_empty());
 
