@@ -278,6 +278,42 @@ fn close_mycology_cycle_json(
     }
 }
 
+/// Aborts a cycle in the caller's validated local Mycology partition.
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+#[allow(clippy::too_many_arguments)]
+fn abort_mycology_cycle_json(
+    database_path: &str,
+    user_id: &str,
+    organization_id: &str,
+    request_id: &str,
+    cycle_id: &str,
+    event_id: &str,
+    reason: Option<String>,
+    occurred_at: i64,
+) -> String {
+    let result = (|| {
+        if user_id.trim().is_empty() || organization_id.trim().is_empty() {
+            return Err("local_identity_unavailable");
+        }
+        let context = ApplicationContext::new(
+            UserId::parse(user_id).map_err(|_| "invalid_local_identity")?,
+            OrganizationId::parse(organization_id).map_err(|_| "invalid_local_identity")?,
+            RequestId::parse(request_id).map_err(|_| "invalid_request_id")?,
+        );
+        let store = SqliteLocalStore::open(Path::new(database_path))
+            .map_err(|_| "local_storage_unavailable")?;
+        cultureops_mycology_storage_sqlite::abort_cultivation_cycle(
+            &store, &context, cycle_id, event_id, reason, occurred_at,
+        ).map_err(|_| "local_storage_unavailable")?;
+        Ok::<_, &'static str>(serde_json::json!({ "ok": true }))
+    })();
+
+    match result {
+        Ok(payload) => payload.to_string(),
+        Err(code) => serde_json::json!({ "ok": false, "error": code }).to_string(),
+    }
+}
+
 /// Generates a fresh opaque delivery-owner token from the operating system CSPRNG.
 /// The token is a lease ownership secret, not an authentication credential.
 #[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
@@ -530,6 +566,17 @@ mod tests {
             "event-1",
             "green growth",
             100,
+        );
+        let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
+        assert_eq!(payload["ok"], false);
+        assert_eq!(payload["error"], "local_identity_unavailable");
+    }
+
+    #[test]
+    fn local_cycle_abort_requires_a_cached_partition_identity() {
+        let result = super::abort_mycology_cycle_json(
+            "/tmp/mycology-bridge-test.sqlite", "", "org-1", "req-1",
+            "cycle-1", "event-1", Some("reason".to_owned()), 100,
         );
         let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
         assert_eq!(payload["ok"], false);
@@ -883,6 +930,47 @@ pub extern "system" fn Java_com_balabs_cultureops_mycology_MycologyNativeBridge_
         &cycle_id,
         &event_id,
         occurred_at as i64,
+    );
+    match env.new_string(result) {
+        Ok(value) => value.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+/// JNI entry point for aborting a cultivation cycle offline.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_balabs_cultureops_mycology_MycologyNativeBridge_nativeAbortCultivationCycle(
+    mut env: jni::JNIEnv<'_>,
+    _this: jni::objects::JObject<'_>,
+    database_path: jni::objects::JString<'_>,
+    user_id: jni::objects::JString<'_>,
+    organization_id: jni::objects::JString<'_>,
+    request_id: jni::objects::JString<'_>,
+    cycle_id: jni::objects::JString<'_>,
+    event_id: jni::objects::JString<'_>,
+    reason: jni::objects::JString<'_>,
+    occurred_at: jni::sys::jlong,
+) -> jni::sys::jstring {
+    let Ok(database_path) = env.get_string(&database_path) else { return std::ptr::null_mut(); };
+    let Ok(user_id) = env.get_string(&user_id) else { return std::ptr::null_mut(); };
+    let Ok(organization_id) = env.get_string(&organization_id) else { return std::ptr::null_mut(); };
+    let Ok(request_id) = env.get_string(&request_id) else { return std::ptr::null_mut(); };
+    let Ok(cycle_id) = env.get_string(&cycle_id) else { return std::ptr::null_mut(); };
+    let Ok(event_id) = env.get_string(&event_id) else { return std::ptr::null_mut(); };
+    let Ok(reason) = env.get_string(&reason) else { return std::ptr::null_mut(); };
+
+    let database_path: String = database_path.into();
+    let user_id: String = user_id.into();
+    let organization_id: String = organization_id.into();
+    let request_id: String = request_id.into();
+    let cycle_id: String = cycle_id.into();
+    let event_id: String = event_id.into();
+    let reason: String = reason.into();
+    let reason = if reason.trim().is_empty() { None } else { Some(reason) };
+    let result = abort_mycology_cycle_json(
+        &database_path, &user_id, &organization_id, &request_id,
+        &cycle_id, &event_id, reason, occurred_at as i64,
     );
     match env.new_string(result) {
         Ok(value) => value.into_raw(),
