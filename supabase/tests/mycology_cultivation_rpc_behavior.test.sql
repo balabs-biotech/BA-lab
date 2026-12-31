@@ -209,7 +209,7 @@ begin
     select 1 from public.mycology_cultivation_events e
      where e.organization_id = v_org and e.event_id = 'EVT-RPC-ABORTED-2'
        and e.event_kind = 'aborted'
-       and e.payload->'event'->'kind'->>'reason' = 'operator cancelled'
+       and e.payload->>'reason' = 'operator cancelled'
   ) then
     raise exception 'FAIL: aborted state or reason was not persisted';
   end if;
