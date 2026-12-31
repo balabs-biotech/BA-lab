@@ -90,6 +90,55 @@ class SupabaseSessionOperationRunnerTest {
     }
 
     @Test
+    fun returnsCachedLocalIdentityAfterRefreshNetworkFailureWithoutAccessToken() {
+        val worker = QueuedExecutor()
+        val callbacks = QueuedExecutor()
+        val identity = LocalOperationIdentity("user-offline", "org-offline")
+        val coordinator = SupabaseSessionCoordinator(
+            FakeVault("refresh"),
+            FakeAuth(RefreshResult.NetworkFailure),
+            FakeValidator(),
+            FakeLocalIdentityStore(identity),
+        )
+        val runner = SupabaseSessionOperationRunner(coordinator, worker, callbacks)
+        var restoreResult: SessionOperationResult? = null
+        runner.restore { restoreResult = it }
+        worker.runNext()
+        callbacks.runNext()
+        assertEquals(SessionOperationResult.Success(SessionState.Offline), restoreResult)
+
+        var observed: LocalOperationIdentity? = null
+        runner.localOperationIdentity { observed = it }
+        assertEquals(null, observed)
+        worker.runNext()
+        assertEquals(null, observed)
+        callbacks.runNext()
+
+        assertEquals(identity, observed)
+        assertEquals(null, coordinator.accessTokenForProtectedRequest())
+    }
+
+    @Test
+    fun returnsNoLocalIdentityWhenSessionWasCleared() {
+        val worker = QueuedExecutor()
+        val callbacks = QueuedExecutor()
+        val coordinator = SupabaseSessionCoordinator(
+            FakeVault(null),
+            FakeAuth(),
+            FakeValidator(),
+            FakeLocalIdentityStore(),
+        )
+        val runner = SupabaseSessionOperationRunner(coordinator, worker, callbacks)
+        var observed: LocalOperationIdentity? = LocalOperationIdentity("stale", "stale")
+
+        runner.localOperationIdentity { observed = it }
+        worker.runNext()
+        callbacks.runNext()
+
+        assertEquals(null, observed)
+    }
+
+    @Test
     fun authenticatedRequestIsRejectedWhenNoAccessTokenExists() {
         val worker = QueuedExecutor()
         val callbacks = QueuedExecutor()
