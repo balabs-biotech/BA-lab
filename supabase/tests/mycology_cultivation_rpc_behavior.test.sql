@@ -128,10 +128,6 @@ begin
   exception when serialization_failure then
     null;
   end;
-end
-$$;
-
-
   -- A fruiting cycle can be explicitly closed; subsequent domain events are rejected.
   v_payload := format(
     '{"cycle_id":"CYC-RPC-CLOSED","event":{"event_id":"EVT-RPC-CLOSED-1","kind":{"type":"inoculated"},"occurred_at":200},"inoculum_culture_id":"%s","schema_version":1,"substrate_material_id":"%s"}',
@@ -212,6 +208,9 @@ $$;
   exception when check_violation then
     null;
   end;
+end
+$$;
+
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b1', true);
 do $$
