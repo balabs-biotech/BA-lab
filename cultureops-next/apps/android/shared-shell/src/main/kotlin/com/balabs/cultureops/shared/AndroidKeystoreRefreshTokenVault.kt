@@ -68,7 +68,7 @@ private class SharedPreferencesRefreshTokenRecordStore(context: Context) : Refre
     }
 }
 
-private class KeystoreAesGcmRefreshTokenCipher : RefreshTokenCipher {
+internal class KeystoreAesGcmRefreshTokenCipher(private val keyAlias: String = DEFAULT_keyAlias) : RefreshTokenCipher {
     override fun encrypt(plaintext: String): EncryptedRefreshTokenRecord {
         return try {
             encryptWithKey(plaintext)
