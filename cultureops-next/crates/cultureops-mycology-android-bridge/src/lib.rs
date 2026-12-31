@@ -303,8 +303,14 @@ fn abort_mycology_cycle_json(
         let store = SqliteLocalStore::open(Path::new(database_path))
             .map_err(|_| "local_storage_unavailable")?;
         cultureops_mycology_storage_sqlite::abort_cultivation_cycle(
-            &store, &context, cycle_id, event_id, reason, occurred_at,
-        ).map_err(|_| "local_storage_unavailable")?;
+            &store,
+            &context,
+            cycle_id,
+            event_id,
+            reason,
+            occurred_at,
+        )
+        .map_err(|_| "local_storage_unavailable")?;
         Ok::<_, &'static str>(serde_json::json!({ "ok": true }))
     })();
 
@@ -575,8 +581,14 @@ mod tests {
     #[test]
     fn local_cycle_abort_requires_a_cached_partition_identity() {
         let result = super::abort_mycology_cycle_json(
-            "/tmp/mycology-bridge-test.sqlite", "", "org-1", "req-1",
-            "cycle-1", "event-1", Some("reason".to_owned()), 100,
+            "/tmp/mycology-bridge-test.sqlite",
+            "",
+            "org-1",
+            "req-1",
+            "cycle-1",
+            "event-1",
+            Some("reason".to_owned()),
+            100,
         );
         let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
         assert_eq!(payload["ok"], false);
@@ -952,13 +964,27 @@ pub extern "system" fn Java_com_balabs_cultureops_mycology_MycologyNativeBridge_
     reason: jni::objects::JString<'_>,
     occurred_at: jni::sys::jlong,
 ) -> jni::sys::jstring {
-    let Ok(database_path) = env.get_string(&database_path) else { return std::ptr::null_mut(); };
-    let Ok(user_id) = env.get_string(&user_id) else { return std::ptr::null_mut(); };
-    let Ok(organization_id) = env.get_string(&organization_id) else { return std::ptr::null_mut(); };
-    let Ok(request_id) = env.get_string(&request_id) else { return std::ptr::null_mut(); };
-    let Ok(cycle_id) = env.get_string(&cycle_id) else { return std::ptr::null_mut(); };
-    let Ok(event_id) = env.get_string(&event_id) else { return std::ptr::null_mut(); };
-    let Ok(reason) = env.get_string(&reason) else { return std::ptr::null_mut(); };
+    let Ok(database_path) = env.get_string(&database_path) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(user_id) = env.get_string(&user_id) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(organization_id) = env.get_string(&organization_id) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(request_id) = env.get_string(&request_id) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(cycle_id) = env.get_string(&cycle_id) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(event_id) = env.get_string(&event_id) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(reason) = env.get_string(&reason) else {
+        return std::ptr::null_mut();
+    };
 
     let database_path: String = database_path.into();
     let user_id: String = user_id.into();
@@ -967,10 +993,20 @@ pub extern "system" fn Java_com_balabs_cultureops_mycology_MycologyNativeBridge_
     let cycle_id: String = cycle_id.into();
     let event_id: String = event_id.into();
     let reason: String = reason.into();
-    let reason = if reason.trim().is_empty() { None } else { Some(reason) };
+    let reason = if reason.trim().is_empty() {
+        None
+    } else {
+        Some(reason)
+    };
     let result = abort_mycology_cycle_json(
-        &database_path, &user_id, &organization_id, &request_id,
-        &cycle_id, &event_id, reason, occurred_at as i64,
+        &database_path,
+        &user_id,
+        &organization_id,
+        &request_id,
+        &cycle_id,
+        &event_id,
+        reason,
+        occurred_at as i64,
     );
     match env.new_string(result) {
         Ok(value) => value.into_raw(),

@@ -843,28 +843,53 @@ mod sqlite_integration_tests {
         let context = test_context();
         let store = SqliteLocalStore::open(&path).unwrap();
 
-        create_cultivation_cycle(&store, &context, "CYC-ABORT-1", "CUL-1", "MAT-1", "EVT-ABORT-1", 100).unwrap();
+        create_cultivation_cycle(
+            &store,
+            &context,
+            "CYC-ABORT-1",
+            "CUL-1",
+            "MAT-1",
+            "EVT-ABORT-1",
+            100,
+        )
+        .unwrap();
         begin_cultivation_fruiting(&store, &context, "CYC-ABORT-1", "EVT-ABORT-2", 200).unwrap();
         report_cultivation_contamination(
-            &store, &context, "CYC-ABORT-1", "EVT-ABORT-3", "green growth observed", 300,
-        ).unwrap();
+            &store,
+            &context,
+            "CYC-ABORT-1",
+            "EVT-ABORT-3",
+            "green growth observed",
+            300,
+        )
+        .unwrap();
 
         abort_cultivation_cycle(
-            &store, &context, "CYC-ABORT-1", "EVT-ABORT-4",
-            Some("contamination confirmed".to_owned()), 400,
-        ).unwrap();
+            &store,
+            &context,
+            "CYC-ABORT-1",
+            "EVT-ABORT-4",
+            Some("contamination confirmed".to_owned()),
+            400,
+        )
+        .unwrap();
 
-        let listed: Value = serde_json::from_str(&list_cultivation_cycles_json(&store, &context).unwrap()).unwrap();
+        let listed: Value =
+            serde_json::from_str(&list_cultivation_cycles_json(&store, &context).unwrap()).unwrap();
         assert_eq!(listed[0]["status"], "aborted");
         assert_eq!(listed[0]["event_count"], 4);
-        assert!(abort_cultivation_cycle(
-            &store, &context, "CYC-ABORT-1", "EVT-ABORT-5", None, 500,
-        ).is_err());
+        assert!(
+            abort_cultivation_cycle(&store, &context, "CYC-ABORT-1", "EVT-ABORT-5", None, 500,)
+                .is_err()
+        );
 
         let scope = LocalStorageScope::from_context(&context);
         let operation_id = operation_id_for_event("CYC-ABORT-1", "EVT-ABORT-4").unwrap();
         let mut transaction = store.begin_local(&scope).unwrap();
-        assert!(store.sync_operation_phase(&mut transaction, &scope, &operation_id).unwrap().is_some());
+        assert!(store
+            .sync_operation_phase(&mut transaction, &scope, &operation_id)
+            .unwrap()
+            .is_some());
         transaction.commit().unwrap();
 
         drop(store);
