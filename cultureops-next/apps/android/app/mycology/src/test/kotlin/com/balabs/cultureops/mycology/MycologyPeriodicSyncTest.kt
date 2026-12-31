@@ -11,18 +11,21 @@ class MycologyPeriodicSyncTest {
             MycologyPeriodicDisposition.RETRY,
             periodicDisposition(MycologySyncResult.Failure(IllegalStateException("temporary"))),
         )
-        assertEquals(
-            MycologyPeriodicDisposition.RETRY,
-            periodicDisposition(MycologySyncResult.Rejected("sync_worker_failed")),
-        )
-        assertEquals(
-            MycologyPeriodicDisposition.RETRY,
-            periodicDisposition(MycologySyncResult.Rejected("authentication_unavailable")),
-        )
-        assertEquals(
-            MycologyPeriodicDisposition.RETRY,
-            periodicDisposition(MycologySyncResult.Rejected("local_storage_unavailable")),
-        )
+        listOf(
+            "sync_worker_failed",
+            "authentication_unavailable",
+            "local_storage_unavailable",
+            "secure_random_unavailable",
+            "secure_random_encoding_failed",
+            "invalid_delivery_owner_token",
+            "session_validation_failed",
+        ).forEach { code ->
+            assertEquals(
+                "$code must be retried",
+                MycologyPeriodicDisposition.RETRY,
+                periodicDisposition(MycologySyncResult.Rejected(code)),
+            )
+        }
     }
 
     @Test
@@ -31,14 +34,13 @@ class MycologyPeriodicSyncTest {
             MycologyPeriodicDisposition.COMPLETE,
             periodicDisposition(MycologySyncResult.Completed("synced")),
         )
-        assertEquals(
-            MycologyPeriodicDisposition.COMPLETE,
-            periodicDisposition(MycologySyncResult.Rejected("permanent_rejection")),
-        )
-        assertEquals(
-            MycologyPeriodicDisposition.COMPLETE,
-            periodicDisposition(MycologySyncResult.Rejected("invalid_configuration")),
-        )
+        listOf("permanent_rejection", "invalid_configuration", "invalid_rpc_configuration").forEach { code ->
+            assertEquals(
+                "$code is a terminal configuration or domain rejection",
+                MycologyPeriodicDisposition.COMPLETE,
+                periodicDisposition(MycologySyncResult.Rejected(code)),
+            )
+        }
         assertEquals(
             MycologyPeriodicDisposition.COMPLETE,
             periodicDisposition(MycologySyncResult.SessionUnavailable),
