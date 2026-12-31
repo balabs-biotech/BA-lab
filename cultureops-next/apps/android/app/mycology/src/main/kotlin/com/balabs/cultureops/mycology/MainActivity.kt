@@ -244,7 +244,8 @@ class MainActivity : ProductShellActivity() {
             "Cultures" -> {
                 container.addView(label("REGISTRE DES CULTURES", 12, accentColor))
                 container.addView(label("Sélectionne un cycle pour consulter son historique et son contexte biologique.", 14, Color.rgb(192, 193, 189)))
-                cycleListView = container
+                cycleListView = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                container.addView(cycleListView)
                 cycleDetailView = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                 container.addView(cycleDetailView)
                 loadCultivationCycles()
