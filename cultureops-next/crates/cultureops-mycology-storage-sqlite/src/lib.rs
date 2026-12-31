@@ -435,6 +435,32 @@ mod sqlite_integration_tests {
     }
 
     #[test]
+    fn list_cultivation_cycles_returns_only_the_current_tenant_cycles() {
+        let path = test_path("list-cycles");
+        let context = test_context();
+        let store = SqliteLocalStore::open(&path).unwrap();
+
+        create_cultivation_cycle(
+            &store, &context, "CYC-LIST-1", "CUL-1", "MAT-1", "EVT-LIST-1", 100,
+        )
+        .unwrap();
+
+        let listed = list_cultivation_cycles_json(&store, &context).unwrap();
+        let payload: Value = serde_json::from_str(&listed).unwrap();
+        assert_eq!(payload.as_array().unwrap().len(), 1);
+        assert_eq!(payload[0]["id"], "CYC-LIST-1");
+        assert_eq!(payload[0]["culture"], "CUL-1");
+        assert_eq!(payload[0]["material"], "MAT-1");
+        assert_eq!(payload[0]["status"], "incubating");
+        assert_eq!(payload[0]["event_count"], 1);
+
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
+    #[test]
     fn create_cultivation_cycle_commits_register_and_outbox_together() {
         let path = test_path("create-cycle-command");
         let context = test_context();
