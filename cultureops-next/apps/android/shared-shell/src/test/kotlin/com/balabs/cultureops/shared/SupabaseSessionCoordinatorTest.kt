@@ -213,6 +213,29 @@ class SupabaseSessionCoordinatorTest {
     }
 
     @Test
+    fun validatedRefreshIsPersistedEvenWhenLocalIdentityCacheWriteFails() {
+        val vault = FakeVault("refresh-old")
+        val identities = FakeLocalIdentityStore(
+            LocalOperationIdentity("old-user", "old-org"),
+            failSave = true,
+        )
+        val coordinator = SupabaseSessionCoordinator(
+            vault,
+            FakeAuth(RefreshResult.Success(SessionTokens("access-new", "refresh-rotated"))),
+            FakeValidator(SessionValidation.Valid("new-user", "new-org")),
+            identities,
+        )
+
+        assertEquals(
+            SessionState.Authenticated("new-user", "new-org"),
+            coordinator.restore(),
+        )
+        assertEquals("refresh-rotated", vault.token)
+        assertNull(coordinator.localOperationIdentity())
+        assertEquals("access-new", coordinator.accessTokenForProtectedRequest())
+    }
+
+    @Test
     fun transientIdentityValidationFailureAfterRefreshKeepsRotatedRefreshTokenAndPriorLocalScope() {
         val vault = FakeVault("refresh-old")
         val identities = FakeLocalIdentityStore(LocalOperationIdentity("user-1", "org-1"))
@@ -249,8 +272,14 @@ class SupabaseSessionCoordinatorTest {
         assertNull(coordinator.accessTokenForProtectedRequest())
     }
 
-    private class FakeLocalIdentityStore(var identity: LocalOperationIdentity?) : LocalOperationIdentityStore {
-        override fun save(identity: LocalOperationIdentity) { this.identity = identity }
+    private class FakeLocalIdentityStore(
+        var identity: LocalOperationIdentity?,
+        private val failSave: Boolean = false,
+    ) : LocalOperationIdentityStore {
+        override fun save(identity: LocalOperationIdentity) {
+            if (failSave) error("local identity cache write failed")
+            this.identity = identity
+        }
         override fun restore(): LocalOperationIdentity? = identity
         override fun clear() { identity = null }
     }
