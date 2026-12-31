@@ -7,6 +7,34 @@ internal interface RefreshTokenStore {
     fun clear()
 }
 
+/**
+ * Last server-validated identity used only to partition local data while offline.
+ * It is never a credential and must never authorize a remote operation.
+ */
+internal data class LocalOperationIdentity(
+    val userId: String,
+    val organizationId: String,
+) {
+    init {
+        require(userId.isNotBlank() && userId.length <= MAX_SCOPE_ID_LENGTH) {
+            "local identity user ID is invalid"
+        }
+        require(organizationId.isNotBlank() && organizationId.length <= MAX_SCOPE_ID_LENGTH) {
+            "local identity organization ID is invalid"
+        }
+    }
+
+    private companion object {
+        const val MAX_SCOPE_ID_LENGTH = 256
+    }
+}
+
+internal interface LocalOperationIdentityStore {
+    fun save(identity: LocalOperationIdentity)
+    fun restore(): LocalOperationIdentity?
+    fun clear()
+}
+
 data class SessionTokens(
     val accessToken: String,
     val refreshToken: String,
@@ -42,22 +70,27 @@ sealed interface SessionState {
 /**
  * Coordinates refresh-token rotation and server-side identity validation.
  * The access token is deliberately held only in this object's memory and is never returned
- * as part of SessionState.
+ * as part of SessionState. Cached local identity is a local partition key only.
  */
 internal class SupabaseSessionCoordinator(
     private val refreshTokens: RefreshTokenStore,
     private val refreshClient: SupabaseRefreshClient,
     private val validator: SupabaseSessionValidator,
+    private val localIdentities: LocalOperationIdentityStore,
 ) {
     private var accessToken: String? = null
 
     @Synchronized
     fun restore(): SessionState {
         accessToken = null
-        val storedRefreshToken = refreshTokens.restore() ?: return SessionState.SignedOut
+        val storedRefreshToken = refreshTokens.restore() ?: run {
+            localIdentities.clear()
+            return SessionState.SignedOut
+        }
         return when (val result = refreshClient.refresh(storedRefreshToken)) {
             is RefreshResult.Success -> activate(result.tokens)
             RefreshResult.Rejected -> rejectAndClear()
+            // Keep the last validated local partition, but never retain an access token.
             RefreshResult.NetworkFailure -> SessionState.Offline
         }
     }
@@ -73,6 +106,7 @@ internal class SupabaseSessionCoordinator(
     fun logout(): SessionState {
         accessToken = null
         refreshTokens.clear()
+        localIdentities.clear()
         return SessionState.SignedOut
     }
 
@@ -80,14 +114,28 @@ internal class SupabaseSessionCoordinator(
     @Synchronized
     fun accessTokenForProtectedRequest(): String? = accessToken
 
+    /**
+     * Returns the cached scope for local partitioning. Callers must not use it to authorize
+     * remote requests; those still require a current access token and server-side validation.
+     */
+    @Synchronized
+    fun localOperationIdentity(): LocalOperationIdentity? = localIdentities.restore()
+
     private fun activate(tokens: SessionTokens): SessionState {
         if (tokens.accessToken.isBlank() || tokens.refreshToken.isBlank()) {
             return rejectAndClear()
         }
         return when (val validation = validator.validate(tokens.accessToken)) {
             is SessionValidation.Valid -> {
-                // Persist the rotated refresh token only after server-side identity validation.
-                refreshTokens.save(tokens.refreshToken)
+                val identity = LocalOperationIdentity(validation.userId, validation.organizationId)
+                // Persist the local partition only after the server validates this identity.
+                localIdentities.save(identity)
+                try {
+                    refreshTokens.save(tokens.refreshToken)
+                } catch (error: Exception) {
+                    localIdentities.clear()
+                    throw error
+                }
                 accessToken = tokens.accessToken
                 SessionState.Authenticated(validation.userId, validation.organizationId)
             }
@@ -98,6 +146,7 @@ internal class SupabaseSessionCoordinator(
     private fun rejectAndClear(): SessionState {
         accessToken = null
         refreshTokens.clear()
+        localIdentities.clear()
         return SessionState.ReauthenticationRequired
     }
 }
