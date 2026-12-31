@@ -661,8 +661,7 @@ mod sqlite_integration_tests {
         assert_eq!(listed[0]["event_count"], 3);
 
         let scope = LocalStorageScope::from_context(&context);
-        let operation_id =
-            operation_id_for_event("CYC-HARVEST-1", "EVT-HARVEST-3").unwrap();
+        let operation_id = operation_id_for_event("CYC-HARVEST-1", "EVT-HARVEST-3").unwrap();
         let mut transaction = store.begin_local(&scope).unwrap();
         assert!(store
             .sync_operation_phase(&mut transaction, &scope, &operation_id)
