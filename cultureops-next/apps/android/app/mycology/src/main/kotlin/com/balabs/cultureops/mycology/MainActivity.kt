@@ -239,6 +239,97 @@ class MainActivity : ProductShellActivity() {
         return true
     }
 
+    override fun renderProductSection(container: LinearLayout, section: ProductSection): Boolean {
+        when (section.title) {
+            "Cultures" -> {
+                container.addView(label("REGISTRE DES CULTURES", 12, accentColor))
+                container.addView(label("Sélectionne un cycle pour consulter son historique et son contexte biologique.", 14, Color.rgb(192, 193, 189)))
+                cycleListView = container
+                cycleDetailView = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                container.addView(cycleDetailView)
+                loadCultivationCycles()
+                return true
+            }
+            "Récoltes" -> {
+                container.addView(label("HISTORIQUE DES RÉCOLTES", 12, accentColor))
+                container.addView(label("Tous les flushs enregistrés, rattachés à leur cycle et classés par date.", 14, Color.rgb(192, 193, 189)))
+                loadHarvestHistory(container)
+                return true
+            }
+            else -> return false
+        }
+    }
+
+    private fun loadHarvestHistory(target: LinearLayout) {
+        target.addView(label("Lecture du registre local…", 13, Color.rgb(192, 193, 189)))
+        val sessions = syncComponents?.sessions
+        if (sessions == null) {
+            target.removeAllViews()
+            target.addView(label("Stockage local indisponible : configuration Supabase absente.", 13, Color.rgb(192, 193, 189)))
+            return
+        }
+        AndroidMycologySessionPort(sessions).localOperationIdentity { identity ->
+            if (identity == null) {
+                runOnUiThread {
+                    target.removeAllViews()
+                    target.addView(label("Aucune identité locale validée. Reconnecte-toi pour ouvrir cet espace.", 13, Color.rgb(192, 193, 189)))
+                }
+                return@localOperationIdentity
+            }
+            worker.execute {
+                val raw = try {
+                    MycologyNativeBridge.nativeListCultivationCycles(
+                        getDatabasePath(localDatabaseFileName).absolutePath,
+                        identity.userId,
+                        identity.organizationId,
+                        UUID.randomUUID().toString(),
+                    )
+                } catch (_: Exception) {
+                    null
+                }
+                val payload = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
+                val cycles = payload?.optJSONArray("cycles")
+                val records = mutableListOf<MycologyHarvestRecord>()
+                if (payload?.optBoolean("ok") == true && cycles != null) {
+                    for (cycleIndex in 0 until cycles.length()) {
+                        val cycle = cycles.optJSONObject(cycleIndex) ?: continue
+                        val cycleId = cycle.optString("id").trim()
+                        if (cycleId.isBlank()) continue
+                        val events = cycle.optJSONArray("events") ?: continue
+                        for (eventIndex in 0 until events.length()) {
+                            val event = events.optJSONObject(eventIndex) ?: continue
+                            val kind = event.optJSONObject("kind") ?: continue
+                            if (kind.optString("type") != "harvest") continue
+                            records.add(
+                                MycologyHarvestRecord(
+                                    cycleId = cycleId,
+                                    flushNumber = kind.optInt("flush"),
+                                    freshWeightGrams = kind.optDouble("weight_g"),
+                                    occurredAtEpochSeconds = event.optLong("occurred_at"),
+                                ),
+                            )
+                        }
+                    }
+                }
+                runOnUiThread {
+                    target.removeAllViews()
+                    if (payload?.optBoolean("ok") != true || cycles == null) {
+                        target.addView(label("Impossible de lire le registre local des cultures.", 13, Color.rgb(192, 193, 189)))
+                        return@runOnUiThread
+                    }
+                    val totalWeight = records.sumOf { it.freshWeightGrams }
+                    target.addView(label("FLUSHS ENREGISTRÉS · ${records.size}", 12, accentColor))
+                    if (records.isNotEmpty()) {
+                        target.addView(label("Poids frais cumulé · ${"%.1f".format(java.util.Locale.ROOT, totalWeight)} g", 16, Color.rgb(238, 233, 223)))
+                    }
+                    MycologyHarvestFormatter.format(records).forEach { line ->
+                        target.addView(label(line, 14, Color.rgb(192, 193, 189)))
+                    }
+                }
+            }
+        }
+    }
+
     private fun operationField(fieldHint: String) = EditText(this).apply {
         hint = fieldHint
         inputType = InputType.TYPE_CLASS_TEXT
