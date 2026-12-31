@@ -20,6 +20,9 @@ import java.util.concurrent.atomic.AtomicReference
 private const val UNIQUE_WORK_NAME = "balabs.mycology.periodic-sync"
 private const val RESULT_TIMEOUT_SECONDS = 45L
 
+internal fun mycologyPeriodicWorkPolicy(): ExistingPeriodicWorkPolicy =
+    ExistingPeriodicWorkPolicy.UPDATE
+
 /** Installs one OS-managed sync job; Android enforces the 15-minute periodic minimum. */
 object MycologyPeriodicSyncScheduler {
     fun ensureScheduled(context: Context, projectUrl: String, publishableKey: String) {
@@ -41,7 +44,7 @@ object MycologyPeriodicSyncScheduler {
 
         WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
             UNIQUE_WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
+            mycologyPeriodicWorkPolicy(),
             request,
         )
     }
