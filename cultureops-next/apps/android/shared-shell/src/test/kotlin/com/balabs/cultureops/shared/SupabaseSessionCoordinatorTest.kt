@@ -47,6 +47,7 @@ class SupabaseSessionCoordinatorTest {
             vault,
             FakeAuth(RefreshResult.Rejected),
             FakeValidator(),
+            FakeLocalIdentityStore(null),
         )
 
         assertEquals(SessionState.ReauthenticationRequired, coordinator.restore())
