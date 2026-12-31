@@ -616,10 +616,12 @@ class MainActivity : ProductShellActivity() {
             showStatus("Stockage local indisponible : configuration de l’application absente.")
             return
         }
-        cycleListView?.text = "Lecture des cycles locaux…"
+        cycleListView?.removeAllViews()
+        cycleListView?.addView(label("Lecture des cycles locaux…", 13, Color.rgb(192, 193, 189)))
         AndroidMycologySessionPort(sessions).localOperationIdentity { identity ->
             if (identity == null) {
-                cycleListView?.text = "Aucune identité locale validée. Reconnecte-toi pour ouvrir cet espace."
+                cycleListView?.removeAllViews()
+                cycleListView?.addView(label("Aucune identité locale validée. Reconnecte-toi pour ouvrir cet espace.", 13, Color.rgb(192, 193, 189)))
                 return@localOperationIdentity
             }
             val requestId = UUID.randomUUID().toString()
@@ -638,12 +640,14 @@ class MainActivity : ProductShellActivity() {
                     val payload = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
                     val cycles = payload?.optJSONArray("cycles")
                     if (payload?.optBoolean("ok") != true || cycles == null) {
-                        cycleListView?.text = when (payload?.optString("error")) {
+                        cycleListView?.removeAllViews()
+                        val message = when (payload?.optString("error")) {
                             "local_identity_unavailable" -> "Identité locale indisponible."
                             "invalid_local_identity" -> "Identité locale invalide. Reconnecte-toi."
                             "local_storage_unavailable" -> "Base Myco locale indisponible."
                             else -> "Impossible de lire les cycles locaux."
                         }
+                        cycleListView?.addView(label(message, 13, Color.rgb(192, 193, 189)))
                         return@runOnUiThread
                     }
                     cycleListView?.removeAllViews()
