@@ -2,44 +2,21 @@ package com.balabs.cultureops.shared
 
 import android.content.Context
 import android.util.Base64
-import org.json.JSONObject
 
 /**
- * Persists the last server-validated local partition separately from credentials.
- * The identity is encrypted with a dedicated Android Keystore key and is not a credential.
+ * Android implementation of the encrypted local identity store. The AES key never leaves
+ * Android Keystore; only the encrypted identity record and GCM IV are persisted.
  */
 internal class AndroidKeystoreLocalOperationIdentityVault(context: Context) :
     LocalOperationIdentityStore {
-    private val cipher = KeystoreAesGcmRefreshTokenCipher(IDENTITY_KEY_ALIAS)
-    private val records = SharedPreferencesLocalIdentityRecordStore(context.applicationContext)
+    private val delegate = EncryptedLocalOperationIdentityVault(
+        cipher = KeystoreAesGcmRefreshTokenCipher(IDENTITY_KEY_ALIAS),
+        records = SharedPreferencesLocalIdentityRecordStore(context.applicationContext),
+    )
 
-    @Synchronized
-    override fun save(identity: LocalOperationIdentity) {
-        val payload = JSONObject()
-            .put("user_id", identity.userId)
-            .put("organization_id", identity.organizationId)
-            .toString()
-        records.write(cipher.encrypt(payload))
-    }
-
-    @Synchronized
-    override fun restore(): LocalOperationIdentity? {
-        val record = records.read() ?: return null
-        return try {
-            val payload = JSONObject(cipher.decrypt(record))
-            LocalOperationIdentity(
-                userId = payload.getString("user_id"),
-                organizationId = payload.getString("organization_id"),
-            )
-        } catch (_: Exception) {
-            // Corrupt, tampered, or obsolete scope must never be used for local partitioning.
-            records.delete()
-            null
-        }
-    }
-
-    @Synchronized
-    override fun clear() = records.delete()
+    override fun save(identity: LocalOperationIdentity) = delegate.save(identity)
+    override fun restore(): LocalOperationIdentity? = delegate.restore()
+    override fun clear() = delegate.clear()
 
     private companion object {
         const val IDENTITY_KEY_ALIAS = "cultureops.local-identity.aes-gcm"
