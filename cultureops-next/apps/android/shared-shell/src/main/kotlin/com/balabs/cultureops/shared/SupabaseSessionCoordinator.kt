@@ -53,6 +53,7 @@ internal interface SupabaseRefreshClient {
 internal sealed interface SessionValidation {
     data class Valid(val userId: String, val organizationId: String) : SessionValidation
     data object Rejected : SessionValidation
+    data object Unavailable : SessionValidation
 }
 
 internal interface SupabaseSessionValidator {
@@ -90,7 +91,7 @@ internal class SupabaseSessionCoordinator(
             return SessionState.SignedOut
         }
         return when (val result = refreshClient.refresh(storedRefreshToken)) {
-            is RefreshResult.Success -> activate(result.tokens)
+            is RefreshResult.Success -> activate(result.tokens, preserveLocalIdentityOnUnavailable = true)
             RefreshResult.Rejected -> rejectAndClear()
             // Keep the last validated local partition, but never retain an access token.
             RefreshResult.NetworkFailure -> {
@@ -105,7 +106,7 @@ internal class SupabaseSessionCoordinator(
     fun establish(tokens: SessionTokens): SessionState {
         accessToken = null
         localIdentityAvailable = false
-        return activate(tokens)
+        return activate(tokens, preserveLocalIdentityOnUnavailable = false)
     }
 
     @Synchronized
@@ -129,7 +130,10 @@ internal class SupabaseSessionCoordinator(
     fun localOperationIdentity(): LocalOperationIdentity? =
         if (localIdentityAvailable) localIdentities.restore() else null
 
-    private fun activate(tokens: SessionTokens): SessionState {
+    private fun activate(
+        tokens: SessionTokens,
+        preserveLocalIdentityOnUnavailable: Boolean,
+    ): SessionState {
         if (tokens.accessToken.isBlank() || tokens.refreshToken.isBlank()) {
             return rejectAndClear()
         }
@@ -149,6 +153,19 @@ internal class SupabaseSessionCoordinator(
                 SessionState.Authenticated(validation.userId, validation.organizationId)
             }
             SessionValidation.Rejected -> rejectAndClear()
+            SessionValidation.Unavailable -> {
+                // Refresh-token rotation may already have happened. Persist the new token,
+                // but do not activate network access without validated organization scope.
+                refreshTokens.save(tokens.refreshToken)
+                accessToken = null
+                if (preserveLocalIdentityOnUnavailable) {
+                    localIdentityAvailable = localIdentities.restore() != null
+                } else {
+                    localIdentities.clear()
+                    localIdentityAvailable = false
+                }
+                SessionState.Offline
+            }
         }
     }
 
