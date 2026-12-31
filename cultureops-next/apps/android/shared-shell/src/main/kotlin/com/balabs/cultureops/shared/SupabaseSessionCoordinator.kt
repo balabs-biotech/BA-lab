@@ -79,10 +79,12 @@ internal class SupabaseSessionCoordinator(
     private val localIdentities: LocalOperationIdentityStore,
 ) {
     private var accessToken: String? = null
+    private var localIdentityAvailable = false
 
     @Synchronized
     fun restore(): SessionState {
         accessToken = null
+        localIdentityAvailable = false
         val storedRefreshToken = refreshTokens.restore() ?: run {
             localIdentities.clear()
             return SessionState.SignedOut
@@ -91,7 +93,10 @@ internal class SupabaseSessionCoordinator(
             is RefreshResult.Success -> activate(result.tokens)
             RefreshResult.Rejected -> rejectAndClear()
             // Keep the last validated local partition, but never retain an access token.
-            RefreshResult.NetworkFailure -> SessionState.Offline
+            RefreshResult.NetworkFailure -> {
+                localIdentityAvailable = localIdentities.restore() != null
+                SessionState.Offline
+            }
         }
     }
 
@@ -105,6 +110,7 @@ internal class SupabaseSessionCoordinator(
     @Synchronized
     fun logout(): SessionState {
         accessToken = null
+        localIdentityAvailable = false
         refreshTokens.clear()
         localIdentities.clear()
         return SessionState.SignedOut
@@ -119,7 +125,8 @@ internal class SupabaseSessionCoordinator(
      * remote requests; those still require a current access token and server-side validation.
      */
     @Synchronized
-    fun localOperationIdentity(): LocalOperationIdentity? = localIdentities.restore()
+    fun localOperationIdentity(): LocalOperationIdentity? =
+        if (localIdentityAvailable) localIdentities.restore() else null
 
     private fun activate(tokens: SessionTokens): SessionState {
         if (tokens.accessToken.isBlank() || tokens.refreshToken.isBlank()) {
@@ -137,6 +144,7 @@ internal class SupabaseSessionCoordinator(
                     throw error
                 }
                 accessToken = tokens.accessToken
+                localIdentityAvailable = true
                 SessionState.Authenticated(validation.userId, validation.organizationId)
             }
             SessionValidation.Rejected -> rejectAndClear()
