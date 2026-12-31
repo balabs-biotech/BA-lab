@@ -85,6 +85,114 @@ class SupabaseSessionCoordinatorTest {
         assertNull(coordinator.accessTokenForProtectedRequest())
     }
 
+
+    @Test
+    fun offlineRestoreRetainsLastServerValidatedIdentityForLocalPartitioningOnly() {
+        val identities = FakeLocalIdentityStore(LocalOperationIdentity("user-1", "org-1"))
+        val coordinator = SupabaseSessionCoordinator(
+            FakeVault("refresh-stored"),
+            FakeAuth(RefreshResult.NetworkFailure),
+            FakeValidator(),
+            identities,
+        )
+
+        assertEquals(SessionState.Offline, coordinator.restore())
+        assertEquals(LocalOperationIdentity("user-1", "org-1"), coordinator.localOperationIdentity())
+        assertNull(coordinator.accessTokenForProtectedRequest())
+    }
+
+    @Test
+    fun offlineRestoreWithoutCachedIdentityDoesNotInventLocalScope() {
+        val coordinator = SupabaseSessionCoordinator(
+            FakeVault("refresh-stored"),
+            FakeAuth(RefreshResult.NetworkFailure),
+            FakeValidator(),
+            FakeLocalIdentityStore(null),
+        )
+
+        assertEquals(SessionState.Offline, coordinator.restore())
+        assertNull(coordinator.localOperationIdentity())
+        assertNull(coordinator.accessTokenForProtectedRequest())
+    }
+
+    @Test
+    fun logoutClearsCachedLocalIdentity() {
+        val identities = FakeLocalIdentityStore(LocalOperationIdentity("user-1", "org-1"))
+        val coordinator = SupabaseSessionCoordinator(
+            FakeVault("refresh-stored"),
+            FakeAuth(),
+            FakeValidator(),
+            identities,
+        )
+
+        assertEquals(SessionState.SignedOut, coordinator.logout())
+        assertNull(coordinator.localOperationIdentity())
+    }
+
+    @Test
+    fun rejectedRefreshClearsCachedLocalIdentity() {
+        val identities = FakeLocalIdentityStore(LocalOperationIdentity("user-1", "org-1"))
+        val coordinator = SupabaseSessionCoordinator(
+            FakeVault("refresh-revoked"),
+            FakeAuth(RefreshResult.Rejected),
+            FakeValidator(),
+            identities,
+        )
+
+        assertEquals(SessionState.ReauthenticationRequired, coordinator.restore())
+        assertNull(coordinator.localOperationIdentity())
+    }
+
+    @Test
+    fun newlyValidatedIdentityReplacesPreviousLocalPartition() {
+        val identities = FakeLocalIdentityStore(LocalOperationIdentity("old-user", "old-org"))
+        val coordinator = SupabaseSessionCoordinator(
+            FakeVault(null),
+            FakeAuth(),
+            FakeValidator(SessionValidation.Valid("new-user", "new-org")),
+            identities,
+        )
+
+        assertEquals(
+            SessionState.Authenticated("new-user", "new-org"),
+            coordinator.establish(SessionTokens("access", "refresh")),
+        )
+        assertEquals(LocalOperationIdentity("new-user", "new-org"), coordinator.localOperationIdentity())
+    }
+
+    @Test
+    fun failedIdentityValidationClearsCachedLocalIdentity() {
+        val identities = FakeLocalIdentityStore(LocalOperationIdentity("old-user", "old-org"))
+        val coordinator = SupabaseSessionCoordinator(
+            FakeVault(null),
+            FakeAuth(),
+            FakeValidator(SessionValidation.Rejected),
+            identities,
+        )
+
+        assertEquals(
+            SessionState.ReauthenticationRequired,
+            coordinator.establish(SessionTokens("access", "refresh")),
+        )
+        assertNull(coordinator.localOperationIdentity())
+    }
+
+    @Test
+    fun localIdentityIsValidatedAndRejectsBlankOrOversizedScope() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            LocalOperationIdentity("", "org-1")
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            LocalOperationIdentity("user-1", " ".repeat(257))
+        }
+    }
+
+    private class FakeLocalIdentityStore(var identity: LocalOperationIdentity?) : LocalOperationIdentityStore {
+        override fun save(identity: LocalOperationIdentity) { this.identity = identity }
+        override fun restore(): LocalOperationIdentity? = identity
+        override fun clear() { identity = null }
+    }
+
     private class FakeVault(var token: String?) : RefreshTokenStore {
         override fun save(refreshToken: String) { token = refreshToken }
         override fun restore(): String? = token
