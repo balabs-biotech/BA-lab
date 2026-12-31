@@ -48,6 +48,47 @@ pub fn create_cultivation_cycle(
     transaction.commit()
 }
 
+/// Reads the current tenant's cultivation cycles for the Mycology UI.
+///
+/// The returned JSON is a read model only; event history remains append-only
+/// and all tenant scoping is derived from the validated application context.
+pub fn list_cultivation_cycles_json(
+    store: &SqliteLocalStore,
+    context: &ApplicationContext,
+) -> Result<String, SqliteStorageError> {
+    use cultureops_core::ApplicationTransaction;
+
+    let scope = LocalStorageScope::from_context(context);
+    let adapter = MycologySqliteStore::new(store);
+    let mut transaction = store.begin_local(&scope)?;
+    let register = adapter.load_cultivation_register(&mut transaction, context)?;
+    let rows: Vec<Value> = register
+        .cycles()
+        .iter()
+        .map(|cycle| {
+            let status = match cycle.status() {
+                cultureops_mycology::CultivationCycleStatus::Incubating => "incubating",
+                cultureops_mycology::CultivationCycleStatus::Fruiting => "fruiting",
+                cultureops_mycology::CultivationCycleStatus::Quarantined => "quarantined",
+                cultureops_mycology::CultivationCycleStatus::Closed => "closed",
+                cultureops_mycology::CultivationCycleStatus::Aborted => "aborted",
+            };
+            json!({
+                "id": cycle.id().as_str(),
+                "culture": cycle.inoculum_culture_id().as_str(),
+                "material": cycle.substrate_material().as_str(),
+                "status": status,
+                "event_count": cycle.events().len(),
+                "last_event_at": cycle.events().last().map(|event| event.occurred_at()),
+                "last_flush": cycle.last_flush_number(),
+            })
+        })
+        .collect();
+    let payload = serde_json::to_string(&rows).map_err(|_| invalid())?;
+    transaction.commit()?;
+    Ok(payload)
+}
+
 const RECORD_TYPE: &str = "mycology.cultivation-register.v1";
 const RECORD_ID: &str = "current";
 
