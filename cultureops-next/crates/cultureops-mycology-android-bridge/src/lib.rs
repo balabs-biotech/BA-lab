@@ -277,29 +277,47 @@ pub extern "system" fn Java_com_balabs_cultureops_mycology_MycologyNativeBridge_
     event_id: jni::objects::JString<'_>,
     occurred_at: jni::sys::jlong,
 ) -> jni::sys::jstring {
-    let values = (
-        env.get_string(&database_path),
-        env.get_string(&user_id),
-        env.get_string(&organization_id),
-        env.get_string(&request_id),
-        env.get_string(&cycle_id),
-        env.get_string(&culture_id),
-        env.get_string(&material_reference),
-        env.get_string(&event_id),
-    );
-    let (Ok(database_path), Ok(user_id), Ok(organization_id), Ok(request_id),
-        Ok(cycle_id), Ok(culture_id), Ok(material_reference), Ok(event_id)) = values else {
+    let Ok(database_path) = env.get_string(&database_path) else {
         return std::ptr::null_mut();
     };
+    let database_path: String = database_path.into();
+    let Ok(user_id) = env.get_string(&user_id) else {
+        return std::ptr::null_mut();
+    };
+    let user_id: String = user_id.into();
+    let Ok(organization_id) = env.get_string(&organization_id) else {
+        return std::ptr::null_mut();
+    };
+    let organization_id: String = organization_id.into();
+    let Ok(request_id) = env.get_string(&request_id) else {
+        return std::ptr::null_mut();
+    };
+    let request_id: String = request_id.into();
+    let Ok(cycle_id) = env.get_string(&cycle_id) else {
+        return std::ptr::null_mut();
+    };
+    let cycle_id: String = cycle_id.into();
+    let Ok(culture_id) = env.get_string(&culture_id) else {
+        return std::ptr::null_mut();
+    };
+    let culture_id: String = culture_id.into();
+    let Ok(material_reference) = env.get_string(&material_reference) else {
+        return std::ptr::null_mut();
+    };
+    let material_reference: String = material_reference.into();
+    let Ok(event_id) = env.get_string(&event_id) else {
+        return std::ptr::null_mut();
+    };
+    let event_id: String = event_id.into();
     let result = create_mycology_cycle_json(
-        &database_path.into(),
-        &user_id.into(),
-        &organization_id.into(),
-        &request_id.into(),
-        &cycle_id.into(),
-        &culture_id.into(),
-        &material_reference.into(),
-        &event_id.into(),
+        &database_path,
+        &user_id,
+        &organization_id,
+        &request_id,
+        &cycle_id,
+        &culture_id,
+        &material_reference,
+        &event_id,
         occurred_at as i64,
     );
     match env.new_string(result) {
