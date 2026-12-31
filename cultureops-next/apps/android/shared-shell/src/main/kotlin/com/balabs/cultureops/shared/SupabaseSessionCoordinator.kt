@@ -174,21 +174,19 @@ internal class SupabaseSessionCoordinator(
         clearPersistedSession()
         return SessionState.ReauthenticationRequired
     }
-}
-
-
-/** Attempts to clear both records even if one backing-store write fails. */
-private fun SupabaseSessionCoordinator.clearPersistedSession() {
-    var failure: Exception? = null
-    try {
-        clearRefreshToken()
-    } catch (error: Exception) {
-        failure = error
+    /** Attempts to clear both records even if one backing-store write fails. */
+    private fun clearPersistedSession() {
+        var failure: Exception? = null
+        try {
+            refreshTokens.clear()
+        } catch (error: Exception) {
+            failure = error
+        }
+        try {
+            localIdentities.clear()
+        } catch (error: Exception) {
+            if (failure == null) failure = error
+        }
+        failure?.let { throw it }
     }
-    try {
-        clearLocalIdentity()
-    } catch (error: Exception) {
-        if (failure == null) failure = error
-    }
-    failure?.let { throw it }
 }
