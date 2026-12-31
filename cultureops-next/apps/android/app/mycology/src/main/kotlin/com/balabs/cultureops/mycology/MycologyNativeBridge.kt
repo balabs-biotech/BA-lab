@@ -9,6 +9,18 @@ internal object MycologyNativeBridge {
         System.loadLibrary("cultureops_mycology_bridge")
     }
 
+    external fun nativeCreateCultivationCycle(
+        databasePath: String,
+        userId: String,
+        organizationId: String,
+        requestId: String,
+        cycleId: String,
+        cultureId: String,
+        materialReference: String,
+        eventId: String,
+        occurredAt: Long,
+    ): String?
+
     external fun nativeRunMycologySyncOnce(
         databasePath: String,
         projectUrl: String,
