@@ -209,3 +209,47 @@ The extraction is compiling and its current tests pass, but the following storag
 5. Verify the same transaction is used by register persistence and outbox enqueue in an integration-level test.
 
 The shared outbox's claim/ack/retry/conflict durability remains the responsibility of `cultureops-storage-sqlite`; do not duplicate its state machine in the Mycology crate. GreenTech remains outside the refactor scope.
+
+
+## Current implementation and validation status — 2026-12-31 (commit `a717919bcd1378c9279dd366e7dd6dee4a9510c4`)
+
+This section supersedes earlier pending-validation statements in the historical notes above.
+
+### Completed Mycology storage and Android boundaries
+
+- Mycology owns its SQLite cultivation-register adapter in `cultureops-mycology-storage-sqlite`; the generic SQLite crate no longer imports the Mycology domain or contains the Mycology cultivation adapter.
+- The product-owned adapter uses the caller's existing `SqliteTransaction` and the shared durable outbox. Register writes and event enqueue remain atomic; it does not open a second connection.
+- Integration tests cover scope rejection, append-only event history, stable/collision-safe event operation IDs, close/reopen durability, and a forced mid-batch outbox enqueue failure that proves rollback of earlier register/outbox writes.
+- Mycology owns its Android sync runner, session port adapter, factory, JNI declaration, and dedicated Rust Android bridge. The Mycology JNI library is built and packaged by the Mycology Android module; the shared shell retains only neutral authentication/session and product-shell capabilities.
+- The native bridge uses 32 bytes from the operating-system secure random source for delivery-owner tokens and fails closed if secure entropy cannot be obtained. It does not fall back to predictable process/time identifiers.
+- Periodic sync classifies transient native/auth/storage/session-validation failures for WorkManager retry, while permanent configuration/domain rejections complete without an endless retry loop.
+- Shared sync lifecycle remains a single infrastructure implementation; Mycology does not duplicate the outbox state machine.
+
+### Sync recovery guarantees reviewed
+
+The shared runtime and core queue contract were inspected for process interruption and ambiguous storage commits:
+
+- A delivery claim is persisted in its own transaction before transport is called.
+- A live persisted lease blocks dispatch. An expired lease returns the operation through the normal FIFO scheduler, which still honors retry backoff and server retry deadlines.
+- Recovery after an ambiguous claim commit reloads the exact scoped pending entry in a fresh transaction. It waits for a live lease, reevaluates only after expiry, and pauses when the row or attempt metadata is inconsistent.
+- Recovery after an ambiguous acknowledgement commit reloads the durable phase. Only an acknowledged row is treated as complete locally; pending rows re-enter normal scheduling; missing, rejected, or conflicted rows pause for reconciliation.
+- Ambiguous retry persistence is checked against the exact operation and durable retry deadline before the scheduler proceeds.
+- Server idempotency remains essential: a client cannot guarantee that an HTTP request was physically delivered exactly once after a process crash or lost response. The guarantee is that the same operation ID and payload digest are retried safely and the server prevents duplicate application; a local lease prevents concurrent normal dispatch while it remains live.
+
+### Latest CI evidence
+
+For commit `a717919bcd1378c9279dd366e7dd6dee4a9510c4`, all four workflows completed successfully:
+
+- CI run `52868178080`: all 17 jobs passed, including Rust stable, Rust 1.88, Mycology Android native build and JVM tests, GreenTech Android regression, authenticated E2E, browser smoke/regression, Supabase migration/replay, firmware, and repository checks.
+- Modern Web Guidance Scan run `52868178087`: passed.
+- CultureOps Rust Autoformat run `52868178153`: passed.
+- GreenTech Android run `52868178092`: passed.
+
+This is automated CI evidence only. It does not establish physical-device acceptance, production Supabase deployment, Play Store release, or production deployment. PR #519 remains a draft, open, and unmerged. PR #517 remains a separate dependency. No merge or deployment was performed.
+
+### Remaining work
+
+1. Complete real-device Android verification for Myco: sign-in/session restoration, offline data entry, process death during a pending lease, scheduled retry, and conflict visibility/resolution.
+2. Review the UX and user workflows for Myco on the now-separated runtime, then implement its remaining screens and operational paths.
+3. Build Labo as an independent application boundary after Myco's workflow is stable; do not introduce Myco or GreenTech business dependencies.
+4. Keep GreenTech untouched. Any shared environmental-data service work must remain a separate, backward-compatible track.
