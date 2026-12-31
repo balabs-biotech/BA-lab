@@ -253,3 +253,27 @@ This is automated CI evidence only. It does not establish physical-device accept
 2. Review the UX and user workflows for Myco on the now-separated runtime, then implement its remaining screens and operational paths.
 3. Build Labo as an independent application boundary after Myco's workflow is stable; do not introduce Myco or GreenTech business dependencies.
 4. Keep GreenTech untouched. Any shared environmental-data service work must remain a separate, backward-compatible track.
+
+
+## Offline local-workflow blocker discovered — 2026-12-31
+
+The next UI audit exposed a prerequisite that must be solved before Mycology can be described as fully offline-capable:
+
+- `SupabaseSessionCoordinator.restore()` clears the in-memory access token before attempting refresh.
+- If refresh fails because the device is offline, it returns the singleton `SessionState.Offline`; it does not retain or expose the last server-validated user/organization identity.
+- `SupabaseSessionOperationRunner.executeAuthenticated()` consequently returns `SessionUnavailable` because no access token is available.
+- The Android refresh-token vault currently persists only the encrypted refresh token, not the last validated local scope.
+- Mycology's cultivation persistence requires an `ApplicationContext` (user + organization + request ID) for every scoped transaction. The Android UI currently has no safe way to reconstruct that context after a process restart while offline.
+
+Therefore the current implementation proves durable local storage and sync recovery, but it does **not yet prove offline-first data entry after an offline restart**. The UI's statement that local operations remain accessible while offline is ahead of the implemented session/context contract.
+
+### Required next implementation
+
+1. Add a separately typed, encrypted cache of the last server-validated user and organization identity to the Android session vault. Do not persist access tokens.
+2. Preserve that cached identity on a transient refresh network failure, but clear it on explicit logout, rejected/revoked refresh, corrupt vault state, or a newly validated identity that replaces it.
+3. Expose a product-owned local-operation context to Mycology without exposing the refresh token or granting network authorization. A cached identity is only a local partition key; every sync RPC must still authenticate and revalidate organization membership server-side.
+4. Keep network-protected operations unavailable while offline. Do not let the cached identity authorize remote reads/writes or bypass server-side membership/role checks.
+5. Add tests for offline restore with a cached identity, no cached identity, logout clearing it, revoked refresh clearing it, identity replacement, and tampered/corrupt encrypted context.
+6. Only then connect the Mycology cycle UI to local commands and verify process-restart/offline-entry behavior.
+
+This work should be implemented and tested before adding more forms to the Mycology UI. It is a shared session-infrastructure prerequisite, not a reason to merge the Mycology and Laboratory business runtimes.
