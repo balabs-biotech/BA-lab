@@ -15,8 +15,8 @@ class MycologyHarvestFormatterTest {
 
         assertEquals(
             listOf(
-                "cycle-a · Flush 1 · 120.0 g · 1970-01-01 00:01",
-                "cycle-b · Flush 2 · 95.0 g · 1970-01-01 00:03",
+                "cycle-a · Flush 1 · 120.0 g · 1970-01-01 00:01 UTC",
+                "cycle-b · Flush 2 · 95.0 g · 1970-01-01 00:03 UTC",
             ),
             result,
         )
