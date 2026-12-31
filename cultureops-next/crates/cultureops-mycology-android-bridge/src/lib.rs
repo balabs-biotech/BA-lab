@@ -211,6 +211,24 @@ mod tests {
     use super::{run_mycology_sync_once_json, secure_delivery_owner_token};
 
     #[test]
+    fn local_cycle_creation_requires_a_cached_partition_identity() {
+        let result = super::create_mycology_cycle_json(
+            "/tmp/mycology-bridge-test.sqlite",
+            "",
+            "org-1",
+            "req-1",
+            "cycle-1",
+            "culture-1",
+            "material-1",
+            "event-1",
+            100,
+        );
+        let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
+        assert_eq!(payload["ok"], false);
+        assert_eq!(payload["error"], "local_identity_unavailable");
+    }
+
+    #[test]
     fn rejects_missing_token_before_storage_or_network() {
         let result =
             run_mycology_sync_once_json("", "https://project.supabase.co", "publishable-key", "");
@@ -239,6 +257,54 @@ mod tests {
         assert_eq!(first.as_str().len(), 64);
         assert!(first.as_str().bytes().all(|byte| byte.is_ascii_hexdigit()));
         assert_ne!(first.as_str(), second.as_str());
+    }
+}
+
+/// JNI entry point for local cultivation creation. Identity arguments are
+/// restricted to the local SQLite partition and are never sent over the network.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_balabs_cultureops_mycology_MycologyNativeBridge_nativeCreateCultivationCycle(
+    mut env: jni::JNIEnv<'_>,
+    _this: jni::objects::JObject<'_>,
+    database_path: jni::objects::JString<'_>,
+    user_id: jni::objects::JString<'_>,
+    organization_id: jni::objects::JString<'_>,
+    request_id: jni::objects::JString<'_>,
+    cycle_id: jni::objects::JString<'_>,
+    culture_id: jni::objects::JString<'_>,
+    material_reference: jni::objects::JString<'_>,
+    event_id: jni::objects::JString<'_>,
+    occurred_at: jni::sys::jlong,
+) -> jni::sys::jstring {
+    let values = (
+        env.get_string(&database_path),
+        env.get_string(&user_id),
+        env.get_string(&organization_id),
+        env.get_string(&request_id),
+        env.get_string(&cycle_id),
+        env.get_string(&culture_id),
+        env.get_string(&material_reference),
+        env.get_string(&event_id),
+    );
+    let (Ok(database_path), Ok(user_id), Ok(organization_id), Ok(request_id),
+        Ok(cycle_id), Ok(culture_id), Ok(material_reference), Ok(event_id)) = values else {
+        return std::ptr::null_mut();
+    };
+    let result = create_mycology_cycle_json(
+        &database_path.into(),
+        &user_id.into(),
+        &organization_id.into(),
+        &request_id.into(),
+        &cycle_id.into(),
+        &culture_id.into(),
+        &material_reference.into(),
+        &event_id.into(),
+        occurred_at as i64,
+    );
+    match env.new_string(result) {
+        Ok(value) => value.into_raw(),
+        Err(_) => std::ptr::null_mut(),
     }
 }
 
