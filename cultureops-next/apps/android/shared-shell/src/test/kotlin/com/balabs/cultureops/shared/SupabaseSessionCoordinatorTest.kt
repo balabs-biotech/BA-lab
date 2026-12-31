@@ -194,6 +194,24 @@ class SupabaseSessionCoordinatorTest {
     }
 
 
+
+    @Test
+    fun logoutClearsLocalIdentityEvenIfRefreshTokenRemovalFails() {
+        val identities = FakeLocalIdentityStore(LocalOperationIdentity("user-1", "org-1"))
+        val coordinator = SupabaseSessionCoordinator(
+            FakeVault("refresh-stored", failClear = true),
+            FakeAuth(),
+            FakeValidator(),
+            identities,
+        )
+
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+            coordinator.logout()
+        }
+        assertNull(identities.identity)
+        assertNull(coordinator.localOperationIdentity())
+    }
+
     @Test
     fun transientIdentityValidationFailureAfterRefreshKeepsRotatedRefreshTokenAndPriorLocalScope() {
         val vault = FakeVault("refresh-old")
@@ -237,10 +255,16 @@ class SupabaseSessionCoordinatorTest {
         override fun clear() { identity = null }
     }
 
-    private class FakeVault(var token: String?) : RefreshTokenStore {
+    private class FakeVault(
+        var token: String?,
+        private val failClear: Boolean = false,
+    ) : RefreshTokenStore {
         override fun save(refreshToken: String) { token = refreshToken }
         override fun restore(): String? = token
-        override fun clear() { token = null }
+        override fun clear() {
+            if (failClear) error("refresh token removal failed")
+            token = null
+        }
     }
 
     private class FakeAuth(
