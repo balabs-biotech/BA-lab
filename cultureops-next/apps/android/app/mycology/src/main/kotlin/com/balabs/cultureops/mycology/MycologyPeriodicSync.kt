@@ -124,8 +124,13 @@ internal fun periodicDisposition(result: MycologySyncResult): MycologyPeriodicDi
     when (result) {
         MycologySyncResult.Offline,
         is MycologySyncResult.Failure -> MycologyPeriodicDisposition.RETRY
+        is MycologySyncResult.Rejected -> when (result.code) {
+            "authentication_unavailable",
+            "local_storage_unavailable",
+            "sync_worker_failed" -> MycologyPeriodicDisposition.RETRY
+            else -> MycologyPeriodicDisposition.COMPLETE
+        }
         is MycologySyncResult.Completed,
-        is MycologySyncResult.Rejected,
         MycologySyncResult.SessionUnavailable,
         MycologySyncResult.ReauthenticationRequired -> MycologyPeriodicDisposition.COMPLETE
     }
