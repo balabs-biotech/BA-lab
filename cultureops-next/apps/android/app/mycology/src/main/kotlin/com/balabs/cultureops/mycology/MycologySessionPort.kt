@@ -1,5 +1,6 @@
 package com.balabs.cultureops.mycology
 
+import com.balabs.cultureops.shared.LocalOperationIdentity
 import com.balabs.cultureops.shared.ProtectedOperationResult
 import com.balabs.cultureops.shared.SessionOperationResult
 import com.balabs.cultureops.shared.SessionState
@@ -12,6 +13,9 @@ internal interface MycologySessionPort {
         callback: (MycologyProtectedResult<MycologySyncResult>) -> Unit,
     )
     fun restore(callback: (MycologySessionRestoreResult) -> Unit)
+
+    /** Last server-validated identity, usable only as a local SQLite partition key. */
+    fun localOperationIdentity(callback: (LocalOperationIdentity?) -> Unit)
 }
 
 internal sealed interface MycologyProtectedResult<out T> {
@@ -61,5 +65,9 @@ internal class AndroidMycologySessionPort(
                 },
             )
         }
+    }
+
+    override fun localOperationIdentity(callback: (LocalOperationIdentity?) -> Unit) {
+        delegate.localOperationIdentity(callback)
     }
 }
