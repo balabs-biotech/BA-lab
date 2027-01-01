@@ -5823,6 +5823,99 @@ mod tests {
     }
 
     #[test]
+    fn sync_operation_phase_reports_durable_states_and_enforces_scope() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("phase-user", "phase-org");
+        let foreign = scope("phase-other-user", "phase-org");
+        let mut transaction = store.begin_local(&partition).unwrap();
+
+        for id in ["phase-pending", "phase-acknowledged", "phase-conflicted"] {
+            store
+                .enqueue(
+                    &mut transaction,
+                    &partition,
+                    sync_operation(id, partition.clone(), id),
+                )
+                .unwrap();
+        }
+        store
+            .acknowledge(
+                &mut transaction,
+                &partition,
+                SyncAcknowledgement::new(
+                    SyncOperationId::parse("phase-acknowledged").unwrap(),
+                ),
+            )
+            .unwrap();
+        store
+            .mark_conflict(
+                &mut transaction,
+                &partition,
+                SyncConflict::new(
+                    SyncOperationId::parse("phase-conflicted").unwrap(),
+                    SyncConflictKind::PermissionRevoked,
+                ),
+            )
+            .unwrap();
+
+        assert_eq!(
+            store
+                .sync_operation_phase(
+                    &mut transaction,
+                    &partition,
+                    &SyncOperationId::parse("phase-pending").unwrap(),
+                )
+                .unwrap(),
+            Some(SyncOperationPhaseKind::Pending),
+        );
+        assert_eq!(
+            store
+                .sync_operation_phase(
+                    &mut transaction,
+                    &partition,
+                    &SyncOperationId::parse("phase-acknowledged").unwrap(),
+                )
+                .unwrap(),
+            Some(SyncOperationPhaseKind::Acknowledged),
+        );
+        assert_eq!(
+            store
+                .sync_operation_phase(
+                    &mut transaction,
+                    &partition,
+                    &SyncOperationId::parse("phase-conflicted").unwrap(),
+                )
+                .unwrap(),
+            Some(SyncOperationPhaseKind::Conflicted {
+                kind: SyncConflictKind::PermissionRevoked,
+            }),
+        );
+        assert_eq!(
+            store
+                .sync_operation_phase(
+                    &mut transaction,
+                    &partition,
+                    &SyncOperationId::parse("phase-missing").unwrap(),
+                )
+                .unwrap(),
+            None,
+        );
+        assert!(matches!(
+            store.sync_operation_phase(
+                &mut transaction,
+                &foreign,
+                &SyncOperationId::parse("phase-pending").unwrap(),
+            ),
+            Err(SqliteStorageError::ContextScopeMismatch)
+        ));
+
+        transaction.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn repeated_acknowledgement_is_idempotent_after_reopening_the_store() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
