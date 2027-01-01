@@ -521,6 +521,18 @@ pub struct SqliteLocalStore {
     path: PathBuf,
 }
 
+/// Safe, payload-free projection of one durable outbox operation for a local inbox.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SqliteSyncInboxEntry {
+    pub operation_id: String,
+    pub phase: SyncOperationPhaseKind,
+    pub attempt_count: u32,
+    pub last_attempt_at: Option<i64>,
+    pub delivery_lease_expires_at: Option<i64>,
+    pub retry_not_before: Option<i64>,
+}
+
+
 /// Exact compare-and-swap inputs for persisting a server retry deadline.
 pub struct SqliteRetryClaimSchedule<'a> {
     pub scope: &'a LocalStorageScope,
@@ -1007,6 +1019,61 @@ impl SqliteLocalStore {
 }
 
 impl SqliteLocalStore {
+    /// Lists durable outbox operations without exposing payloads or claim-owner tokens.
+    ///
+    /// Rows are returned in original enqueue order and remain scoped to the
+    /// supplied user/organization partition.
+    pub fn sync_inbox_entries(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        limit: usize,
+    ) -> Result<Vec<SqliteSyncInboxEntry>, SqliteStorageError> {
+        ensure_sync_scope(transaction, scope)?;
+        let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+        let mut statement = transaction.connection.prepare(
+            "SELECT operation_id, attempt_count, last_attempt_at,
+                    claim_expires_at, retry_not_before
+             FROM sync_outbox
+             WHERE user_id = ?1 AND organization_id = ?2
+             ORDER BY sequence ASC
+             LIMIT ?3",
+        )?;
+        let rows = statement.query_map(
+            params![transaction.user_id, transaction.organization_id, limit],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, Option<i64>>(2)?,
+                    row.get::<_, Option<i64>>(3)?,
+                    row.get::<_, Option<i64>>(4)?,
+                ))
+            },
+        )?;
+        let mut entries = Vec::new();
+        for row in rows {
+            let (operation_id, attempts, last_attempt_at, lease_expires_at, retry_not_before) =
+                row?;
+            let attempt_count = u32::try_from(attempts)
+                .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+            let id = SyncOperationId::parse(&operation_id)
+                .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+            let phase = self
+                .sync_operation_phase(transaction, scope, &id)?
+                .ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
+            entries.push(SqliteSyncInboxEntry {
+                operation_id,
+                phase,
+                attempt_count,
+                last_attempt_at,
+                delivery_lease_expires_at: lease_expires_at,
+                retry_not_before,
+            });
+        }
+        Ok(entries)
+    }
+
     /// Reads the durable phase of one operation inside the caller's fresh transaction.
     /// The result distinguishes pending, acknowledged, conflicted, rejected, and missing
     /// operations. Only rejection timestamps are stored in schema v9; this phase-kind
@@ -5818,6 +5885,62 @@ mod tests {
         let pending = store.pending(&mut transaction, &partition, 10).unwrap();
         assert_eq!(pending.len(), 1);
         assert_eq!(pending[0].id().as_str(), "pending");
+        transaction.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn sync_inbox_is_payload_free_ordered_and_tenant_scoped() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("inbox-user", "inbox-org");
+        let foreign = scope("inbox-user", "foreign-org");
+        let mut transaction = store.begin_local(&partition).unwrap();
+        for id in ["inbox-first", "inbox-second", "inbox-third"] {
+            store
+                .enqueue(
+                    &mut transaction,
+                    &partition,
+                    sync_operation(id, partition.clone(), "private-payload-must-not-leak"),
+                )
+                .unwrap();
+        }
+        store
+            .acknowledge(
+                &mut transaction,
+                &partition,
+                SyncAcknowledgement::new(SyncOperationId::parse("inbox-second").unwrap()),
+            )
+            .unwrap();
+        store
+            .mark_conflict(
+                &mut transaction,
+                &partition,
+                SyncConflict::new(
+                    SyncOperationId::parse("inbox-third").unwrap(),
+                    SyncConflictKind::ConcurrentModification,
+                ),
+            )
+            .unwrap();
+
+        let entries = store.sync_inbox_entries(&mut transaction, &partition, 10).unwrap();
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries[0].operation_id, "inbox-first");
+        assert_eq!(entries[0].phase, SyncOperationPhaseKind::Pending);
+        assert_eq!(entries[1].phase, SyncOperationPhaseKind::Acknowledged);
+        assert_eq!(
+            entries[2].phase,
+            SyncOperationPhaseKind::Conflicted {
+                kind: SyncConflictKind::ConcurrentModification
+            }
+        );
+        assert!(entries.iter().all(|entry| entry.attempt_count == 0));
+        assert!(store.sync_inbox_entries(&mut transaction, &partition, 1).unwrap().len() == 1);
+        assert!(matches!(
+            store.sync_inbox_entries(&mut transaction, &foreign, 10),
+            Err(SqliteStorageError::ContextScopeMismatch)
+        ));
         transaction.commit().unwrap();
         drop(store);
         let _ = std::fs::remove_file(path);
