@@ -532,7 +532,6 @@ pub struct SqliteSyncInboxEntry {
     pub retry_not_before: Option<i64>,
 }
 
-
 /// Exact compare-and-swap inputs for persisting a server retry deadline.
 pub struct SqliteRetryClaimSchedule<'a> {
     pub scope: &'a LocalStorageScope,
@@ -5924,7 +5923,9 @@ mod tests {
             )
             .unwrap();
 
-        let entries = store.sync_inbox_entries(&mut transaction, &partition, 10).unwrap();
+        let entries = store
+            .sync_inbox_entries(&mut transaction, &partition, 10)
+            .unwrap();
         assert_eq!(entries.len(), 3);
         assert_eq!(entries[0].operation_id, "inbox-first");
         assert_eq!(entries[0].phase, SyncOperationPhaseKind::Pending);
@@ -5936,7 +5937,13 @@ mod tests {
             }
         );
         assert!(entries.iter().all(|entry| entry.attempt_count == 0));
-        assert!(store.sync_inbox_entries(&mut transaction, &partition, 1).unwrap().len() == 1);
+        assert!(
+            store
+                .sync_inbox_entries(&mut transaction, &partition, 1)
+                .unwrap()
+                .len()
+                == 1
+        );
         assert!(matches!(
             store.sync_inbox_entries(&mut transaction, &foreign, 10),
             Err(SqliteStorageError::ContextScopeMismatch)
