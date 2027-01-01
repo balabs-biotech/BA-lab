@@ -1,7 +1,8 @@
 //! Mycology-owned Android JNI bridge for cultivation outbox synchronization.
 
 use cultureops_core::{
-    ApplicationContext, OrganizationId, RequestId, SessionCredential, SyncCapabilityDocument,
+    ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId, RequestId,
+    SessionCredential, SyncCapabilityDocument,
     SyncDeliveryOwnerToken, SyncDigestCapability, SyncPayloadSchemaCapability, SyncRetryPolicy,
     UserId,
 };
@@ -104,6 +105,81 @@ fn list_mycology_cycles_json(
         let cycles: serde_json::Value =
             serde_json::from_str(&cycles).map_err(|_| "invalid_local_read_model")?;
         Ok::<_, &'static str>(serde_json::json!({ "ok": true, "cycles": cycles }))
+    })();
+
+    match result {
+        Ok(payload) => payload.to_string(),
+        Err(code) => serde_json::json!({ "ok": false, "error": code }).to_string(),
+    }
+}
+
+/// Lists durable Mycology outbox phases without exposing payloads or claim-owner tokens.
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+fn list_mycology_sync_inbox_json(
+    database_path: &str,
+    user_id: &str,
+    organization_id: &str,
+    request_id: &str,
+    limit: usize,
+) -> String {
+    let result = (|| {
+        if user_id.trim().is_empty() || organization_id.trim().is_empty() {
+            return Err("local_identity_unavailable");
+        }
+        let context = ApplicationContext::new(
+            UserId::parse(user_id).map_err(|_| "invalid_local_identity")?,
+            OrganizationId::parse(organization_id).map_err(|_| "invalid_local_identity")?,
+            RequestId::parse(request_id).map_err(|_| "invalid_request_id")?,
+        );
+        let store = SqliteLocalStore::open(Path::new(database_path))
+            .map_err(|_| "local_storage_unavailable")?;
+        let scope = LocalStorageScope::from_context(&context);
+        let mut transaction = store
+            .begin_local(&scope)
+            .map_err(|_| "local_storage_unavailable")?;
+        let entries = store
+            .sync_inbox_entries(&mut transaction, &scope, limit)
+            .map_err(|_| "local_storage_unavailable")?;
+        let entries = entries
+            .into_iter()
+            .map(|entry| {
+                let (phase, detail) = match entry.phase {
+                    cultureops_core::SyncOperationPhaseKind::Pending => ("pending", None),
+                    cultureops_core::SyncOperationPhaseKind::Acknowledged => ("acknowledged", None),
+                    cultureops_core::SyncOperationPhaseKind::Conflicted { kind } => {
+                        let detail = match kind {
+                            cultureops_core::SyncConflictKind::ConcurrentModification => "concurrent_modification",
+                            cultureops_core::SyncConflictKind::DeletedRemotely => "deleted_remotely",
+                            cultureops_core::SyncConflictKind::PermissionRevoked => "permission_revoked",
+                        };
+                        ("conflicted", Some(detail))
+                    }
+                    cultureops_core::SyncOperationPhaseKind::Rejected { code } => {
+                        let detail = match code {
+                            cultureops_core::SyncServerRejectionCode::UnsupportedProtocolVersion => "unsupported_protocol_version",
+                            cultureops_core::SyncServerRejectionCode::UnsupportedPayloadSchema => "unsupported_payload_schema",
+                            cultureops_core::SyncServerRejectionCode::InvalidEnvelope => "invalid_envelope",
+                            cultureops_core::SyncServerRejectionCode::PayloadDigestMismatch => "payload_digest_mismatch",
+                            cultureops_core::SyncServerRejectionCode::OperationIdPayloadMismatch => "operation_id_payload_mismatch",
+                        };
+                        ("rejected", Some(detail))
+                    }
+                };
+                serde_json::json!({
+                    "operation_id": entry.operation_id,
+                    "phase": phase,
+                    "detail": detail,
+                    "attempt_count": entry.attempt_count,
+                    "last_attempt_at": entry.last_attempt_at,
+                    "delivery_lease_expires_at": entry.delivery_lease_expires_at,
+                    "retry_not_before": entry.retry_not_before
+                })
+            })
+            .collect::<Vec<_>>();
+        transaction
+            .commit()
+            .map_err(|_| "local_storage_unavailable")?;
+        Ok::<_, &'static str>(serde_json::json!({ "ok": true, "entries": entries }))
     })();
 
     match result {
@@ -628,6 +704,20 @@ mod tests {
     }
 
     #[test]
+    fn sync_inbox_listing_requires_a_cached_partition_identity() {
+        let result = super::list_mycology_sync_inbox_json(
+            "/tmp/mycology-bridge-test.sqlite",
+            "",
+            "org-1",
+            "req-1",
+            50,
+        );
+        let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
+        assert_eq!(payload["ok"], false);
+        assert_eq!(payload["error"], "local_identity_unavailable");
+    }
+
+    #[test]
     fn rejects_missing_token_before_storage_or_network() {
         let result =
             run_mycology_sync_once_json("", "https://project.supabase.co", "publishable-key", "");
@@ -1042,6 +1132,47 @@ pub extern "system" fn Java_com_balabs_cultureops_mycology_MycologyNativeBridge_
     let organization_id: String = organization_id.into();
     let request_id: String = request_id.into();
     let result = list_mycology_cycles_json(&database_path, &user_id, &organization_id, &request_id);
+    match env.new_string(result) {
+        Ok(value) => value.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+/// JNI entry point for reading the durable Mycology sync inbox.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_balabs_cultureops_mycology_MycologyNativeBridge_nativeListSyncInbox(
+    mut env: jni::JNIEnv<'_>,
+    _this: jni::objects::JObject<'_>,
+    database_path: jni::objects::JString<'_>,
+    user_id: jni::objects::JString<'_>,
+    organization_id: jni::objects::JString<'_>,
+    request_id: jni::objects::JString<'_>,
+    limit: jni::sys::jint,
+) -> jni::sys::jstring {
+    let Ok(database_path) = env.get_string(&database_path) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(user_id) = env.get_string(&user_id) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(organization_id) = env.get_string(&organization_id) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(request_id) = env.get_string(&request_id) else {
+        return std::ptr::null_mut();
+    };
+    let database_path: String = database_path.into();
+    let user_id: String = user_id.into();
+    let organization_id: String = organization_id.into();
+    let request_id: String = request_id.into();
+    let result = list_mycology_sync_inbox_json(
+        &database_path,
+        &user_id,
+        &organization_id,
+        &request_id,
+        usize::try_from(limit.max(0)).unwrap_or(0),
+    );
     match env.new_string(result) {
         Ok(value) => value.into_raw(),
         Err(_) => std::ptr::null_mut(),
