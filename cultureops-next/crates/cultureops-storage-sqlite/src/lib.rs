@@ -1051,10 +1051,10 @@ impl SqliteLocalStore {
                 ))
             },
         )?;
+        let rows = rows.collect::<Result<Vec<_>, _>>()?;
+        drop(statement);
         let mut entries = Vec::new();
-        for row in rows {
-            let (operation_id, attempts, last_attempt_at, lease_expires_at, retry_not_before) =
-                row?;
+        for (operation_id, attempts, last_attempt_at, lease_expires_at, retry_not_before) in rows {
             let attempt_count = u32::try_from(attempts)
                 .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
             let id = SyncOperationId::parse(&operation_id)
