@@ -5843,9 +5843,7 @@ mod tests {
             .acknowledge(
                 &mut transaction,
                 &partition,
-                SyncAcknowledgement::new(
-                    SyncOperationId::parse("phase-acknowledged").unwrap(),
-                ),
+                SyncAcknowledgement::new(SyncOperationId::parse("phase-acknowledged").unwrap()),
             )
             .unwrap();
         store
