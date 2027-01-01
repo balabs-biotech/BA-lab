@@ -82,6 +82,14 @@ internal object MycologyNativeBridge {
         requestId: String,
     ): String?
 
+    external fun nativeListSyncInbox(
+        databasePath: String,
+        userId: String,
+        organizationId: String,
+        requestId: String,
+        limit: Int,
+    ): String?
+
     external fun nativeRunMycologySyncOnce(
         databasePath: String,
         projectUrl: String,
