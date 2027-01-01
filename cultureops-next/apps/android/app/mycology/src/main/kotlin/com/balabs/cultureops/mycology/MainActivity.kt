@@ -272,17 +272,18 @@ class MainActivity : ProductShellActivity() {
     }
 
     private fun loadSyncInbox(target: LinearLayout) {
+        clearSyncInboxRows(target)
         target.addView(label("Lecture de la file durable…", 13, Color.rgb(192, 193, 189)))
         val sessions = syncComponents?.sessions
         if (sessions == null) {
-            target.removeViews(target.childCount - 1, 1)
+            clearSyncInboxRows(target)
             target.addView(label("Stockage local indisponible : configuration Supabase absente.", 13, Color.rgb(192, 193, 189)))
             return
         }
         AndroidMycologySessionPort(sessions).localOperationIdentity { identity ->
             if (identity == null) {
                 runOnUiThread {
-                    if (target.childCount > 2) target.removeViewAt(target.childCount - 1)
+                    clearSyncInboxRows(target)
                     target.addView(label("Aucune identité locale validée. Reconnecte-toi pour consulter cette file.", 13, Color.rgb(192, 193, 189)))
                 }
                 return@localOperationIdentity
@@ -319,7 +320,7 @@ class MainActivity : ProductShellActivity() {
                     }
                 }
                 runOnUiThread {
-                    if (target.childCount > 2) target.removeViewAt(target.childCount - 1)
+                    clearSyncInboxRows(target)
                     if (payload?.optBoolean("ok") != true || jsonEntries == null) {
                         target.addView(label("Impossible de lire la boîte de synchronisation locale.", 13, Color.rgb(192, 193, 189)))
                         return@runOnUiThread
@@ -330,6 +331,12 @@ class MainActivity : ProductShellActivity() {
                     }
                 }
             }
+        }
+    }
+
+    private fun clearSyncInboxRows(target: LinearLayout) {
+        if (target.childCount > 3) {
+            target.removeViews(3, target.childCount - 3)
         }
     }
 
