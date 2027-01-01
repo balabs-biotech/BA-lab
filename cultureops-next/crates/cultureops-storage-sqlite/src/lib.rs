@@ -3939,7 +3939,8 @@ mod tests {
         SyncAcknowledgement, SyncConflict, SyncConflictKind, SyncConflictResolution,
         SyncConflictResolutionOutcome, SyncDeliveryDecision, SyncDeliveryLease,
         SyncDeliveryOwnerToken, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
-        SyncOperationPhaseKind, SyncPayloadDigest, SyncPayloadMetadata, SyncRetryPolicy, UserId,
+        SyncOperationPhaseKind, SyncPayloadDigest, SyncPayloadMetadata, SyncRetryPolicy,
+        SyncServerRejectionCode, UserId,
     };
     use cultureops_laboratory::{
         Material, MaterialCategory, MaterialLot, MaterialRegister, MeasurementSubject,
@@ -5910,6 +5911,80 @@ mod tests {
 
         transaction.commit().unwrap();
         drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn rejected_sync_operation_phase_survives_reopening_and_is_scope_bound() {
+        let path = database_path();
+        let partition = scope("rejection-phase-user", "rejection-phase-org");
+        let foreign = scope("rejection-phase-user", "other-org");
+        {
+            let store = SqliteLocalStore::open(&path).unwrap();
+            let operation_id = SyncOperationId::parse("rejection-phase-op").unwrap();
+            let mut enqueue = store.begin_local(&partition).unwrap();
+            store
+                .enqueue(
+                    &mut enqueue,
+                    &partition,
+                    sync_operation("rejection-phase-op", partition.clone(), "payload"),
+                )
+                .unwrap();
+            enqueue.commit().unwrap();
+
+            let mut claim = store.begin_local(&partition).unwrap();
+            assert!(store
+                .claim_delivery(
+                    &mut claim,
+                    &partition,
+                    &operation_id,
+                    "rejection-phase-worker",
+                    100,
+                    60,
+                )
+                .unwrap());
+            store
+                .mark_rejected_claimed(
+                    &mut claim,
+                    &partition,
+                    &operation_id,
+                    "rejection-phase-worker",
+                    SyncServerRejectionCode::PayloadDigestMismatch,
+                    110,
+                )
+                .unwrap();
+            claim.commit().unwrap();
+        }
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut read = reopened.begin_local(&partition).unwrap();
+        assert_eq!(
+            reopened
+                .sync_operation_phase(
+                    &mut read,
+                    &partition,
+                    &SyncOperationId::parse("rejection-phase-op").unwrap(),
+                )
+                .unwrap(),
+            Some(SyncOperationPhaseKind::Rejected {
+                code: SyncServerRejectionCode::PayloadDigestMismatch,
+            }),
+        );
+        assert!(matches!(
+            reopened.sync_operation_phase(
+                &mut read,
+                &foreign,
+                &SyncOperationId::parse("rejection-phase-op").unwrap(),
+            ),
+            Err(SqliteStorageError::ContextScopeMismatch)
+        ));
+        assert!(reopened
+            .pending_entries(&mut read, &partition, 10)
+            .unwrap()
+            .is_empty());
+        read.commit().unwrap();
+
+        drop(reopened);
         let _ = std::fs::remove_file(path);
     }
 
