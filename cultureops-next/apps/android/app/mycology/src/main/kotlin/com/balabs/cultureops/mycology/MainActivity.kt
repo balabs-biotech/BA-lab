@@ -31,6 +31,7 @@ class MainActivity : ProductShellActivity() {
         ProductSection("Cultures", "Suivi des cultures et de leur cycle de vie."),
         ProductSection("Substrats", "Suivi des substrats et des matières utilisées."),
         ProductSection("Récoltes", "Enregistrement des récoltes et rendements."),
+        ProductSection("Synchronisation", "État durable des opérations locales et des conflits."),
     )
 
     private val worker = Executors.newSingleThreadExecutor()
@@ -257,9 +258,83 @@ class MainActivity : ProductShellActivity() {
                 loadHarvestHistory(container)
                 return true
             }
+            "Synchronisation" -> {
+                container.addView(label("BOÎTE DE SYNCHRONISATION", 12, accentColor))
+                container.addView(label("Lecture locale des états persistés. Les contenus métier et jetons internes ne sont jamais affichés.", 14, Color.rgb(192, 193, 189)))
+                container.addView(actionButton("Actualiser la boîte de synchronisation") {
+                    loadSyncInbox(container)
+                })
+                loadSyncInbox(container)
+                return true
+            }
             else -> return false
         }
     }
+
+    private fun loadSyncInbox(target: LinearLayout) {
+        target.addView(label("Lecture de la file durable…", 13, Color.rgb(192, 193, 189)))
+        val sessions = syncComponents?.sessions
+        if (sessions == null) {
+            target.removeViews(target.childCount - 1, 1)
+            target.addView(label("Stockage local indisponible : configuration Supabase absente.", 13, Color.rgb(192, 193, 189)))
+            return
+        }
+        AndroidMycologySessionPort(sessions).localOperationIdentity { identity ->
+            if (identity == null) {
+                runOnUiThread {
+                    if (target.childCount > 2) target.removeViewAt(target.childCount - 1)
+                    target.addView(label("Aucune identité locale validée. Reconnecte-toi pour consulter cette file.", 13, Color.rgb(192, 193, 189)))
+                }
+                return@localOperationIdentity
+            }
+            worker.execute {
+                val raw = try {
+                    MycologyNativeBridge.nativeListSyncInbox(
+                        getDatabasePath(localDatabaseFileName).absolutePath,
+                        identity.userId,
+                        identity.organizationId,
+                        UUID.randomUUID().toString(),
+                        100,
+                    )
+                } catch (_: Exception) {
+                    null
+                }
+                val payload = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
+                val jsonEntries = payload?.optJSONArray("entries")
+                val entries = mutableListOf<MycologySyncInboxEntry>()
+                if (payload?.optBoolean("ok") == true && jsonEntries != null) {
+                    for (index in 0 until jsonEntries.length()) {
+                        val item = jsonEntries.optJSONObject(index) ?: continue
+                        entries.add(
+                            MycologySyncInboxEntry(
+                                operationId = item.optString("operation_id"),
+                                phase = item.optString("phase"),
+                                detail = item.optString("detail").takeUnless { it.isBlank() || it == "null" },
+                                attemptCount = item.optInt("attempt_count"),
+                                lastAttemptAtEpochSeconds = item.nullableLong("last_attempt_at"),
+                                deliveryLeaseExpiresAtEpochSeconds = item.nullableLong("delivery_lease_expires_at"),
+                                retryNotBeforeEpochSeconds = item.nullableLong("retry_not_before"),
+                            ),
+                        )
+                    }
+                }
+                runOnUiThread {
+                    if (target.childCount > 2) target.removeViewAt(target.childCount - 1)
+                    if (payload?.optBoolean("ok") != true || jsonEntries == null) {
+                        target.addView(label("Impossible de lire la boîte de synchronisation locale.", 13, Color.rgb(192, 193, 189)))
+                        return@runOnUiThread
+                    }
+                    target.addView(label("OPÉRATIONS · ${entries.size}", 12, accentColor))
+                    MycologySyncInboxFormatter.format(entries).forEach { line ->
+                        target.addView(label(line, 14, Color.rgb(192, 193, 189)))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun JSONObject.nullableLong(key: String): Long? =
+        if (isNull(key) || !has(key)) null else optLong(key)
 
     private fun loadHarvestHistory(target: LinearLayout) {
         target.addView(label("Lecture du registre local…", 13, Color.rgb(192, 193, 189)))
