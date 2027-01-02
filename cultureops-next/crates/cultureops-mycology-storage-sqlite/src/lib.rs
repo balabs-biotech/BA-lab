@@ -576,13 +576,18 @@ mod tests {
             SubstrateId::parse("SUB-PERSIST-1").unwrap(),
             "Hardwood base",
             vec![
-                SubstrateIngredient::new(MaterialReference::new("MAT-SAWDUST").unwrap(), 80.0).unwrap(),
-                SubstrateIngredient::new(MaterialReference::new("MAT-BRAN").unwrap(), 15.0).unwrap(),
+                SubstrateIngredient::new(MaterialReference::new("MAT-SAWDUST").unwrap(), 80.0)
+                    .unwrap(),
+                SubstrateIngredient::new(MaterialReference::new("MAT-BRAN").unwrap(), 15.0)
+                    .unwrap(),
             ],
-        ).unwrap();
+        )
+        .unwrap();
         save_substrate_recipe(&store, &context, &recipe).unwrap();
         save_substrate_recipe(&store, &context, &recipe).unwrap();
-        let restored = load_substrate_recipe(&store, &context, "SUB-PERSIST-1").unwrap().unwrap();
+        let restored = load_substrate_recipe(&store, &context, "SUB-PERSIST-1")
+            .unwrap()
+            .unwrap();
         assert_eq!(restored, recipe);
         assert_eq!(restored.unallocated_dry_mass_percent(), 5.0);
 
@@ -591,7 +596,11 @@ mod tests {
             OrganizationId::parse("myco-other-org").unwrap(),
             RequestId::parse("myco-other-request").unwrap(),
         );
-        assert!(load_substrate_recipe(&store, &other_context, "SUB-PERSIST-1").unwrap().is_none());
+        assert!(
+            load_substrate_recipe(&store, &other_context, "SUB-PERSIST-1")
+                .unwrap()
+                .is_none()
+        );
         drop(store);
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
@@ -606,16 +615,27 @@ mod tests {
         let original = SubstrateRecipe::new(
             SubstrateId::parse("SUB-IMMUTABLE").unwrap(),
             "Original",
-            vec![SubstrateIngredient::new(MaterialReference::new("MAT-A").unwrap(), 100.0).unwrap()],
-        ).unwrap();
+            vec![
+                SubstrateIngredient::new(MaterialReference::new("MAT-A").unwrap(), 100.0).unwrap(),
+            ],
+        )
+        .unwrap();
         let changed = SubstrateRecipe::new(
             SubstrateId::parse("SUB-IMMUTABLE").unwrap(),
             "Changed",
-            vec![SubstrateIngredient::new(MaterialReference::new("MAT-B").unwrap(), 100.0).unwrap()],
-        ).unwrap();
+            vec![
+                SubstrateIngredient::new(MaterialReference::new("MAT-B").unwrap(), 100.0).unwrap(),
+            ],
+        )
+        .unwrap();
         save_substrate_recipe(&store, &context, &original).unwrap();
         assert!(save_substrate_recipe(&store, &context, &changed).is_err());
-        assert_eq!(load_substrate_recipe(&store, &context, "SUB-IMMUTABLE").unwrap().unwrap(), original);
+        assert_eq!(
+            load_substrate_recipe(&store, &context, "SUB-IMMUTABLE")
+                .unwrap()
+                .unwrap(),
+            original
+        );
         drop(store);
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
