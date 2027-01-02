@@ -53,6 +53,7 @@ class MainActivity : ProductShellActivity() {
     private var abortCycleIdInput: EditText? = null
     private var abortReasonInput: EditText? = null
     private var catalogVersionInput: EditText? = null
+    private var catalogVersionsView: LinearLayout? = null
     private var cycleListView: LinearLayout? = null
     private var cycleDetailView: LinearLayout? = null
     private val cycleSelection = MycologyCycleSelection()
@@ -251,6 +252,14 @@ class MainActivity : ProductShellActivity() {
                 container.addView(actionButton("Consulter cette version") {
                     loadBiologicalCatalogVersion(container)
                 })
+                container.addView(actionButton("Actualiser les versions disponibles") {
+                    loadBiologicalCatalogVersions()
+                })
+                catalogVersionsView = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                }
+                container.addView(catalogVersionsView)
+                loadBiologicalCatalogVersions()
                 return true
             }
             "Cultures" -> {
@@ -279,6 +288,64 @@ class MainActivity : ProductShellActivity() {
                 return true
             }
             else -> return false
+        }
+    }
+
+    private fun loadBiologicalCatalogVersions() {
+        val target = catalogVersionsView ?: return
+        target.removeAllViews()
+        target.addView(label("Lecture des versions locales…", 13, Color.rgb(192, 193, 189)))
+        val sessions = syncComponents?.sessions
+        if (sessions == null) {
+            target.removeAllViews()
+            target.addView(label("Stockage local indisponible : configuration de l’application absente.", 13, Color.rgb(192, 193, 189)))
+            return
+        }
+        AndroidMycologySessionPort(sessions).localOperationIdentity { identity ->
+            if (identity == null) {
+                runOnUiThread {
+                    target.removeAllViews()
+                    target.addView(label("Aucune identité locale validée. Reconnecte-toi pour consulter les versions.", 13, Color.rgb(192, 193, 189)))
+                }
+                return@localOperationIdentity
+            }
+            worker.execute {
+                val raw = try {
+                    MycologyNativeBridge.nativeListBiologicalCatalogVersions(
+                        getDatabasePath(localDatabaseFileName).absolutePath,
+                        identity.userId,
+                        identity.organizationId,
+                        UUID.randomUUID().toString(),
+                    )
+                } catch (_: Exception) {
+                    null
+                }
+                val payload = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
+                val versions = payload?.optJSONArray("versions")
+                runOnUiThread {
+                    target.removeAllViews()
+                    when {
+                        payload?.optBoolean("ok") != true ->
+                            target.addView(label("Impossible de lire les versions du catalogue local.", 13, Color.rgb(192, 193, 189)))
+                        versions == null ->
+                            target.addView(label("Réponse de découverte invalide.", 13, Color.rgb(192, 193, 189)))
+                        versions.length() == 0 ->
+                            target.addView(label("Aucune version de catalogue enregistrée dans cette partition.", 13, Color.rgb(192, 193, 189)))
+                        else -> {
+                            target.addView(label("VERSIONS DISPONIBLES · ${versions.length()}", 12, accentColor))
+                            for (index in 0 until versions.length()) {
+                                val versionId = versions.optString(index).trim()
+                                if (versionId.isNotBlank()) {
+                                    target.addView(actionButton(versionId) {
+                                        catalogVersionInput?.setText(versionId)
+                                        loadBiologicalCatalogVersion(target.parent as? LinearLayout ?: target)
+                                    }, fieldParams())
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
