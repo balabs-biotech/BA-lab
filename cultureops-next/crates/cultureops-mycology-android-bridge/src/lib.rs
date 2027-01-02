@@ -187,6 +187,68 @@ fn list_mycology_sync_inbox_json(
     }
 }
 
+/// Reads one versioned biological catalog from the caller's local tenant partition.
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+fn load_mycology_biological_catalog_json(
+    database_path: &str,
+    user_id: &str,
+    organization_id: &str,
+    request_id: &str,
+    version_id: &str,
+) -> String {
+    let result = (|| {
+        if user_id.trim().is_empty() || organization_id.trim().is_empty() {
+            return Err("local_identity_unavailable");
+        }
+        let context = ApplicationContext::new(
+            UserId::parse(user_id).map_err(|_| "invalid_local_identity")?,
+            OrganizationId::parse(organization_id).map_err(|_| "invalid_local_identity")?,
+            RequestId::parse(request_id).map_err(|_| "invalid_request_id")?,
+        );
+        if version_id.trim().is_empty() || version_id.chars().any(char::is_control) {
+            return Err("invalid_catalog_version");
+        }
+        let store = SqliteLocalStore::open(Path::new(database_path))
+            .map_err(|_| "local_storage_unavailable")?;
+        let catalog = cultureops_mycology_storage_sqlite::load_biological_catalog_version(
+            &store,
+            &context,
+            version_id,
+        )
+        .map_err(|_| "local_storage_unavailable")?;
+        let Some(catalog) = catalog else {
+            return Ok(serde_json::json!({
+                "ok": true,
+                "version_id": version_id,
+                "found": false,
+                "species": [],
+                "strains": []
+            }));
+        };
+        let species = catalog.species().iter().map(|item| serde_json::json!({
+            "id": item.id.as_str(),
+            "scientific_name": item.scientific_name
+        })).collect::<Vec<_>>();
+        let strains = catalog.strains().iter().map(|item| serde_json::json!({
+            "id": item.id.as_str(),
+            "species_id": item.species_id.as_str(),
+            "designation": item.designation
+        })).collect::<Vec<_>>();
+        Ok(serde_json::json!({
+            "ok": true,
+            "version_id": version_id,
+            "found": true,
+            "species": species,
+            "strains": strains
+        }))
+    })();
+
+    match result {
+        Ok(payload) => payload.to_string(),
+        Err(code) => serde_json::json!({ "ok": false, "error": code }).to_string(),
+    }
+}
+
 /// Starts a Mycology fruiting phase in the caller's validated local partition.
 #[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
 fn begin_mycology_fruiting_json(
@@ -1185,6 +1247,47 @@ pub extern "system" fn Java_com_balabs_cultureops_mycology_MycologyNativeBridge_
         &organization_id,
         &request_id,
         usize::try_from(limit.max(0)).unwrap_or(0),
+    );
+    match env.new_string(result) {
+        Ok(value) => value.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+/// JNI entry point for reading a versioned biological catalog.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_balabs_cultureops_mycology_MycologyNativeBridge_nativeLoadBiologicalCatalog(
+    mut env: jni::JNIEnv<'_>,
+    _this: jni::objects::JObject<'_>,
+    database_path: jni::objects::JString<'_>,
+    user_id: jni::objects::JString<'_>,
+    organization_id: jni::objects::JString<'_>,
+    request_id: jni::objects::JString<'_>,
+    version_id: jni::objects::JString<'_>,
+) -> jni::sys::jstring {
+    let Ok(database_path) = env.get_string(&database_path) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(user_id) = env.get_string(&user_id) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(organization_id) = env.get_string(&organization_id) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(request_id) = env.get_string(&request_id) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(version_id) = env.get_string(&version_id) else {
+        return std::ptr::null_mut();
+    };
+    let database_path: String = database_path.into();
+    let user_id: String = user_id.into();
+    let organization_id: String = organization_id.into();
+    let request_id: String = request_id.into();
+    let version_id: String = version_id.into();
+    let result = load_mycology_biological_catalog_json(
+        &database_path, &user_id, &organization_id, &request_id, &version_id,
     );
     match env.new_string(result) {
         Ok(value) => value.into_raw(),
