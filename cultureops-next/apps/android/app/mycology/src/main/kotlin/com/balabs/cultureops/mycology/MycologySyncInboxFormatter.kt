@@ -49,6 +49,14 @@ internal object MycologySyncInboxFormatter {
                 append(" · ")
                 append(entry.attemptCount)
                 append(" tentative(s)")
+                entry.lastAttemptAtEpochSeconds?.let {
+                    append(" · Dernière tentative ")
+                    append(formatUtc(it))
+                }
+                entry.deliveryLeaseExpiresAtEpochSeconds?.let {
+                    append(" · Bail jusqu'au ")
+                    append(formatUtc(it))
+                }
                 entry.retryNotBeforeEpochSeconds?.let {
                     append(" · Nouvelle tentative après ")
                     append(formatUtc(it))
@@ -58,7 +66,7 @@ internal object MycologySyncInboxFormatter {
     }
 
     private fun formatUtc(epochSeconds: Long): String =
-        SimpleDateFormat("yyyy-MM-dd HH:mm 'UTC'", Locale.ROOT).apply {
+        SimpleDateFormat("yyyy-MM-dd HH:mm:ss 'UTC'", Locale.ROOT).apply {
             timeZone = TimeZone.getTimeZone("UTC")
         }.format(Date(epochSeconds * 1000L))
 }
