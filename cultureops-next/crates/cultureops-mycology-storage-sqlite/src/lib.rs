@@ -642,6 +642,73 @@ mod tests {
         let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
     }
 
+    fn sample_biological_catalog() -> BiologicalCatalog {
+        BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SPECIES-TEST").unwrap(),
+                scientific_name: "Test species".to_owned(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("STRAIN-TEST").unwrap(),
+                species_id: SpeciesId::parse("SPECIES-TEST").unwrap(),
+                designation: "TEST-DESIGNATION".to_owned(),
+            }],
+        ).unwrap()
+    }
+
+    #[test]
+    fn biological_catalog_versions_persist_and_remain_tenant_scoped() {
+        let path = test_path("biological-catalog");
+        let context = test_context();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let catalog = sample_biological_catalog();
+
+        save_biological_catalog_version(&store, &context, "v1", &catalog).unwrap();
+        let restored = load_biological_catalog_version(&store, &context, "v1")
+            .unwrap().unwrap();
+        assert_eq!(restored, catalog);
+
+        let other_context = ApplicationContext::new(
+            UserId::parse("myco-other-user").unwrap(),
+            OrganizationId::parse("myco-other-org").unwrap(),
+            RequestId::parse("myco-other-request").unwrap(),
+        );
+        assert!(load_biological_catalog_version(&store, &other_context, "v1")
+            .unwrap().is_none());
+
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
+    #[test]
+    fn biological_catalog_version_cannot_be_silently_replaced() {
+        let path = test_path("biological-catalog-immutable");
+        let context = test_context();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let catalog = sample_biological_catalog();
+        save_biological_catalog_version(&store, &context, "v1", &catalog).unwrap();
+
+        let changed = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SPECIES-TEST").unwrap(),
+                scientific_name: "Changed species".to_owned(),
+            }],
+            vec![],
+        ).unwrap();
+        assert!(save_biological_catalog_version(&store, &context, "v1", &changed).is_err());
+        assert_eq!(
+            load_biological_catalog_version(&store, &context, "v1").unwrap().unwrap(),
+            catalog
+        );
+
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
     #[test]
     fn operation_ids_are_stable_and_collision_safe_for_delimiter_rich_identifiers() {
         let first = operation_id_for_event("A:1", "B").unwrap();
