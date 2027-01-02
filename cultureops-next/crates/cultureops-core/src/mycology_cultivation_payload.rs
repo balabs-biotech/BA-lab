@@ -519,4 +519,72 @@ mod tests {
             .unwrap()
             .contains(r#""observation":"moisissure-é \"suspectée\" \\ zone""#));
     }
+    #[test]
+    fn biological_provenance_uses_v2_and_is_pinned_through_the_transport_envelope() {
+        use crate::{
+            ApplicationContext, OrganizationId, RequestId, SyncPayloadDigest, UserId,
+        };
+        use cultureops_mycology::{BiologicalStrainReference, StrainId, CultivationRegister};
+
+        let cycle = CultivationCycle::start_with_biological_strain(
+            CultivationCycleId::parse("cycle-v2").unwrap(),
+            CultureId::parse("culture-1").unwrap(),
+            MaterialReference::new("substrate-1").unwrap(),
+            BiologicalStrainReference::new(
+                "catalog-v7",
+                StrainId::parse("strain-v7-1").unwrap(),
+            )
+            .unwrap(),
+            CultivationEventId::parse("event-v2").unwrap(),
+            100,
+        )
+        .unwrap();
+        let payload = MycologyCultivationSyncPayload::new(&cycle, cycle.events()[0].clone());
+        let bytes = payload.canonical_bytes().unwrap();
+        assert_eq!(
+            String::from_utf8(bytes.clone()).unwrap(),
+            r#"{"biological_catalog_version_id":"catalog-v7","biological_strain_id":"strain-v7-1","cycle_id":"cycle-v2","event":{"event_id":"event-v2","kind":{"type":"inoculated"},"occurred_at":100},"inoculum_culture_id":"culture-1","schema_version":2,"substrate_material_id":"substrate-1"}"#
+        );
+
+        let context = ApplicationContext::new(
+            UserId::parse("user-1").unwrap(),
+            OrganizationId::parse("org-1").unwrap(),
+            RequestId::parse("request-1").unwrap(),
+        );
+        let operation = mycology_cultivation_sync_operation(
+            SyncOperationId::parse("myco-v2-op").unwrap(),
+            LocalStorageScope::from_context(&context),
+            payload,
+        )
+        .unwrap();
+        let metadata = operation.payload_metadata().unwrap();
+        assert_eq!(metadata.schema_version(), MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V2);
+        assert_eq!(metadata.canonical_payload_bytes(), Some(bytes.as_slice()));
+        assert_eq!(metadata.digest(), &SyncPayloadDigest::sha256(&bytes));
+        assert!(metadata.canonical_bytes_verified());
+
+        let request = crate::SyncApplyRequest::new(
+            context,
+            operation,
+            SyncPayloadDigest::sha256(&bytes),
+        )
+        .unwrap();
+        let mut register = CultivationRegister::new();
+        register.register(cycle).unwrap();
+        let envelope = mycology_cultivation_sync_envelope_v1(request, &register).unwrap();
+        assert_eq!(envelope.expected_revision(), Some(0));
+        assert_eq!(envelope.canonical_payload_bytes(), bytes.as_slice());
+    }
+
+    #[test]
+    fn legacy_cycle_still_emits_the_exact_v1_payload_schema() {
+        let cycle = cycle();
+        let payload = MycologyCultivationSyncPayload::new(&cycle, cycle.events()[0].clone());
+        let bytes = payload.canonical_bytes().unwrap();
+        assert_eq!(
+            String::from_utf8(bytes).unwrap(),
+            r#"{"cycle_id":"cycle-1","event":{"event_id":"event-0","kind":{"type":"inoculated"},"occurred_at":100},"inoculum_culture_id":"culture-1","schema_version":1,"substrate_material_id":"substrate-1"}"#
+        );
+    }
+
 }
