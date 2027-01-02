@@ -655,6 +655,38 @@ fn block_on<F: std::future::Future>(future: F) -> F::Output {
     }
 }
 
+/// Lists version identifiers in the caller's local Mycology tenant partition.
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+fn list_mycology_biological_catalog_versions_json(
+    database_path: &str,
+    user_id: &str,
+    organization_id: &str,
+    request_id: &str,
+) -> String {
+    let result = (|| {
+        if user_id.trim().is_empty() || organization_id.trim().is_empty() {
+            return Err("local_identity_unavailable");
+        }
+        let context = ApplicationContext::new(
+            UserId::parse(user_id).map_err(|_| "invalid_local_identity")?,
+            OrganizationId::parse(organization_id).map_err(|_| "invalid_local_identity")?,
+            RequestId::parse(request_id).map_err(|_| "invalid_request_id")?,
+        );
+        let store = SqliteLocalStore::open(Path::new(database_path))
+            .map_err(|_| "local_storage_unavailable")?;
+        let versions = cultureops_mycology_storage_sqlite::list_biological_catalog_versions(
+            &store, &context,
+        )
+        .map_err(|_| "local_storage_unavailable")?;
+        Ok::<_, &'static str>(serde_json::json!({ "ok": true, "versions": versions }))
+    })();
+
+    match result {
+        Ok(payload) => payload.to_string(),
+        Err(code) => serde_json::json!({ "ok": false, "error": code }).to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{run_mycology_sync_once_json, secure_delivery_owner_token};
@@ -1315,6 +1347,45 @@ pub extern "system" fn Java_com_balabs_cultureops_mycology_MycologyNativeBridge_
         &organization_id,
         &request_id,
         &version_id,
+    );
+    match env.new_string(result) {
+        Ok(value) => value.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+/// JNI entry point for tenant-scoped biological catalog version discovery.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_balabs_cultureops_mycology_MycologyNativeBridge_nativeListBiologicalCatalogVersions(
+    mut env: jni::JNIEnv<'_>,
+    _this: jni::objects::JObject<'_>,
+    database_path: jni::objects::JString<'_>,
+    user_id: jni::objects::JString<'_>,
+    organization_id: jni::objects::JString<'_>,
+    request_id: jni::objects::JString<'_>,
+) -> jni::sys::jstring {
+    let Ok(database_path) = env.get_string(&database_path) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(user_id) = env.get_string(&user_id) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(organization_id) = env.get_string(&organization_id) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(request_id) = env.get_string(&request_id) else {
+        return std::ptr::null_mut();
+    };
+    let database_path: String = database_path.into();
+    let user_id: String = user_id.into();
+    let organization_id: String = organization_id.into();
+    let request_id: String = request_id.into();
+    let result = list_mycology_biological_catalog_versions_json(
+        &database_path,
+        &user_id,
+        &organization_id,
+        &request_id,
     );
     match env.new_string(result) {
         Ok(value) => value.into_raw(),
