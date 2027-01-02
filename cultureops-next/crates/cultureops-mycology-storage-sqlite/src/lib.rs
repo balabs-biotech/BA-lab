@@ -1064,11 +1064,8 @@ mod tests {
             CultivationCycleId::parse("CYC-APPEND-STRAIN").unwrap(),
             CultureId::parse("CUL-1").unwrap(),
             MaterialReference::new("MAT-1").unwrap(),
-            BiologicalStrainReference::new(
-                "catalog-v1",
-                StrainId::parse("STRAIN-1").unwrap(),
-            )
-            .unwrap(),
+            BiologicalStrainReference::new("catalog-v1", StrainId::parse("STRAIN-1").unwrap())
+                .unwrap(),
             CultivationEventId::parse("EVT-1").unwrap(),
             10,
         )
@@ -1077,11 +1074,8 @@ mod tests {
             CultivationCycleId::parse("CYC-APPEND-STRAIN").unwrap(),
             CultureId::parse("CUL-1").unwrap(),
             MaterialReference::new("MAT-1").unwrap(),
-            BiologicalStrainReference::new(
-                "catalog-v2",
-                StrainId::parse("STRAIN-2").unwrap(),
-            )
-            .unwrap(),
+            BiologicalStrainReference::new("catalog-v2", StrainId::parse("STRAIN-2").unwrap())
+                .unwrap(),
             CultivationEventId::parse("EVT-1").unwrap(),
             10,
         )
