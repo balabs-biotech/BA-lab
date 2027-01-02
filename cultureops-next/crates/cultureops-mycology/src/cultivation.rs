@@ -540,3 +540,47 @@ mod register_tests {
         assert!(register.cycles().is_empty());
     }
 }
+
+
+#[cfg(test)]
+mod biological_provenance_tests {
+    use super::*;
+    use crate::StrainId;
+
+    #[test]
+    fn cycle_can_pin_an_immutable_catalogue_version_and_strain_reference() {
+        let cycle = CultivationCycle::start_with_biological_strain(
+            CultivationCycleId::parse("CYC-PROVENANCE").unwrap(),
+            CultureId::parse("CUL-TEST").unwrap(),
+            MaterialReference::new("MAT-TEST").unwrap(),
+            BiologicalStrainReference::new("catalog-v3", StrainId::parse("STRAIN-TEST").unwrap()).unwrap(),
+            CultivationEventId::parse("EVT-PROVENANCE").unwrap(),
+            1,
+        ).unwrap();
+
+        let reference = cycle.biological_strain().unwrap();
+        assert_eq!(reference.catalog_version_id(), "catalog-v3");
+        assert_eq!(reference.strain_id().as_str(), "STRAIN-TEST");
+    }
+
+    #[test]
+    fn legacy_cycle_creation_keeps_biological_provenance_absent() {
+        let cycle = CultivationCycle::start(
+            CultivationCycleId::parse("CYC-LEGACY").unwrap(),
+            CultureId::parse("CUL-LEGACY").unwrap(),
+            MaterialReference::new("MAT-LEGACY").unwrap(),
+            CultivationEventId::parse("EVT-LEGACY").unwrap(),
+            1,
+        ).unwrap();
+
+        assert!(cycle.biological_strain().is_none());
+    }
+
+    #[test]
+    fn biological_provenance_rejects_blank_catalogue_version() {
+        assert!(BiologicalStrainReference::new(
+            "  ",
+            StrainId::parse("STRAIN-TEST").unwrap(),
+        ).is_err());
+    }
+}
