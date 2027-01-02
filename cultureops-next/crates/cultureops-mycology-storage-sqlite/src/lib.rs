@@ -723,7 +723,7 @@ impl MycologyCultivationRegisterPort<SqliteTransaction> for MycologySqliteStore<
             for event in cycle.events().iter().skip(old_len) {
                 let operation_id =
                     operation_id_for_event(cycle.id().as_str(), event.id().as_str())?;
-                let operation = cultureops_core::mycology_cultivation_sync_operation_v1(
+                let operation = cultureops_core::mycology_cultivation_sync_operation(
                     operation_id,
                     scope.clone(),
                     cultureops_core::MycologyCultivationSyncPayload::new(cycle, event.clone()),
