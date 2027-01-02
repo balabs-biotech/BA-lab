@@ -9,8 +9,8 @@ use cultureops_core::{
 };
 use cultureops_mycology::{
     CultivationCycle, CultivationCycleId, CultivationEventId, CultivationEventKind,
-    CultivationRegister, CultureId, MaterialReference, SubstrateId, SubstrateIngredient,
-    SubstrateRecipe,
+    BiologicalCatalog, CultivationRegister, CultureId, MaterialReference, Species, SpeciesId,
+    Strain, StrainId, SubstrateId, SubstrateIngredient, SubstrateRecipe,
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError, SqliteTransaction};
 use serde_json::{json, Value};
@@ -244,6 +244,97 @@ pub fn list_cultivation_cycles_json(
     let payload = serde_json::to_string(&rows).map_err(|_| invalid())?;
     transaction.commit()?;
     Ok(payload)
+}
+
+const BIOLOGICAL_CATALOG_RECORD_TYPE: &str = "mycology.biological-catalog.v1";
+
+/// Saves a validated, immutable catalogue snapshot under an explicit version ID.
+/// No species or strain records are seeded by this adapter.
+pub fn save_biological_catalog_version(
+    store: &SqliteLocalStore,
+    context: &ApplicationContext,
+    version_id: &str,
+    catalog: &BiologicalCatalog,
+) -> Result<(), SqliteStorageError> {
+    use cultureops_core::ApplicationTransaction;
+
+    if version_id.trim().is_empty() || version_id.chars().any(char::is_control) {
+        return Err(invalid());
+    }
+    let scope = LocalStorageScope::from_context(context);
+    let mut transaction = store.begin_local(&scope)?;
+    transaction.ensure_bound_context_scope(context)?;
+    let record_id = format!("version:{version_id}");
+    let payload = encode_biological_catalog(catalog)?;
+    match transaction.get_record(BIOLOGICAL_CATALOG_RECORD_TYPE, &record_id)? {
+        Some(existing) if existing == payload => {}
+        Some(_) => return Err(invalid()),
+        None => transaction.upsert_record(BIOLOGICAL_CATALOG_RECORD_TYPE, &record_id, &payload)?,
+    }
+    transaction.commit()
+}
+
+/// Reads one catalogue snapshot from the caller's tenant partition.
+pub fn load_biological_catalog_version(
+    store: &SqliteLocalStore,
+    context: &ApplicationContext,
+    version_id: &str,
+) -> Result<Option<BiologicalCatalog>, SqliteStorageError> {
+    use cultureops_core::ApplicationTransaction;
+
+    if version_id.trim().is_empty() || version_id.chars().any(char::is_control) {
+        return Err(invalid());
+    }
+    let scope = LocalStorageScope::from_context(context);
+    let mut transaction = store.begin_local(&scope)?;
+    transaction.ensure_bound_context_scope(context)?;
+    let record_id = format!("version:{version_id}");
+    let catalog = transaction
+        .get_record(BIOLOGICAL_CATALOG_RECORD_TYPE, &record_id)?
+        .map(|payload| decode_biological_catalog(&payload))
+        .transpose()?;
+    transaction.commit()?;
+    Ok(catalog)
+}
+
+fn encode_biological_catalog(catalog: &BiologicalCatalog) -> Result<String, SqliteStorageError> {
+    let species: Vec<Value> = catalog.species().iter().map(|item| json!({
+        "id": item.id.as_str(),
+        "scientific_name": item.scientific_name
+    })).collect();
+    let strains: Vec<Value> = catalog.strains().iter().map(|item| json!({
+        "id": item.id.as_str(),
+        "species_id": item.species_id.as_str(),
+        "designation": item.designation
+    })).collect();
+    serde_json::to_string(&json!({
+        "version": 1,
+        "species": species,
+        "strains": strains
+    })).map_err(|_| invalid())
+}
+
+fn decode_biological_catalog(payload: &str) -> Result<BiologicalCatalog, SqliteStorageError> {
+    let value: Value = serde_json::from_str(payload).map_err(|_| invalid())?;
+    if integer_field(&value, "version")? != 1 {
+        return Err(invalid());
+    }
+    let species_rows = value.get("species").and_then(Value::as_array).ok_or_else(invalid)?;
+    let strains_rows = value.get("strains").and_then(Value::as_array).ok_or_else(invalid)?;
+    let species = species_rows.iter().map(|row| {
+        Ok(Species {
+            id: SpeciesId::parse(string_field(row, "id")?).map_err(|_| invalid())?,
+            scientific_name: string_field(row, "scientific_name")?.to_owned(),
+        })
+    }).collect::<Result<Vec<_>, SqliteStorageError>>()?;
+    let strains = strains_rows.iter().map(|row| {
+        Ok(Strain {
+            id: StrainId::parse(string_field(row, "id")?).map_err(|_| invalid())?,
+            species_id: SpeciesId::parse(string_field(row, "species_id")?).map_err(|_| invalid())?,
+            designation: string_field(row, "designation")?.to_owned(),
+        })
+    }).collect::<Result<Vec<_>, SqliteStorageError>>()?;
+    BiologicalCatalog::new(species, strains).map_err(|_| invalid())
 }
 
 const SUBSTRATE_RECIPE_RECORD_TYPE: &str = "mycology.substrate-recipe.v1";
