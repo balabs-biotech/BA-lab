@@ -2108,3 +2108,6 @@ pub use cultivation::{
     CultivationEvent, CultivationEventId, CultivationEventKind, CultivationRegister,
     CultivationRegisterError,
 };
+
+mod substrate;
+pub use substrate::{SubstrateError, SubstrateId, SubstrateIngredient, SubstrateRecipe};
