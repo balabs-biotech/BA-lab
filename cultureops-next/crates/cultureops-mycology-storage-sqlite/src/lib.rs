@@ -8,7 +8,7 @@ use cultureops_core::{
     SyncOperationId,
 };
 use cultureops_mycology::{
-    BiologicalCatalog, CultivationCycle, CultivationCycleId, CultivationEventId,
+    BiologicalCatalog, BiologicalStrainReference, CultivationCycle, CultivationCycleId, CultivationEventId,
     CultivationEventKind, CultivationRegister, CultureId, MaterialReference, Species, SpeciesId,
     Strain, StrainId, SubstrateId, SubstrateIngredient, SubstrateRecipe,
 };
@@ -531,6 +531,10 @@ fn encode(register: &CultivationRegister) -> Result<String, SqliteStorageError> 
                 "id": cycle.id().as_str(),
                 "culture": cycle.inoculum_culture_id().as_str(),
                 "material": cycle.substrate_material().as_str(),
+                "biological_strain": cycle.biological_strain().map(|reference| json!({
+                    "catalog_version_id": reference.catalog_version_id(),
+                    "strain_id": reference.strain_id().as_str()
+                })),
                 "events": cycle.events().iter().map(|event| json!({
                     "id": event.id().as_str(),
                     "at": event.occurred_at(),
@@ -539,7 +543,7 @@ fn encode(register: &CultivationRegister) -> Result<String, SqliteStorageError> 
             })
         })
         .collect();
-    serde_json::to_string(&json!({"version":1,"cycles":cycles})).map_err(|_| invalid())
+    serde_json::to_string(&json!({"version":2,"cycles":cycles})).map_err(|_| invalid())
 }
 
 /// Deterministic, injective idempotency key for one cycle event.
@@ -568,6 +572,7 @@ fn validate_append_only(
         let new_cycle = next.cycle(old_cycle.id()).map_err(|_| invalid())?;
         if new_cycle.inoculum_culture_id().as_str() != old_cycle.inoculum_culture_id().as_str()
             || new_cycle.substrate_material().as_str() != old_cycle.substrate_material().as_str()
+            || new_cycle.biological_strain() != old_cycle.biological_strain()
             || new_cycle.events().len() < old_cycle.events().len()
             || !new_cycle.events().starts_with(old_cycle.events())
         {
@@ -579,7 +584,8 @@ fn validate_append_only(
 
 fn decode(payload: &str) -> Result<CultivationRegister, SqliteStorageError> {
     let value: Value = serde_json::from_str(payload).map_err(|_| invalid())?;
-    if value.get("version").and_then(Value::as_u64) != Some(1) {
+    let version = value.get("version").and_then(Value::as_u64).ok_or_else(invalid)?;
+    if version != 1 && version != 2 {
         return Err(invalid());
     }
     let rows = value
@@ -596,13 +602,44 @@ fn decode(payload: &str) -> Result<CultivationRegister, SqliteStorageError> {
         if string_field(first.get("kind").ok_or_else(invalid)?, "type")? != "inoculated" {
             return Err(invalid());
         }
-        let mut cycle = CultivationCycle::start(
-            CultivationCycleId::parse(string_field(row, "id")?).map_err(|_| invalid())?,
-            CultureId::parse(string_field(row, "culture")?).map_err(|_| invalid())?,
-            MaterialReference::new(string_field(row, "material")?).map_err(|_| invalid())?,
-            CultivationEventId::parse(string_field(first, "id")?).map_err(|_| invalid())?,
-            integer_field(first, "at")?,
-        )
+        let cycle_id =
+            CultivationCycleId::parse(string_field(row, "id")?).map_err(|_| invalid())?;
+        let culture_id =
+            CultureId::parse(string_field(row, "culture")?).map_err(|_| invalid())?;
+        let material =
+            MaterialReference::new(string_field(row, "material")?).map_err(|_| invalid())?;
+        let first_event_id =
+            CultivationEventId::parse(string_field(first, "id")?).map_err(|_| invalid())?;
+        let first_event_at = integer_field(first, "at")?;
+        let biological_strain = match row.get("biological_strain") {
+            None | Some(Value::Null) => None,
+            Some(reference) if version == 2 => Some(
+                BiologicalStrainReference::new(
+                    string_field(reference, "catalog_version_id")?,
+                    StrainId::parse(string_field(reference, "strain_id")?)
+                        .map_err(|_| invalid())?,
+                )
+                .map_err(|_| invalid())?,
+            ),
+            Some(_) => return Err(invalid()),
+        };
+        let mut cycle = match biological_strain {
+            Some(reference) => CultivationCycle::start_with_biological_strain(
+                cycle_id,
+                culture_id,
+                material,
+                reference,
+                first_event_id,
+                first_event_at,
+            ),
+            None => CultivationCycle::start(
+                cycle_id,
+                culture_id,
+                material,
+                first_event_id,
+                first_event_at,
+            ),
+        }
         .map_err(|_| invalid())?;
         for event in events.iter().skip(1) {
             let id =
