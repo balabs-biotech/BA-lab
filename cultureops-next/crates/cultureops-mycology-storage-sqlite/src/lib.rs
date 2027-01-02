@@ -968,6 +968,64 @@ mod tests {
     }
 
     #[test]
+    fn provenance_cycle_enqueues_a_durable_v2_outbox_operation() {
+        let path = test_path("provenance-v2-outbox");
+        let context = test_context();
+        let scope = LocalStorageScope::from_context(&context);
+        let cycle = CultivationCycle::start_with_biological_strain(
+            CultivationCycleId::parse("CYC-PROVENANCE-OUTBOX").unwrap(),
+            CultureId::parse("CUL-PROVENANCE-OUTBOX").unwrap(),
+            MaterialReference::new("MAT-PROVENANCE-OUTBOX").unwrap(),
+            BiologicalStrainReference::new(
+                "catalog-v7",
+                StrainId::parse("strain-v7-1").unwrap(),
+            )
+            .unwrap(),
+            CultivationEventId::parse("EVT-PROVENANCE-OUTBOX").unwrap(),
+            100,
+        )
+        .unwrap();
+        let mut register = CultivationRegister::new();
+        register.register(cycle).unwrap();
+
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let adapter = MycologySqliteStore::new(&store);
+        let mut transaction = store.begin_local(&scope).unwrap();
+        adapter
+            .save_cultivation_register(&mut transaction, &context, &register)
+            .unwrap();
+        let pending = store.pending_entries(&mut transaction, &scope, 8).unwrap();
+        assert_eq!(pending.len(), 1);
+        let operation = pending[0].operation();
+        let metadata = operation.payload_metadata().unwrap();
+        assert_eq!(metadata.schema_version(), 2);
+        assert!(operation.payload().contains(
+            r#""biological_catalog_version_id":"catalog-v7""#
+        ));
+        assert!(operation.payload().contains(
+            r#""biological_strain_id":"strain-v7-1""#
+        ));
+        transaction.commit().unwrap();
+
+        let mut reopened_transaction = store.begin_local(&scope).unwrap();
+        let restored = store
+            .pending_entries(&mut reopened_transaction, &scope, 8)
+            .unwrap();
+        assert_eq!(restored.len(), 1);
+        assert_eq!(
+            restored[0].operation().payload_metadata().unwrap().schema_version(),
+            2
+        );
+        assert_eq!(restored[0].operation().payload(), operation.payload());
+        reopened_transaction.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
+    #[test]
     fn decoder_keeps_legacy_version_one_cycles_without_biological_provenance() {
         let payload = json!({"version":1,"cycles":[{
             "id":"CYC-LEGACY","culture":"CUL-LEGACY","material":"MAT-LEGACY","events":[
