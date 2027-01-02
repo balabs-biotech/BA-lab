@@ -86,9 +86,8 @@ impl MycologyCultivationSyncPayload {
                 format!(r#"{{"reason":{reason},"type":"aborted"}}"#)
             }
         };
-        let event_json = format!(
-            r#"{{"event_id":{event_id},"kind":{kind},"occurred_at":{occurred_at}}}"#
-        );
+        let event_json =
+            format!(r#"{{"event_id":{event_id},"kind":{kind},"occurred_at":{occurred_at}}}"#);
         let json = match (
             self.biological_catalog_version_id.as_deref(),
             self.biological_strain_id.as_deref(),
@@ -175,9 +174,7 @@ pub fn mycology_cultivation_sync_operation_v1(
     scope: LocalStorageScope,
     payload: MycologyCultivationSyncPayload,
 ) -> Result<SyncOperation<String>, MycologyCultivationSyncOperationError> {
-    if payload.biological_catalog_version_id.is_some()
-        || payload.biological_strain_id.is_some()
-    {
+    if payload.biological_catalog_version_id.is_some() || payload.biological_strain_id.is_some() {
         return Err(MycologyCultivationSyncOperationError::InvalidPayload(
             MycologyCultivationPayloadError::InvalidBiologicalProvenance,
         ));
@@ -528,20 +525,15 @@ mod tests {
     }
     #[test]
     fn biological_provenance_uses_v2_and_is_pinned_through_the_transport_envelope() {
-        use crate::{
-            ApplicationContext, OrganizationId, RequestId, SyncPayloadDigest, UserId,
-        };
-        use cultureops_mycology::{BiologicalStrainReference, StrainId, CultivationRegister};
+        use crate::{ApplicationContext, OrganizationId, RequestId, SyncPayloadDigest, UserId};
+        use cultureops_mycology::{BiologicalStrainReference, CultivationRegister, StrainId};
 
         let cycle = CultivationCycle::start_with_biological_strain(
             CultivationCycleId::parse("cycle-v2").unwrap(),
             CultureId::parse("culture-1").unwrap(),
             MaterialReference::new("substrate-1").unwrap(),
-            BiologicalStrainReference::new(
-                "catalog-v7",
-                StrainId::parse("strain-v7-1").unwrap(),
-            )
-            .unwrap(),
+            BiologicalStrainReference::new("catalog-v7", StrainId::parse("strain-v7-1").unwrap())
+                .unwrap(),
             CultivationEventId::parse("event-v2").unwrap(),
             100,
         )
@@ -565,17 +557,17 @@ mod tests {
         )
         .unwrap();
         let metadata = operation.payload_metadata().unwrap();
-        assert_eq!(metadata.schema_version(), MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V2);
+        assert_eq!(
+            metadata.schema_version(),
+            MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V2
+        );
         assert_eq!(metadata.canonical_payload_bytes(), Some(bytes.as_slice()));
         assert_eq!(metadata.digest(), &SyncPayloadDigest::sha256(&bytes));
         assert!(metadata.canonical_bytes_verified());
 
-        let request = crate::SyncApplyRequest::new(
-            context,
-            operation,
-            SyncPayloadDigest::sha256(&bytes),
-        )
-        .unwrap();
+        let request =
+            crate::SyncApplyRequest::new(context, operation, SyncPayloadDigest::sha256(&bytes))
+                .unwrap();
         let mut register = CultivationRegister::new();
         register.register(cycle).unwrap();
         let envelope = mycology_cultivation_sync_envelope_v1(request, &register).unwrap();
@@ -593,5 +585,4 @@ mod tests {
             r#"{"cycle_id":"cycle-1","event":{"event_id":"event-0","kind":{"type":"inoculated"},"occurred_at":100},"inoculum_culture_id":"culture-1","schema_version":1,"substrate_material_id":"substrate-1"}"#
         );
     }
-
 }
