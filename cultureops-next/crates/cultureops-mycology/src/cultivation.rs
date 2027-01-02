@@ -145,7 +145,10 @@ impl BiologicalStrainReference {
         {
             return Err(CultivationCycleError::InvalidCatalogVersion);
         }
-        Ok(Self { catalog_version_id, strain_id })
+        Ok(Self {
+            catalog_version_id,
+            strain_id,
+        })
     }
 
     pub fn catalog_version_id(&self) -> &str {
@@ -610,10 +613,15 @@ mod biological_provenance_tests {
             CultivationCycleId::parse("CYC-PROVENANCE").unwrap(),
             CultureId::parse("CUL-TEST").unwrap(),
             MaterialReference::new("MAT-TEST").unwrap(),
-            BiologicalStrainReference::new("catalog-v3", StrainId::parse("STRAIN-TEST").unwrap()).unwrap(),
+            BiologicalStrainReference::new(
+                "catalog-v3",
+                StrainId::parse("STRAIN-TEST").unwrap(),
+            )
+            .unwrap(),
             CultivationEventId::parse("EVT-PROVENANCE").unwrap(),
             1,
-        ).unwrap();
+        )
+        .unwrap();
 
         let reference = cycle.biological_strain().unwrap();
         assert_eq!(reference.catalog_version_id(), "catalog-v3");
@@ -628,16 +636,16 @@ mod biological_provenance_tests {
             MaterialReference::new("MAT-LEGACY").unwrap(),
             CultivationEventId::parse("EVT-LEGACY").unwrap(),
             1,
-        ).unwrap();
+        )
+        .unwrap();
 
         assert!(cycle.biological_strain().is_none());
     }
 
     #[test]
     fn biological_provenance_rejects_blank_catalogue_version() {
-        assert!(BiologicalStrainReference::new(
-            "  ",
-            StrainId::parse("STRAIN-TEST").unwrap(),
-        ).is_err());
+        assert!(
+            BiologicalStrainReference::new("  ", StrainId::parse("STRAIN-TEST").unwrap()).is_err()
+        );
     }
 }
