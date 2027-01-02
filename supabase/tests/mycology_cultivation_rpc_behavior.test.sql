@@ -180,6 +180,45 @@ begin
     null;
   end;
 
+  -- Version 2 pins immutable catalogue and strain identity on cycle creation.
+  v_payload := format(
+    '{"biological_catalog_version_id":"catalog-v7","biological_strain_id":"strain-v7-1","cycle_id":"CYC-RPC-PROVENANCE","event":{"event_id":"EVT-RPC-PROVENANCE-1","kind":{"type":"inoculated"},"occurred_at":400},"inoculum_culture_id":"%s","schema_version":2,"substrate_material_id":"%s"}',
+    v_culture, v_material
+  );
+  v_receipt := public.accept_mycology_cultivation_event(
+    v_org, 'CYC-RPC-PROVENANCE', 0, 'OP-RPC-PROVENANCE-1', v_payload,
+    encode(digest(convert_to(v_payload, 'UTF8'), 'sha256'), 'hex')
+  );
+  if not exists (
+    select 1 from public.mycology_cultivation_cycles c
+     where c.organization_id = v_org and c.id = 'CYC-RPC-PROVENANCE'
+       and c.biological_catalog_version_id = 'catalog-v7'
+       and c.biological_strain_id = 'strain-v7-1'
+  ) then
+    raise exception 'FAIL: version 2 biological provenance was not persisted';
+  end if;
+
+  v_payload := format(
+    '{"biological_catalog_version_id":"catalog-v7","biological_strain_id":"strain-v7-1","cycle_id":"CYC-RPC-PROVENANCE","event":{"event_id":"EVT-RPC-PROVENANCE-2","kind":{"type":"fruiting_initiated"},"occurred_at":410},"inoculum_culture_id":"%s","schema_version":2,"substrate_material_id":"%s"}',
+    v_culture, v_material
+  );
+  perform public.accept_mycology_cultivation_event(
+    v_org, 'CYC-RPC-PROVENANCE', 1, 'OP-RPC-PROVENANCE-2', v_payload,
+    encode(digest(convert_to(v_payload, 'UTF8'), 'sha256'), 'hex')
+  );
+
+  v_payload := replace(v_payload, '"biological_strain_id":"strain-v7-1"',
+                       '"biological_strain_id":"strain-v7-2"');
+  begin
+    perform public.accept_mycology_cultivation_event(
+      v_org, 'CYC-RPC-PROVENANCE', 2, 'OP-RPC-PROVENANCE-MISMATCH', v_payload,
+      encode(digest(convert_to(v_payload, 'UTF8'), 'sha256'), 'hex')
+    );
+    raise exception 'FAIL: changed biological provenance was accepted';
+  exception when check_violation then
+    null;
+  end;
+
   -- Aborting an independent cycle records the reason and prevents later transitions.
   v_payload := format(
     '{"cycle_id":"CYC-RPC-ABORTED","event":{"event_id":"EVT-RPC-ABORTED-1","kind":{"type":"inoculated"},"occurred_at":300},"inoculum_culture_id":"%s","schema_version":1,"substrate_material_id":"%s"}',
