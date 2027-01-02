@@ -976,11 +976,8 @@ mod tests {
             CultivationCycleId::parse("CYC-PROVENANCE-OUTBOX").unwrap(),
             CultureId::parse("CUL-PROVENANCE-OUTBOX").unwrap(),
             MaterialReference::new("MAT-PROVENANCE-OUTBOX").unwrap(),
-            BiologicalStrainReference::new(
-                "catalog-v7",
-                StrainId::parse("strain-v7-1").unwrap(),
-            )
-            .unwrap(),
+            BiologicalStrainReference::new("catalog-v7", StrainId::parse("strain-v7-1").unwrap())
+                .unwrap(),
             CultivationEventId::parse("EVT-PROVENANCE-OUTBOX").unwrap(),
             100,
         )
@@ -999,12 +996,12 @@ mod tests {
         let operation = pending[0].operation();
         let metadata = operation.payload_metadata().unwrap();
         assert_eq!(metadata.schema_version(), 2);
-        assert!(operation.payload().contains(
-            r#""biological_catalog_version_id":"catalog-v7""#
-        ));
-        assert!(operation.payload().contains(
-            r#""biological_strain_id":"strain-v7-1""#
-        ));
+        assert!(operation
+            .payload()
+            .contains(r#""biological_catalog_version_id":"catalog-v7""#));
+        assert!(operation
+            .payload()
+            .contains(r#""biological_strain_id":"strain-v7-1""#));
         transaction.commit().unwrap();
 
         let mut reopened_transaction = store.begin_local(&scope).unwrap();
@@ -1013,7 +1010,11 @@ mod tests {
             .unwrap();
         assert_eq!(restored.len(), 1);
         assert_eq!(
-            restored[0].operation().payload_metadata().unwrap().schema_version(),
+            restored[0]
+                .operation()
+                .payload_metadata()
+                .unwrap()
+                .schema_version(),
             2
         );
         assert_eq!(restored[0].operation().payload(), operation.payload());
