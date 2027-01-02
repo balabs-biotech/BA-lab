@@ -1112,10 +1112,7 @@ mod tests {
             canonical_payload["biological_catalog_version_id"],
             "catalog-v7"
         );
-        assert_eq!(
-            canonical_payload["biological_strain_id"],
-            "strain-v7-1"
-        );
+        assert_eq!(canonical_payload["biological_strain_id"], "strain-v7-1");
 
         drop(store);
         let _ = std::fs::remove_file(&path);
