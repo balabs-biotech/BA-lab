@@ -175,6 +175,13 @@ pub fn mycology_cultivation_sync_operation_v1(
     scope: LocalStorageScope,
     payload: MycologyCultivationSyncPayload,
 ) -> Result<SyncOperation<String>, MycologyCultivationSyncOperationError> {
+    if payload.biological_catalog_version_id.is_some()
+        || payload.biological_strain_id.is_some()
+    {
+        return Err(MycologyCultivationSyncOperationError::InvalidPayload(
+            MycologyCultivationPayloadError::InvalidBiologicalProvenance,
+        ));
+    }
     let bytes = payload
         .canonical_bytes()
         .map_err(MycologyCultivationSyncOperationError::InvalidPayload)?;
