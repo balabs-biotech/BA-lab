@@ -789,6 +789,19 @@ mod tests {
     }
 
     #[test]
+    fn biological_catalog_version_listing_requires_a_cached_partition_identity() {
+        let result = super::list_mycology_biological_catalog_versions_json(
+            "/tmp/mycology-bridge-test.sqlite",
+            "",
+            "org-1",
+            "req-1",
+        );
+        let payload: serde_json::Value = serde_json::from_str(&result).unwrap();
+        assert_eq!(payload["ok"], false);
+        assert_eq!(payload["error"], "local_identity_unavailable");
+    }
+
+    #[test]
     fn sync_inbox_listing_requires_a_cached_partition_identity() {
         let result = super::list_mycology_sync_inbox_json(
             "/tmp/mycology-bridge-test.sqlite",
