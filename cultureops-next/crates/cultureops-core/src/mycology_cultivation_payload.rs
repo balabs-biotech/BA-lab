@@ -9,6 +9,7 @@ use cultureops_mycology::{
 
 pub const MYCOLOGY_CULTIVATION_PAYLOAD_KIND_V1: &str = "mycology.cultivation-event";
 pub const MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V1: u16 = 1;
+pub const MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V2: u16 = 2;
 pub const MYCOLOGY_CULTIVATION_CANONICALIZATION_V1: &str = "rfc8785-jcs";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -16,6 +17,8 @@ pub struct MycologyCultivationSyncPayload {
     cycle_id: String,
     inoculum_culture_id: String,
     substrate_material_id: String,
+    biological_catalog_version_id: Option<String>,
+    biological_strain_id: Option<String>,
     event: CultivationEvent,
 }
 
@@ -25,6 +28,12 @@ impl MycologyCultivationSyncPayload {
             cycle_id: cycle.id().as_str().to_owned(),
             inoculum_culture_id: cycle.inoculum_culture_id().as_str().to_owned(),
             substrate_material_id: cycle.substrate_material().as_str().to_owned(),
+            biological_catalog_version_id: cycle
+                .biological_strain()
+                .map(|reference| reference.catalog_version_id().to_owned()),
+            biological_strain_id: cycle
+                .biological_strain()
+                .map(|reference| reference.strain_id().as_str().to_owned()),
             event,
         }
     }
@@ -77,9 +86,23 @@ impl MycologyCultivationSyncPayload {
                 format!(r#"{{"reason":{reason},"type":"aborted"}}"#)
             }
         };
-        let json = format!(
-            r#"{{"cycle_id":{cycle_id},"event":{{"event_id":{event_id},"kind":{kind},"occurred_at":{occurred_at}}},"inoculum_culture_id":{inoculum_culture_id},"schema_version":1,"substrate_material_id":{substrate_material_id}}}"#
+        let event_json = format!(
+            r#"{{"event_id":{event_id},"kind":{kind},"occurred_at":{occurred_at}}}"#
         );
+        let json = match (
+            self.biological_catalog_version_id.as_deref(),
+            self.biological_strain_id.as_deref(),
+        ) {
+            (None, None) => format!(
+                r#"{{"cycle_id":{cycle_id},"event":{event_json},"inoculum_culture_id":{inoculum_culture_id},"schema_version":1,"substrate_material_id":{substrate_material_id}}}"#
+            ),
+            (Some(catalog_version), Some(strain_id)) => format!(
+                r#"{{"biological_catalog_version_id":{},"biological_strain_id":{},"cycle_id":{cycle_id},"event":{event_json},"inoculum_culture_id":{inoculum_culture_id},"schema_version":2,"substrate_material_id":{substrate_material_id}}}"#,
+                json_string(catalog_version),
+                json_string(strain_id),
+            ),
+            _ => return Err(MycologyCultivationPayloadError::InvalidBiologicalProvenance),
+        };
         Ok(json.into_bytes())
     }
 }
@@ -91,6 +114,7 @@ fn json_string(value: &str) -> String {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MycologyCultivationPayloadError {
     InvalidEvent,
+    InvalidBiologicalProvenance,
 }
 
 /// Formats a finite binary64 using the ECMAScript/JCS decimal thresholds.
@@ -171,6 +195,38 @@ pub fn mycology_cultivation_sync_operation_v1(
     .map_err(MycologyCultivationSyncOperationError::InvalidMetadata)
 }
 
+/// Creates an operation using the payload schema pinned by the cycle.
+/// Cycles without biological provenance retain the byte-identical V1 contract.
+pub fn mycology_cultivation_sync_operation(
+    operation_id: SyncOperationId,
+    scope: LocalStorageScope,
+    payload: MycologyCultivationSyncPayload,
+) -> Result<SyncOperation<String>, MycologyCultivationSyncOperationError> {
+    let bytes = payload
+        .canonical_bytes()
+        .map_err(MycologyCultivationSyncOperationError::InvalidPayload)?;
+    let schema_version = if payload.biological_catalog_version_id.is_some() {
+        MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V2
+    } else {
+        MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V1
+    };
+    let serialized = String::from_utf8(bytes.clone()).map_err(|_| {
+        MycologyCultivationSyncOperationError::InvalidPayload(
+            MycologyCultivationPayloadError::InvalidEvent,
+        )
+    })?;
+    SyncOperation::new_versioned_from_canonical_bytes(
+        operation_id,
+        scope,
+        serialized,
+        MYCOLOGY_CULTIVATION_PAYLOAD_KIND_V1,
+        schema_version,
+        MYCOLOGY_CULTIVATION_CANONICALIZATION_V1,
+        &bytes,
+    )
+    .map_err(MycologyCultivationSyncOperationError::InvalidMetadata)
+}
+
 /// Builds a transport envelope only when the queued event is present at the
 /// expected position in the persisted, append-only cultivation history.
 /// The server revision starts at zero before the first event, so the zero-based
@@ -183,8 +239,13 @@ pub fn mycology_cultivation_sync_envelope_v1(
     let metadata = operation
         .payload_metadata()
         .ok_or(MycologyCultivationEnvelopeError::UnpinnedPayload)?;
+    let schema_version = metadata.schema_version();
     if metadata.payload_kind() != MYCOLOGY_CULTIVATION_PAYLOAD_KIND_V1
-        || metadata.schema_version() != MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V1
+        || !matches!(
+            schema_version,
+            MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V1
+                | MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V2
+        )
         || metadata.canonicalization() != MYCOLOGY_CULTIVATION_CANONICALIZATION_V1
         || metadata.digest_algorithm() != "sha256"
     {
@@ -201,7 +262,7 @@ pub fn mycology_cultivation_sync_envelope_v1(
     if payload
         .get("schema_version")
         .and_then(serde_json::Value::as_u64)
-        != Some(u64::from(MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V1))
+        != Some(u64::from(schema_version))
     {
         return Err(MycologyCultivationEnvelopeError::InvalidPayload);
     }
@@ -243,7 +304,7 @@ pub fn mycology_cultivation_sync_envelope_v1(
     SyncTransportEnvelope::from_apply_request(
         request,
         SyncProtocolVersion::CURRENT,
-        MYCOLOGY_CULTIVATION_PAYLOAD_SCHEMA_VERSION_V1,
+        schema_version,
         Some(event_index as u64),
     )
     .map_err(MycologyCultivationEnvelopeError::Envelope)
