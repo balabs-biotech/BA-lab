@@ -15,10 +15,10 @@ class MycologySyncInboxFormatterTest {
 
         assertEquals(
             listOf(
-                "op-pending · En attente · 2 tentative(s) · Dernière tentative 2025-01-01 00:00 UTC · Bail jusqu'au 2025-01-01 00:03 UTC · Nouvelle tentative après 2025-01-01 00:05 UTC",
+                "op-pending · En attente · 2 tentative(s) · Dernière tentative 2025-01-01 00:00:00 UTC · Bail jusqu'au 2025-01-01 00:03:00 UTC · Nouvelle tentative après 2025-01-01 00:05:00 UTC",
                 "op-ack · Synchronisé · 1 tentative(s) · Dernière tentative 2024-12-31 23:58:20 UTC",
                 "op-conflict · Conflit · Autorisation révoquée · 3 tentative(s) · Dernière tentative 2024-12-31 23:56:40 UTC",
-                "op-rejected · Rejeté · Empreinte du contenu invalide · 1 tentative(s) · Dernière tentative 2024-12-31 23:55 UTC",
+                "op-rejected · Rejeté · Empreinte du contenu invalide · 1 tentative(s) · Dernière tentative 2024-12-31 23:55:00 UTC",
             ),
             MycologySyncInboxFormatter.format(entries),
         )
