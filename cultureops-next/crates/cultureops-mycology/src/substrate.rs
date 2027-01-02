@@ -36,12 +36,22 @@ pub enum SubstrateError {
 impl fmt::Display for SubstrateError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
-            Self::InvalidId => "substrate identifier must not be blank or contain control characters",
-            Self::InvalidName => "substrate recipe name must not be blank or contain control characters",
+            Self::InvalidId => {
+                "substrate identifier must not be blank or contain control characters"
+            }
+            Self::InvalidName => {
+                "substrate recipe name must not be blank or contain control characters"
+            }
             Self::EmptyComposition => "substrate recipe must contain at least one material",
-            Self::InvalidIngredientPercentage => "ingredient dry-mass percentage must be finite and positive",
-            Self::DuplicateMaterial => "substrate recipe cannot list the same material more than once",
-            Self::CompositionExceedsOneHundredPercent => "ingredient dry-mass percentages cannot exceed 100 percent in total",
+            Self::InvalidIngredientPercentage => {
+                "ingredient dry-mass percentage must be finite and positive"
+            }
+            Self::DuplicateMaterial => {
+                "substrate recipe cannot list the same material more than once"
+            }
+            Self::CompositionExceedsOneHundredPercent => {
+                "ingredient dry-mass percentages cannot exceed 100 percent in total"
+            }
         };
         formatter.write_str(message)
     }
@@ -57,10 +67,7 @@ pub struct SubstrateIngredient {
 }
 
 impl SubstrateIngredient {
-    pub fn new(
-        material: MaterialReference,
-        dry_mass_percent: f64,
-    ) -> Result<Self, SubstrateError> {
+    pub fn new(material: MaterialReference, dry_mass_percent: f64) -> Result<Self, SubstrateError> {
         if !dry_mass_percent.is_finite() || dry_mass_percent <= 0.0 {
             return Err(SubstrateError::InvalidIngredientPercentage);
         }
@@ -137,8 +144,13 @@ impl SubstrateRecipe {
     /// This can represent a future addition or an unspecified component;
     /// it is not interpreted as water or moisture.
     pub fn unallocated_dry_mass_percent(&self) -> f64 {
-        (100.0 - self.ingredients.iter().map(|item| item.dry_mass_percent).sum::<f64>())
-            .max(0.0)
+        (100.0
+            - self
+                .ingredients
+                .iter()
+                .map(|item| item.dry_mass_percent)
+                .sum::<f64>())
+        .max(0.0)
     }
 }
 
@@ -155,8 +167,12 @@ mod tests {
         let recipe = SubstrateRecipe::new(
             SubstrateId::parse("SUB-001").unwrap(),
             "Pleurotus hardwood base",
-            vec![ingredient("MAT-SAWDUST", 80.0), ingredient("MAT-BRAN", 15.0)],
-        ).unwrap();
+            vec![
+                ingredient("MAT-SAWDUST", 80.0),
+                ingredient("MAT-BRAN", 15.0),
+            ],
+        )
+        .unwrap();
 
         assert_eq!(recipe.ingredients().len(), 2);
         assert_eq!(recipe.unallocated_dry_mass_percent(), 5.0);
@@ -165,7 +181,11 @@ mod tests {
     #[test]
     fn substrate_recipe_rejects_blank_name_and_empty_composition() {
         assert_eq!(
-            SubstrateRecipe::new(SubstrateId::parse("SUB-1").unwrap(), " ", vec![ingredient("MAT-A", 100.0)]),
+            SubstrateRecipe::new(
+                SubstrateId::parse("SUB-1").unwrap(),
+                " ",
+                vec![ingredient("MAT-A", 100.0)]
+            ),
             Err(SubstrateError::InvalidName)
         );
         assert_eq!(
