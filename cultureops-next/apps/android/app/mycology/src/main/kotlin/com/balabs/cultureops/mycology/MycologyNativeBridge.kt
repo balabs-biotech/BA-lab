@@ -90,6 +90,13 @@ internal object MycologyNativeBridge {
         limit: Int,
     ): String?
 
+    external fun nativeListBiologicalCatalogVersions(
+        databasePath: String,
+        userId: String,
+        organizationId: String,
+        requestId: String,
+    ): String?
+
     external fun nativeLoadBiologicalCatalog(
         databasePath: String,
         userId: String,
