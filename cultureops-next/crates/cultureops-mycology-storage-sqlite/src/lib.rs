@@ -286,7 +286,7 @@ pub fn load_biological_catalog_version(
         return Err(invalid());
     }
     let scope = LocalStorageScope::from_context(context);
-    let mut transaction = store.begin_local(&scope)?;
+    let transaction = store.begin_local(&scope)?;
     transaction.ensure_bound_context_scope(context)?;
     let record_id = format!("version:{version_id}");
     let catalog = transaction
@@ -398,7 +398,7 @@ pub fn load_substrate_recipe(
 
     let id = SubstrateId::parse(recipe_id).map_err(|_| invalid())?;
     let scope = LocalStorageScope::from_context(context);
-    let mut transaction = store.begin_local(&scope)?;
+    let transaction = store.begin_local(&scope)?;
     transaction.ensure_bound_context_scope(context)?;
     let record_id = format!("recipe:{}", id.as_str());
     let recipe = transaction
