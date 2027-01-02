@@ -211,9 +211,7 @@ fn load_mycology_biological_catalog_json(
         let store = SqliteLocalStore::open(Path::new(database_path))
             .map_err(|_| "local_storage_unavailable")?;
         let catalog = cultureops_mycology_storage_sqlite::load_biological_catalog_version(
-            &store,
-            &context,
-            version_id,
+            &store, &context, version_id,
         )
         .map_err(|_| "local_storage_unavailable")?;
         let Some(catalog) = catalog else {
@@ -225,15 +223,27 @@ fn load_mycology_biological_catalog_json(
                 "strains": []
             }));
         };
-        let species = catalog.species().iter().map(|item| serde_json::json!({
-            "id": item.id.as_str(),
-            "scientific_name": item.scientific_name
-        })).collect::<Vec<_>>();
-        let strains = catalog.strains().iter().map(|item| serde_json::json!({
-            "id": item.id.as_str(),
-            "species_id": item.species_id.as_str(),
-            "designation": item.designation
-        })).collect::<Vec<_>>();
+        let species = catalog
+            .species()
+            .iter()
+            .map(|item| {
+                serde_json::json!({
+                    "id": item.id.as_str(),
+                    "scientific_name": item.scientific_name
+                })
+            })
+            .collect::<Vec<_>>();
+        let strains = catalog
+            .strains()
+            .iter()
+            .map(|item| {
+                serde_json::json!({
+                    "id": item.id.as_str(),
+                    "species_id": item.species_id.as_str(),
+                    "designation": item.designation
+                })
+            })
+            .collect::<Vec<_>>();
         Ok(serde_json::json!({
             "ok": true,
             "version_id": version_id,
@@ -1287,7 +1297,11 @@ pub extern "system" fn Java_com_balabs_cultureops_mycology_MycologyNativeBridge_
     let request_id: String = request_id.into();
     let version_id: String = version_id.into();
     let result = load_mycology_biological_catalog_json(
-        &database_path, &user_id, &organization_id, &request_id, &version_id,
+        &database_path,
+        &user_id,
+        &organization_id,
+        &request_id,
+        &version_id,
     );
     match env.new_string(result) {
         Ok(value) => value.into_raw(),
