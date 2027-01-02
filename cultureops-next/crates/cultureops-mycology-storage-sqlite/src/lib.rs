@@ -775,6 +775,36 @@ mod tests {
     }
 
     #[test]
+    fn biological_catalog_version_listing_is_sorted_and_tenant_scoped() {
+        let path = test_path("biological-catalog-version-list");
+        let context = test_context();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let catalog = sample_biological_catalog();
+
+        save_biological_catalog_version(&store, &context, "v2", &catalog).unwrap();
+        save_biological_catalog_version(&store, &context, "v1", &catalog).unwrap();
+
+        assert_eq!(
+            list_biological_catalog_versions(&store, &context).unwrap(),
+            vec!["v1".to_owned(), "v2".to_owned()]
+        );
+
+        let other_context = ApplicationContext::new(
+            UserId::parse("myco-other-user").unwrap(),
+            OrganizationId::parse("myco-other-org").unwrap(),
+            RequestId::parse("myco-other-request").unwrap(),
+        );
+        assert!(list_biological_catalog_versions(&store, &other_context)
+            .unwrap()
+            .is_empty());
+
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
+    #[test]
     fn biological_catalog_versions_persist_and_remain_tenant_scoped() {
         let path = test_path("biological-catalog");
         let context = test_context();
