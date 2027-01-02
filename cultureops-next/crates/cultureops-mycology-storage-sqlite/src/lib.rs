@@ -8,8 +8,8 @@ use cultureops_core::{
     SyncOperationId,
 };
 use cultureops_mycology::{
-    CultivationCycle, CultivationCycleId, CultivationEventId, CultivationEventKind,
-    BiologicalCatalog, CultivationRegister, CultureId, MaterialReference, Species, SpeciesId,
+    BiologicalCatalog, CultivationCycle, CultivationCycleId, CultivationEventId,
+    CultivationEventKind, CultivationRegister, CultureId, MaterialReference, Species, SpeciesId,
     Strain, StrainId, SubstrateId, SubstrateIngredient, SubstrateRecipe,
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError, SqliteTransaction};
@@ -298,20 +298,33 @@ pub fn load_biological_catalog_version(
 }
 
 fn encode_biological_catalog(catalog: &BiologicalCatalog) -> Result<String, SqliteStorageError> {
-    let species: Vec<Value> = catalog.species().iter().map(|item| json!({
-        "id": item.id.as_str(),
-        "scientific_name": item.scientific_name
-    })).collect();
-    let strains: Vec<Value> = catalog.strains().iter().map(|item| json!({
-        "id": item.id.as_str(),
-        "species_id": item.species_id.as_str(),
-        "designation": item.designation
-    })).collect();
+    let species: Vec<Value> = catalog
+        .species()
+        .iter()
+        .map(|item| {
+            json!({
+                "id": item.id.as_str(),
+                "scientific_name": item.scientific_name
+            })
+        })
+        .collect();
+    let strains: Vec<Value> = catalog
+        .strains()
+        .iter()
+        .map(|item| {
+            json!({
+                "id": item.id.as_str(),
+                "species_id": item.species_id.as_str(),
+                "designation": item.designation
+            })
+        })
+        .collect();
     serde_json::to_string(&json!({
         "version": 1,
         "species": species,
         "strains": strains
-    })).map_err(|_| invalid())
+    }))
+    .map_err(|_| invalid())
 }
 
 fn decode_biological_catalog(payload: &str) -> Result<BiologicalCatalog, SqliteStorageError> {
@@ -319,21 +332,34 @@ fn decode_biological_catalog(payload: &str) -> Result<BiologicalCatalog, SqliteS
     if integer_field(&value, "version")? != 1 {
         return Err(invalid());
     }
-    let species_rows = value.get("species").and_then(Value::as_array).ok_or_else(invalid)?;
-    let strains_rows = value.get("strains").and_then(Value::as_array).ok_or_else(invalid)?;
-    let species = species_rows.iter().map(|row| {
-        Ok(Species {
-            id: SpeciesId::parse(string_field(row, "id")?).map_err(|_| invalid())?,
-            scientific_name: string_field(row, "scientific_name")?.to_owned(),
+    let species_rows = value
+        .get("species")
+        .and_then(Value::as_array)
+        .ok_or_else(invalid)?;
+    let strains_rows = value
+        .get("strains")
+        .and_then(Value::as_array)
+        .ok_or_else(invalid)?;
+    let species = species_rows
+        .iter()
+        .map(|row| {
+            Ok(Species {
+                id: SpeciesId::parse(string_field(row, "id")?).map_err(|_| invalid())?,
+                scientific_name: string_field(row, "scientific_name")?.to_owned(),
+            })
         })
-    }).collect::<Result<Vec<_>, SqliteStorageError>>()?;
-    let strains = strains_rows.iter().map(|row| {
-        Ok(Strain {
-            id: StrainId::parse(string_field(row, "id")?).map_err(|_| invalid())?,
-            species_id: SpeciesId::parse(string_field(row, "species_id")?).map_err(|_| invalid())?,
-            designation: string_field(row, "designation")?.to_owned(),
+        .collect::<Result<Vec<_>, SqliteStorageError>>()?;
+    let strains = strains_rows
+        .iter()
+        .map(|row| {
+            Ok(Strain {
+                id: StrainId::parse(string_field(row, "id")?).map_err(|_| invalid())?,
+                species_id: SpeciesId::parse(string_field(row, "species_id")?)
+                    .map_err(|_| invalid())?,
+                designation: string_field(row, "designation")?.to_owned(),
+            })
         })
-    }).collect::<Result<Vec<_>, SqliteStorageError>>()?;
+        .collect::<Result<Vec<_>, SqliteStorageError>>()?;
     BiologicalCatalog::new(species, strains).map_err(|_| invalid())
 }
 
@@ -744,7 +770,8 @@ mod tests {
                 species_id: SpeciesId::parse("SPECIES-TEST").unwrap(),
                 designation: "TEST-DESIGNATION".to_owned(),
             }],
-        ).unwrap()
+        )
+        .unwrap()
     }
 
     #[test]
@@ -756,7 +783,8 @@ mod tests {
 
         save_biological_catalog_version(&store, &context, "v1", &catalog).unwrap();
         let restored = load_biological_catalog_version(&store, &context, "v1")
-            .unwrap().unwrap();
+            .unwrap()
+            .unwrap();
         assert_eq!(restored, catalog);
 
         let other_context = ApplicationContext::new(
@@ -764,8 +792,11 @@ mod tests {
             OrganizationId::parse("myco-other-org").unwrap(),
             RequestId::parse("myco-other-request").unwrap(),
         );
-        assert!(load_biological_catalog_version(&store, &other_context, "v1")
-            .unwrap().is_none());
+        assert!(
+            load_biological_catalog_version(&store, &other_context, "v1")
+                .unwrap()
+                .is_none()
+        );
 
         drop(store);
         let _ = std::fs::remove_file(&path);
@@ -787,10 +818,13 @@ mod tests {
                 scientific_name: "Changed species".to_owned(),
             }],
             vec![],
-        ).unwrap();
+        )
+        .unwrap();
         assert!(save_biological_catalog_version(&store, &context, "v1", &changed).is_err());
         assert_eq!(
-            load_biological_catalog_version(&store, &context, "v1").unwrap().unwrap(),
+            load_biological_catalog_version(&store, &context, "v1")
+                .unwrap()
+                .unwrap(),
             catalog
         );
 
