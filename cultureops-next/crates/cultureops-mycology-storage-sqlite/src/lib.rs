@@ -8,9 +8,9 @@ use cultureops_core::{
     SyncOperationId,
 };
 use cultureops_mycology::{
-    BiologicalCatalog, BiologicalStrainReference, CultivationCycle, CultivationCycleId, CultivationEventId,
-    CultivationEventKind, CultivationRegister, CultureId, MaterialReference, Species, SpeciesId,
-    Strain, StrainId, SubstrateId, SubstrateIngredient, SubstrateRecipe,
+    BiologicalCatalog, BiologicalStrainReference, CultivationCycle, CultivationCycleId,
+    CultivationEventId, CultivationEventKind, CultivationRegister, CultureId, MaterialReference,
+    Species, SpeciesId, Strain, StrainId, SubstrateId, SubstrateIngredient, SubstrateRecipe,
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError, SqliteTransaction};
 use serde_json::{json, Value};
@@ -584,7 +584,10 @@ fn validate_append_only(
 
 fn decode(payload: &str) -> Result<CultivationRegister, SqliteStorageError> {
     let value: Value = serde_json::from_str(payload).map_err(|_| invalid())?;
-    let version = value.get("version").and_then(Value::as_u64).ok_or_else(invalid)?;
+    let version = value
+        .get("version")
+        .and_then(Value::as_u64)
+        .ok_or_else(invalid)?;
     if version != 1 && version != 2 {
         return Err(invalid());
     }
@@ -604,8 +607,7 @@ fn decode(payload: &str) -> Result<CultivationRegister, SqliteStorageError> {
         }
         let cycle_id =
             CultivationCycleId::parse(string_field(row, "id")?).map_err(|_| invalid())?;
-        let culture_id =
-            CultureId::parse(string_field(row, "culture")?).map_err(|_| invalid())?;
+        let culture_id = CultureId::parse(string_field(row, "culture")?).map_err(|_| invalid())?;
         let material =
             MaterialReference::new(string_field(row, "material")?).map_err(|_| invalid())?;
         let first_event_id =
@@ -945,11 +947,8 @@ mod tests {
             CultivationCycleId::parse("CYC-STRAIN").unwrap(),
             CultureId::parse("CUL-STRAIN").unwrap(),
             MaterialReference::new("MAT-STRAIN").unwrap(),
-            BiologicalStrainReference::new(
-                "catalog-v7",
-                StrainId::parse("STRAIN-ALPHA").unwrap(),
-            )
-            .unwrap(),
+            BiologicalStrainReference::new("catalog-v7", StrainId::parse("STRAIN-ALPHA").unwrap())
+                .unwrap(),
             CultivationEventId::parse("EVT-STRAIN").unwrap(),
             10,
         )
