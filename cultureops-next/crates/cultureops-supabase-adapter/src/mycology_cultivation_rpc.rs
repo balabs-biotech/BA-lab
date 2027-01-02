@@ -530,6 +530,69 @@ mod tests {
         (context, envelope, canonical)
     }
 
+    fn test_envelope_v2() -> (ApplicationContext, SyncTransportEnvelope, String) {
+        use cultureops_core::{
+            ApplicationContext, OrganizationId, RequestId, SyncApplyRequest, SyncOperationId,
+            SyncPayloadDigest, SyncProtocolVersion, UserId,
+        };
+        let context = ApplicationContext::new(
+            UserId::parse("rpc-user").unwrap(),
+            OrganizationId::parse("rpc-org").unwrap(),
+            RequestId::parse("rpc-request").unwrap(),
+        );
+        let canonical = r#"{"biological_catalog_version_id":"catalog-v7","biological_strain_id":"strain-v7-1","cycle_id":"CYC-1","event":{"event_id":"EVT-1","kind":{"type":"inoculated"},"occurred_at":100},"inoculum_culture_id":"CUL-1","schema_version":2,"substrate_material_id":"MAT-1"}"#.to_owned();
+        let scope = LocalStorageScope::from_context(&context);
+        let operation = cultureops_core::SyncOperation::new_versioned_from_canonical_bytes(
+            SyncOperationId::parse("myco-operation-v2").unwrap(),
+            scope,
+            canonical.clone(),
+            PAYLOAD_KIND,
+            2,
+            "rfc8785-jcs",
+            canonical.as_bytes(),
+        )
+        .unwrap();
+        let digest = SyncPayloadDigest::sha256(canonical.as_bytes());
+        let request = SyncApplyRequest::new(context.clone(), operation, digest).unwrap();
+        let envelope = SyncTransportEnvelope::from_apply_request(
+            request,
+            SyncProtocolVersion::CURRENT,
+            2,
+            Some(0),
+        )
+        .unwrap();
+        (context, envelope, canonical)
+    }
+
+    #[test]
+    fn sends_v2_biological_provenance_payload_to_authenticated_rpc() {
+        let (context, envelope, canonical) = test_envelope_v2();
+        let digest = hex_digest(envelope.payload_digest().as_bytes());
+        let transport = RecordingTransport::default();
+        *transport.response.borrow_mut() = (
+            200,
+            format!(
+                r#"{{"operation_id":"myco-operation-v2","event_id":"EVT-1","cycle_revision":1,"server_timestamp":110,"payload_sha256":"{digest}"}}"#
+            ),
+        );
+        let client = MycologyCultivationRpcTransport::new(
+            transport,
+            "https://project.supabase.co",
+            "publishable-key",
+            SupabaseAuthenticatedSession::from_verified_parts_for_test(
+                context,
+                "user-access-token",
+            ),
+        )
+        .unwrap();
+        let response = block_on(client.send_rpc(&envelope)).unwrap();
+        assert!(matches!(response, SyncServerResponse::Applied(_)));
+        let request = client.transport.request.borrow();
+        let (_, _, _, body) = request.as_ref().unwrap();
+        assert_eq!(body["p_canonical_payload"], canonical);
+        assert_eq!(body["p_payload_sha256"], digest);
+    }
+
     #[test]
     fn sends_exact_canonical_payload_and_digest_to_authenticated_rpc() {
         let (context, envelope, canonical) = test_envelope();
