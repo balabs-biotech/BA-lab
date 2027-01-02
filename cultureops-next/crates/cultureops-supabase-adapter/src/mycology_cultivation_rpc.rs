@@ -940,15 +940,16 @@ mod tests {
     }
 
     #[test]
-    fn mycology_worker_dispatches_and_acknowledges_v2_biological_provenance_through_shared_runtime() {
+    fn mycology_worker_dispatches_and_acknowledges_v2_biological_provenance_through_shared_runtime()
+    {
         use cultureops_core::{
             ApplicationContext, ApplicationTransaction, LocalStorageScope, OfflineSyncQueuePort,
             OrganizationId, RequestId, SyncCapabilityDocument, SyncDeliveryOwnerToken,
             SyncDigestCapability, SyncPayloadSchemaCapability, SyncRetryPolicy, UserId,
         };
         use cultureops_mycology::{
-            CultivationCycle, CultivationCycleId, CultivationEventId, CultivationRegister,
-            BiologicalStrainReference, CultureId, MaterialReference, StrainId,
+            BiologicalStrainReference, CultivationCycle, CultivationCycleId, CultivationEventId,
+            CultivationRegister, CultureId, MaterialReference, StrainId,
         };
         use cultureops_mycology_storage_sqlite::MycologySqliteStore;
         use cultureops_storage_sqlite::SqliteLocalStore;
@@ -975,11 +976,8 @@ mod tests {
             CultivationCycleId::parse("worker-v2-cycle-1").unwrap(),
             CultureId::parse("worker-v2-culture-1").unwrap(),
             MaterialReference::new("worker-v2-substrate-1").unwrap(),
-            BiologicalStrainReference::new(
-                "catalog-v7",
-                StrainId::parse("strain-v7-1").unwrap(),
-            )
-            .unwrap(),
+            BiologicalStrainReference::new("catalog-v7", StrainId::parse("strain-v7-1").unwrap())
+                .unwrap(),
             CultivationEventId::parse("worker-v2-event-0").unwrap(),
             100,
         )
@@ -1028,7 +1026,9 @@ mod tests {
         let capabilities = SyncCapabilityDocument::new(
             1,
             vec![1],
-            vec![SyncPayloadSchemaCapability::new("mycology.cultivation-event", vec![1, 2]).unwrap()],
+            vec![
+                SyncPayloadSchemaCapability::new("mycology.cultivation-event", vec![1, 2]).unwrap(),
+            ],
             false,
             1,
             4096,
@@ -1106,15 +1106,20 @@ mod tests {
         assert_eq!(body["p_expected_revision"], 0);
         assert_eq!(body["p_operation_id"].as_str(), Some(operation_id.as_str()));
         assert_eq!(body["p_canonical_payload"]["schema_version"], 2);
-        assert_eq!(body["p_canonical_payload"]["biological_catalog_version_id"], "catalog-v7");
-        assert_eq!(body["p_canonical_payload"]["biological_strain_id"], "strain-v7-1");
+        assert_eq!(
+            body["p_canonical_payload"]["biological_catalog_version_id"],
+            "catalog-v7"
+        );
+        assert_eq!(
+            body["p_canonical_payload"]["biological_strain_id"],
+            "strain-v7-1"
+        );
 
         drop(store);
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
         let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
     }
-
 
     #[test]
     fn maps_digest_mismatch_to_a_permanent_rejection() {
