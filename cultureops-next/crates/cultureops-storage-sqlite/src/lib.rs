@@ -16,7 +16,6 @@ use cultureops_core::{
 mod cultivation_store;
 mod environmental_device_store;
 mod environmental_observation_store;
-mod mycology_cultivation_store;
 mod satellite_ndmi_store;
 mod satellite_ndvi_store;
 pub use satellite_ndvi_store::ModisNdviQualityProvenance;
@@ -522,6 +521,17 @@ pub struct SqliteLocalStore {
     path: PathBuf,
 }
 
+/// Safe, payload-free projection of one durable outbox operation for a local inbox.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SqliteSyncInboxEntry {
+    pub operation_id: String,
+    pub phase: SyncOperationPhaseKind,
+    pub attempt_count: u32,
+    pub last_attempt_at: Option<i64>,
+    pub delivery_lease_expires_at: Option<i64>,
+    pub retry_not_before: Option<i64>,
+}
+
 /// Exact compare-and-swap inputs for persisting a server retry deadline.
 pub struct SqliteRetryClaimSchedule<'a> {
     pub scope: &'a LocalStorageScope,
@@ -1008,6 +1018,61 @@ impl SqliteLocalStore {
 }
 
 impl SqliteLocalStore {
+    /// Lists durable outbox operations without exposing payloads or claim-owner tokens.
+    ///
+    /// Rows are returned in original enqueue order and remain scoped to the
+    /// supplied user/organization partition.
+    pub fn sync_inbox_entries(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        limit: usize,
+    ) -> Result<Vec<SqliteSyncInboxEntry>, SqliteStorageError> {
+        ensure_sync_scope(transaction, scope)?;
+        let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+        let mut statement = transaction.connection.prepare(
+            "SELECT operation_id, attempt_count, last_attempt_at,
+                    claim_expires_at, retry_not_before
+             FROM sync_outbox
+             WHERE user_id = ?1 AND organization_id = ?2
+             ORDER BY sequence ASC
+             LIMIT ?3",
+        )?;
+        let rows = statement.query_map(
+            params![transaction.user_id, transaction.organization_id, limit],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, Option<i64>>(2)?,
+                    row.get::<_, Option<i64>>(3)?,
+                    row.get::<_, Option<i64>>(4)?,
+                ))
+            },
+        )?;
+        let rows = rows.collect::<Result<Vec<_>, _>>()?;
+        drop(statement);
+        let mut entries = Vec::new();
+        for (operation_id, attempts, last_attempt_at, lease_expires_at, retry_not_before) in rows {
+            let attempt_count = u32::try_from(attempts)
+                .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+            let id = SyncOperationId::parse(&operation_id)
+                .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+            let phase = self
+                .sync_operation_phase(transaction, scope, &id)?
+                .ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
+            entries.push(SqliteSyncInboxEntry {
+                operation_id,
+                phase,
+                attempt_count,
+                last_attempt_at,
+                delivery_lease_expires_at: lease_expires_at,
+                retry_not_before,
+            });
+        }
+        Ok(entries)
+    }
+
     /// Reads the durable phase of one operation inside the caller's fresh transaction.
     /// The result distinguishes pending, acknowledged, conflicted, rejected, and missing
     /// operations. Only rejection timestamps are stored in schema v9; this phase-kind
@@ -1529,6 +1594,30 @@ impl SqliteTransaction {
                 payload
             ],
         )?;
+        Ok(())
+    }
+
+    /// Verifies that a product-owned adapter is using the transaction's authenticated
+    /// user/organization partition. The transaction remains the authority for scope;
+    /// adapters must not compare caller-provided tenant IDs themselves.
+    pub fn ensure_scope(&self, scope: &LocalStorageScope) -> Result<(), SqliteStorageError> {
+        ensure_sync_scope(self, scope)
+    }
+
+    /// Verifies that an application context matches this transaction's bound scope.
+    ///
+    /// Product-owned storage adapters use this guard before reading or writing
+    /// records so a caller cannot accidentally mix a context with another
+    /// user's or organization's transaction.
+    pub fn ensure_bound_context_scope(
+        &self,
+        context: &ApplicationContext,
+    ) -> Result<(), SqliteStorageError> {
+        if self.user_id != context.user_id().as_str()
+            || self.organization_id != context.organization_id().as_str()
+        {
+            return Err(SqliteStorageError::ContextScopeMismatch);
+        }
         Ok(())
     }
 
@@ -3916,7 +4005,8 @@ mod tests {
         SyncAcknowledgement, SyncConflict, SyncConflictKind, SyncConflictResolution,
         SyncConflictResolutionOutcome, SyncDeliveryDecision, SyncDeliveryLease,
         SyncDeliveryOwnerToken, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
-        SyncOperationPhaseKind, SyncPayloadDigest, SyncPayloadMetadata, SyncRetryPolicy, UserId,
+        SyncOperationPhaseKind, SyncPayloadDigest, SyncPayloadMetadata, SyncRetryPolicy,
+        SyncServerRejectionCode, UserId,
     };
     use cultureops_laboratory::{
         Material, MaterialCategory, MaterialLot, MaterialRegister, MeasurementSubject,
@@ -3953,6 +4043,39 @@ mod tests {
     fn database_path() -> std::path::PathBuf {
         let id = NEXT_DB.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!("cultureops-sqlite-{}-{id}.db", std::process::id()))
+    }
+
+    #[test]
+    fn product_adapter_scope_guard_accepts_only_the_transaction_partition() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let owner = ApplicationContext::new(
+            UserId::parse("adapter-owner").unwrap(),
+            OrganizationId::parse("adapter-org").unwrap(),
+            RequestId::parse("adapter-request").unwrap(),
+        );
+        let foreign_user = ApplicationContext::new(
+            UserId::parse("adapter-other-user").unwrap(),
+            OrganizationId::parse("adapter-org").unwrap(),
+            RequestId::parse("adapter-request").unwrap(),
+        );
+        let transaction = store
+            .begin_local(&LocalStorageScope::from_context(&owner))
+            .unwrap();
+
+        assert!(transaction
+            .ensure_scope(&LocalStorageScope::from_context(&owner))
+            .is_ok());
+        assert!(matches!(
+            transaction.ensure_scope(&LocalStorageScope::from_context(&foreign_user)),
+            Err(SqliteStorageError::ContextScopeMismatch)
+        ));
+
+        drop(transaction);
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("db-wal"));
+        let _ = std::fs::remove_file(path.with_extension("db-shm"));
     }
 
     fn sync_operation(id: &str, scope: LocalStorageScope, payload: &str) -> SyncOperation<String> {
@@ -5763,6 +5886,235 @@ mod tests {
         assert_eq!(pending[0].id().as_str(), "pending");
         transaction.commit().unwrap();
         drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn sync_inbox_is_payload_free_ordered_and_tenant_scoped() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("inbox-user", "inbox-org");
+        let foreign = scope("inbox-user", "foreign-org");
+        let mut transaction = store.begin_local(&partition).unwrap();
+        for id in ["inbox-first", "inbox-second", "inbox-third"] {
+            store
+                .enqueue(
+                    &mut transaction,
+                    &partition,
+                    sync_operation(id, partition.clone(), "private-payload-must-not-leak"),
+                )
+                .unwrap();
+        }
+        store
+            .acknowledge(
+                &mut transaction,
+                &partition,
+                SyncAcknowledgement::new(SyncOperationId::parse("inbox-second").unwrap()),
+            )
+            .unwrap();
+        store
+            .mark_conflict(
+                &mut transaction,
+                &partition,
+                SyncConflict::new(
+                    SyncOperationId::parse("inbox-third").unwrap(),
+                    SyncConflictKind::ConcurrentModification,
+                ),
+            )
+            .unwrap();
+
+        let entries = store
+            .sync_inbox_entries(&mut transaction, &partition, 10)
+            .unwrap();
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries[0].operation_id, "inbox-first");
+        assert_eq!(entries[0].phase, SyncOperationPhaseKind::Pending);
+        assert_eq!(entries[1].phase, SyncOperationPhaseKind::Acknowledged);
+        assert_eq!(
+            entries[2].phase,
+            SyncOperationPhaseKind::Conflicted {
+                kind: SyncConflictKind::ConcurrentModification
+            }
+        );
+        assert!(entries.iter().all(|entry| entry.attempt_count == 0));
+        assert!(
+            store
+                .sync_inbox_entries(&mut transaction, &partition, 1)
+                .unwrap()
+                .len()
+                == 1
+        );
+        assert!(matches!(
+            store.sync_inbox_entries(&mut transaction, &foreign, 10),
+            Err(SqliteStorageError::ContextScopeMismatch)
+        ));
+        transaction.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn sync_operation_phase_reports_durable_states_and_enforces_scope() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("phase-user", "phase-org");
+        let foreign = scope("phase-other-user", "phase-org");
+        let mut transaction = store.begin_local(&partition).unwrap();
+
+        for id in ["phase-pending", "phase-acknowledged", "phase-conflicted"] {
+            store
+                .enqueue(
+                    &mut transaction,
+                    &partition,
+                    sync_operation(id, partition.clone(), id),
+                )
+                .unwrap();
+        }
+        store
+            .acknowledge(
+                &mut transaction,
+                &partition,
+                SyncAcknowledgement::new(SyncOperationId::parse("phase-acknowledged").unwrap()),
+            )
+            .unwrap();
+        store
+            .mark_conflict(
+                &mut transaction,
+                &partition,
+                SyncConflict::new(
+                    SyncOperationId::parse("phase-conflicted").unwrap(),
+                    SyncConflictKind::PermissionRevoked,
+                ),
+            )
+            .unwrap();
+
+        assert_eq!(
+            store
+                .sync_operation_phase(
+                    &mut transaction,
+                    &partition,
+                    &SyncOperationId::parse("phase-pending").unwrap(),
+                )
+                .unwrap(),
+            Some(SyncOperationPhaseKind::Pending),
+        );
+        assert_eq!(
+            store
+                .sync_operation_phase(
+                    &mut transaction,
+                    &partition,
+                    &SyncOperationId::parse("phase-acknowledged").unwrap(),
+                )
+                .unwrap(),
+            Some(SyncOperationPhaseKind::Acknowledged),
+        );
+        assert_eq!(
+            store
+                .sync_operation_phase(
+                    &mut transaction,
+                    &partition,
+                    &SyncOperationId::parse("phase-conflicted").unwrap(),
+                )
+                .unwrap(),
+            Some(SyncOperationPhaseKind::Conflicted {
+                kind: SyncConflictKind::PermissionRevoked,
+            }),
+        );
+        assert_eq!(
+            store
+                .sync_operation_phase(
+                    &mut transaction,
+                    &partition,
+                    &SyncOperationId::parse("phase-missing").unwrap(),
+                )
+                .unwrap(),
+            None,
+        );
+        assert!(matches!(
+            store.sync_operation_phase(
+                &mut transaction,
+                &foreign,
+                &SyncOperationId::parse("phase-pending").unwrap(),
+            ),
+            Err(SqliteStorageError::ContextScopeMismatch)
+        ));
+
+        transaction.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn rejected_sync_operation_phase_survives_reopening_and_is_scope_bound() {
+        let path = database_path();
+        let partition = scope("rejection-phase-user", "rejection-phase-org");
+        let foreign = scope("rejection-phase-user", "other-org");
+        {
+            let store = SqliteLocalStore::open(&path).unwrap();
+            let operation_id = SyncOperationId::parse("rejection-phase-op").unwrap();
+            let mut enqueue = store.begin_local(&partition).unwrap();
+            store
+                .enqueue(
+                    &mut enqueue,
+                    &partition,
+                    sync_operation("rejection-phase-op", partition.clone(), "payload"),
+                )
+                .unwrap();
+            enqueue.commit().unwrap();
+
+            let mut claim = store.begin_local(&partition).unwrap();
+            assert!(store
+                .claim_delivery(
+                    &mut claim,
+                    &partition,
+                    &operation_id,
+                    "rejection-phase-worker",
+                    100,
+                    60,
+                )
+                .unwrap());
+            store
+                .mark_rejected_claimed(
+                    &mut claim,
+                    &partition,
+                    &operation_id,
+                    "rejection-phase-worker",
+                    SyncServerRejectionCode::PayloadDigestMismatch,
+                    110,
+                )
+                .unwrap();
+            claim.commit().unwrap();
+        }
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut read = reopened.begin_local(&partition).unwrap();
+        assert_eq!(
+            reopened
+                .sync_operation_phase(
+                    &mut read,
+                    &partition,
+                    &SyncOperationId::parse("rejection-phase-op").unwrap(),
+                )
+                .unwrap(),
+            Some(SyncOperationPhaseKind::Rejected {
+                code: SyncServerRejectionCode::PayloadDigestMismatch,
+            }),
+        );
+        assert!(matches!(
+            reopened.sync_operation_phase(
+                &mut read,
+                &foreign,
+                &SyncOperationId::parse("rejection-phase-op").unwrap(),
+            ),
+            Err(SqliteStorageError::ContextScopeMismatch)
+        ));
+        assert!(reopened
+            .pending_entries(&mut read, &partition, 10)
+            .unwrap()
+            .is_empty());
+        read.commit().unwrap();
+
+        drop(reopened);
         let _ = std::fs::remove_file(path);
     }
 
@@ -9943,5 +10295,48 @@ mod stock_fulfillment_sqlite_port_tests {
 
         drop(store);
         let _ = std::fs::remove_file(path);
+    }
+}
+
+#[cfg(test)]
+mod transaction_scope_api_tests {
+    use super::*;
+    use cultureops_core::{OrganizationId, RequestId, UserId};
+
+    #[test]
+    fn transaction_scope_check_accepts_only_its_bound_user_and_organization() {
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-transaction-scope-api-{}-{}.sqlite",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = ApplicationContext::new(
+            UserId::parse("scope-api-user").unwrap(),
+            OrganizationId::parse("scope-api-org").unwrap(),
+            RequestId::parse("scope-api-request").unwrap(),
+        );
+        let foreign_context = ApplicationContext::new(
+            UserId::parse("scope-api-other-user").unwrap(),
+            OrganizationId::parse("scope-api-org").unwrap(),
+            RequestId::parse("scope-api-other-request").unwrap(),
+        );
+        let scope = LocalStorageScope::from_context(&context);
+        let transaction = store.begin_local(&scope).unwrap();
+
+        assert!(transaction.ensure_bound_context_scope(&context).is_ok());
+        assert!(matches!(
+            transaction.ensure_bound_context_scope(&foreign_context),
+            Err(SqliteStorageError::ContextScopeMismatch)
+        ));
+
+        drop(transaction);
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
     }
 }

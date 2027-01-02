@@ -15,7 +15,6 @@ cultureops-product-config = { path = "../cultureops-product-config" }
 cultureops-core = { path = "../cultureops-core" }
 cultureops-supabase-adapter = { path = "../cultureops-supabase-adapter" }
 cultureops-storage-sqlite = { path = "../cultureops-storage-sqlite" }
-cultureops-sync-runtime = { path = "../cultureops-sync-runtime" }
 serde_json = "1"
 
 [target.'cfg(target_os = "android")'.dependencies]

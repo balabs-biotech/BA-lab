@@ -28,6 +28,69 @@ class NativeSupabaseSessionValidatorTest {
         assertEquals(SessionValidation.Rejected, validator.validate("expired-token"))
     }
 
+
+    @Test
+    fun mapsTransportFailureAndTransientHttpStatusesToUnavailable() {
+        val transportFailure = NativeSupabaseSessionValidator(
+            "https://project.supabase.co",
+            "public-key",
+        ) { _, _, _ ->
+            SupabaseSessionValidationResult.Rejected(
+                "Supabase authentication transport failed: connection timed out",
+            )
+        }
+        val rateLimited = NativeSupabaseSessionValidator(
+            "https://project.supabase.co",
+            "public-key",
+        ) { _, _, _ ->
+            SupabaseSessionValidationResult.Rejected(
+                "unexpected Supabase authentication status: 429",
+            )
+        }
+
+        assertEquals(SessionValidation.Unavailable, transportFailure.validate("access"))
+        assertEquals(SessionValidation.Unavailable, rateLimited.validate("access"))
+    }
+
+    @Test
+    fun keepsRevokedAndForbiddenSessionsAsPermanentRejections() {
+        val revoked = NativeSupabaseSessionValidator(
+            "https://project.supabase.co",
+            "public-key",
+        ) { _, _, _ ->
+            SupabaseSessionValidationResult.Rejected("Supabase rejected or expired the user session")
+        }
+        val forbidden = NativeSupabaseSessionValidator(
+            "https://project.supabase.co",
+            "public-key",
+        ) { _, _, _ ->
+            SupabaseSessionValidationResult.Rejected("the authenticated user cannot resolve organization membership")
+        }
+
+        assertEquals(SessionValidation.Rejected, revoked.validate("access"))
+        assertEquals(SessionValidation.Rejected, forbidden.validate("access"))
+    }
+
+
+    @Test
+    fun treatsUnavailableNativeBridgeAndMalformedTransportResponseAsTransient() {
+        val bridgeUnavailable = NativeSupabaseSessionValidator(
+            "https://project.supabase.co",
+            "public-key",
+        ) { _, _, _ ->
+            SupabaseSessionValidationResult.Rejected("native_bridge_unavailable")
+        }
+        val malformedResponse = NativeSupabaseSessionValidator(
+            "https://project.supabase.co",
+            "public-key",
+        ) { _, _, _ ->
+            SupabaseSessionValidationResult.Rejected("invalid_native_auth_response")
+        }
+
+        assertEquals(SessionValidation.Unavailable, bridgeUnavailable.validate("access"))
+        assertEquals(SessionValidation.Unavailable, malformedResponse.validate("access"))
+    }
+
     @Test
     fun blankAccessTokenIsRejectedWithoutCallingNativeBridge() {
         var called = false

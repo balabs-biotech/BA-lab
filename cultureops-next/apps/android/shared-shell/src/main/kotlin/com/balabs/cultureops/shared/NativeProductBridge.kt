@@ -6,7 +6,7 @@ import org.json.JSONObject
  * Narrow JNI boundary to the shared Rust product runtime.
  * Product codes are stable ABI values: 1 Mycology, 2 Laboratory, 3 GreenTech.
  */
-internal object NativeProductBridge {
+object NativeProductBridge {
     init {
         System.loadLibrary("cultureops_product_bridge")
     }
@@ -25,15 +25,8 @@ internal object NativeProductBridge {
         accessToken: String,
     ): String?
 
-    /** Performs one bounded Mycology outbox delivery; call only on a background Executor. */
-    external fun nativeRunMycologySyncOnce(
-        databasePath: String,
-        projectUrl: String,
-        publishableKey: String,
-        accessToken: String,
-    ): String?
 
-    fun validateSupabaseSession(
+    internal fun validateSupabaseSession(
         projectUrl: String,
         publishableKey: String,
         accessToken: String,

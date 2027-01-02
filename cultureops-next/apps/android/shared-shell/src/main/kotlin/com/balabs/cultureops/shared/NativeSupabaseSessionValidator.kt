@@ -19,7 +19,24 @@ internal class NativeSupabaseSessionValidator(
                 } else {
                     SessionValidation.Valid(result.userId, result.organizationId)
                 }
-            is SupabaseSessionValidationResult.Rejected -> SessionValidation.Rejected
+            is SupabaseSessionValidationResult.Rejected ->
+                if (result.reason.isTransientValidationFailure()) {
+                    SessionValidation.Unavailable
+                } else {
+                    SessionValidation.Rejected
+                }
         }
     }
+}
+
+
+/** Distinguishes transient validation transport failures from revoked/unauthorized sessions. */
+private fun String.isTransientValidationFailure(): Boolean {
+    if (this == "native_bridge_unavailable" || this == "invalid_native_auth_response") return true
+    if (startsWith("Supabase authentication transport failed:")) return true
+    val status = substringAfter(
+        "unexpected Supabase authentication status:",
+        missingDelimiterValue = "",
+    ).trim().toIntOrNull() ?: return false
+    return status == 408 || status == 425 || status == 429 || status in 500..599
 }

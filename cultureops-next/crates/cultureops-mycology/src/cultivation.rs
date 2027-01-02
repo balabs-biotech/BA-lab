@@ -4,7 +4,7 @@
 //! one substrate run. Laboratory material is retained as an opaque reference.
 //! This module does not own stock, lots, equipment, or laboratory operations.
 
-use crate::{CultureId, MaterialReference};
+use crate::{CultureId, MaterialReference, StrainId};
 use std::collections::HashSet;
 use std::fmt;
 
@@ -103,6 +103,7 @@ pub enum CultivationCycleError {
     InvalidHarvestWeight,
     InvalidObservation,
     InvalidReason,
+    InvalidCatalogVersion,
     InvalidTransition,
 }
 
@@ -117,6 +118,7 @@ impl fmt::Display for CultivationCycleError {
             Self::InvalidHarvestWeight => "fresh harvest weight must be finite and positive",
             Self::InvalidObservation => "contamination observation must not be blank",
             Self::InvalidReason => "abort reason must not be blank",
+            Self::InvalidCatalogVersion => "catalogue version identifier must not be blank",
             Self::InvalidTransition => "operation is not valid in the current cycle state",
         };
         f.write_str(message)
@@ -125,12 +127,45 @@ impl fmt::Display for CultivationCycleError {
 
 impl std::error::Error for CultivationCycleError {}
 
+/// Immutable biological provenance selected from a versioned Mycology catalogue.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BiologicalStrainReference {
+    catalog_version_id: String,
+    strain_id: StrainId,
+}
+
+impl BiologicalStrainReference {
+    pub fn new(
+        catalog_version_id: impl Into<String>,
+        strain_id: StrainId,
+    ) -> Result<Self, CultivationCycleError> {
+        let catalog_version_id = catalog_version_id.into();
+        if catalog_version_id.trim().is_empty() || catalog_version_id.chars().any(char::is_control)
+        {
+            return Err(CultivationCycleError::InvalidCatalogVersion);
+        }
+        Ok(Self {
+            catalog_version_id,
+            strain_id,
+        })
+    }
+
+    pub fn catalog_version_id(&self) -> &str {
+        &self.catalog_version_id
+    }
+
+    pub fn strain_id(&self) -> &StrainId {
+        &self.strain_id
+    }
+}
+
 /// One physical substrate run seeded by a reusable biological culture.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CultivationCycle {
     id: CultivationCycleId,
     inoculum_culture_id: CultureId,
     substrate_material: MaterialReference,
+    biological_strain: Option<BiologicalStrainReference>,
     status: CultivationCycleStatus,
     events: Vec<CultivationEvent>,
     event_ids: HashSet<CultivationEventId>,
@@ -156,6 +191,7 @@ impl CultivationCycle {
             id,
             inoculum_culture_id,
             substrate_material,
+            biological_strain: None,
             status: CultivationCycleStatus::Incubating,
             events: vec![event],
             event_ids,
@@ -166,11 +202,34 @@ impl CultivationCycle {
     pub fn id(&self) -> &CultivationCycleId {
         &self.id
     }
+    /// Starts a cycle while pinning the exact immutable catalogue version and strain.
+    pub fn start_with_biological_strain(
+        id: CultivationCycleId,
+        inoculum_culture_id: CultureId,
+        substrate_material: MaterialReference,
+        biological_strain: BiologicalStrainReference,
+        inoculation_event_id: CultivationEventId,
+        inoculated_at: i64,
+    ) -> Result<Self, CultivationCycleError> {
+        let mut cycle = Self::start(
+            id,
+            inoculum_culture_id,
+            substrate_material,
+            inoculation_event_id,
+            inoculated_at,
+        )?;
+        cycle.biological_strain = Some(biological_strain);
+        Ok(cycle)
+    }
+
     pub fn inoculum_culture_id(&self) -> &CultureId {
         &self.inoculum_culture_id
     }
     pub fn substrate_material(&self) -> &MaterialReference {
         &self.substrate_material
+    }
+    pub fn biological_strain(&self) -> Option<&BiologicalStrainReference> {
+        self.biological_strain.as_ref()
     }
     pub fn status(&self) -> CultivationCycleStatus {
         self.status
@@ -538,5 +597,50 @@ mod register_tests {
             Err(CultivationRegisterError::CycleNotFound)
         );
         assert!(register.cycles().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod biological_provenance_tests {
+    use super::*;
+    use crate::StrainId;
+
+    #[test]
+    fn cycle_can_pin_an_immutable_catalogue_version_and_strain_reference() {
+        let cycle = CultivationCycle::start_with_biological_strain(
+            CultivationCycleId::parse("CYC-PROVENANCE").unwrap(),
+            CultureId::parse("CUL-TEST").unwrap(),
+            MaterialReference::new("MAT-TEST").unwrap(),
+            BiologicalStrainReference::new("catalog-v3", StrainId::parse("STRAIN-TEST").unwrap())
+                .unwrap(),
+            CultivationEventId::parse("EVT-PROVENANCE").unwrap(),
+            1,
+        )
+        .unwrap();
+
+        let reference = cycle.biological_strain().unwrap();
+        assert_eq!(reference.catalog_version_id(), "catalog-v3");
+        assert_eq!(reference.strain_id().as_str(), "STRAIN-TEST");
+    }
+
+    #[test]
+    fn legacy_cycle_creation_keeps_biological_provenance_absent() {
+        let cycle = CultivationCycle::start(
+            CultivationCycleId::parse("CYC-LEGACY").unwrap(),
+            CultureId::parse("CUL-LEGACY").unwrap(),
+            MaterialReference::new("MAT-LEGACY").unwrap(),
+            CultivationEventId::parse("EVT-LEGACY").unwrap(),
+            1,
+        )
+        .unwrap();
+
+        assert!(cycle.biological_strain().is_none());
+    }
+
+    #[test]
+    fn biological_provenance_rejects_blank_catalogue_version() {
+        assert!(
+            BiologicalStrainReference::new("  ", StrainId::parse("STRAIN-TEST").unwrap()).is_err()
+        );
     }
 }

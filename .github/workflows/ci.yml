@@ -140,6 +140,38 @@ jobs:
       - name: Run GreenTech Android unit tests
         run: gradle -p cultureops-next/apps/android :app:greentech:testDebugUnitTest
 
+  cultureops-mycology-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify independent Android product boundaries
+        run: node cultureops-next/scripts/check-product-android-shells.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Accept Android SDK licences and install the Mycology platform
+        run: |
+          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=/usr/local/lib/android/sdk" >> "$GITHUB_ENV"
+          SDKMANAGER="/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+      - name: Build and stage shared and Mycology Rust JNI libraries
+        env:
+          ANDROID_NDK_VERSION: "27.2.12479018"
+        run: bash cultureops-next/scripts/build-android-rust.sh
+      - name: Assemble Mycology Android application with its dedicated JNI library
+        run: gradle -p cultureops-next/apps/android :app:mycology:assembleDebug
+      - name: Run Mycology Android unit tests
+        run: gradle -p cultureops-next/apps/android :app:mycology:testDebugUnitTest
+
   batch-tracker-audit:
     runs-on: ubuntu-latest
     steps:
@@ -311,6 +343,10 @@ jobs:
       - name: Verify expected schema after replay
         run: |
           psql -At -v ON_ERROR_STOP=1 -X -q -c "select to_regclass('public.cultures'), to_regclass('public.batches'), to_regclass('public.culture_data_consents')" | grep -q 'cultures'
+      - name: Verify Mycology cultivation RPC lifecycle and role contract after replay
+        run: psql -v ON_ERROR_STOP=1 -X -q -f supabase/tests/mycology_cultivation_rpc_behavior.test.sql
+      - name: Verify Mycology cultivation RPC catalog security contract after replay
+        run: psql -v ON_ERROR_STOP=1 -X -q -f supabase/tests/mycology_cultivation_rpc_security_contract.test.sql
       - name: Verify atomic manual-write RPC security contract after replay
         run: psql -v ON_ERROR_STOP=1 -X -q -f supabase/tests/manual_write_rpc_security_contract.test.sql
       - name: Verify batch harvest RPC security contract after replay

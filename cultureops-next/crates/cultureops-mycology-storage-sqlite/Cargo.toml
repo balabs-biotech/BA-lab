@@ -1,0 +1,13 @@
+[package]
+name = "cultureops-mycology-storage-sqlite"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Mycology-owned SQLite cultivation register adapter"
+
+[dependencies]
+cultureops-core = { path = "../cultureops-core" }
+cultureops-mycology = { path = "../cultureops-mycology" }
+cultureops-storage-sqlite = { path = "../cultureops-storage-sqlite" }
+serde_json = "1"

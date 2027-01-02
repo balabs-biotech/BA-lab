@@ -9,8 +9,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import com.balabs.cultureops.shared.AndroidMycologySyncFactory
-import com.balabs.cultureops.shared.MycologySyncResult
 import com.balabs.cultureops.shared.SessionOperationResult
 import com.balabs.cultureops.shared.SessionState
 import java.util.concurrent.CountDownLatch
@@ -21,6 +19,9 @@ import java.util.concurrent.atomic.AtomicReference
 
 private const val UNIQUE_WORK_NAME = "balabs.mycology.periodic-sync"
 private const val RESULT_TIMEOUT_SECONDS = 45L
+
+internal fun mycologyPeriodicWorkPolicy(): ExistingPeriodicWorkPolicy =
+    ExistingPeriodicWorkPolicy.UPDATE
 
 /** Installs one OS-managed sync job; Android enforces the 15-minute periodic minimum. */
 object MycologyPeriodicSyncScheduler {
@@ -43,7 +44,7 @@ object MycologyPeriodicSyncScheduler {
 
         WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
             UNIQUE_WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
+            mycologyPeriodicWorkPolicy(),
             request,
         )
     }
@@ -126,8 +127,17 @@ internal fun periodicDisposition(result: MycologySyncResult): MycologyPeriodicDi
     when (result) {
         MycologySyncResult.Offline,
         is MycologySyncResult.Failure -> MycologyPeriodicDisposition.RETRY
+        is MycologySyncResult.Rejected -> when (result.code) {
+            "authentication_unavailable",
+            "local_storage_unavailable",
+            "secure_random_unavailable",
+            "secure_random_encoding_failed",
+            "invalid_delivery_owner_token",
+            "session_validation_failed",
+            "sync_worker_failed" -> MycologyPeriodicDisposition.RETRY
+            else -> MycologyPeriodicDisposition.COMPLETE
+        }
         is MycologySyncResult.Completed,
-        is MycologySyncResult.Rejected,
         MycologySyncResult.SessionUnavailable,
         MycologySyncResult.ReauthenticationRequired -> MycologyPeriodicDisposition.COMPLETE
     }

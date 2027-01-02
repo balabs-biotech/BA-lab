@@ -68,7 +68,7 @@ private class SharedPreferencesRefreshTokenRecordStore(context: Context) : Refre
     }
 }
 
-private class KeystoreAesGcmRefreshTokenCipher : RefreshTokenCipher {
+internal class KeystoreAesGcmRefreshTokenCipher(private val alias: String = "cultureops.refresh-token.aes-gcm") : RefreshTokenCipher {
     override fun encrypt(plaintext: String): EncryptedRefreshTokenRecord {
         return try {
             encryptWithKey(plaintext)
@@ -106,14 +106,14 @@ private class KeystoreAesGcmRefreshTokenCipher : RefreshTokenCipher {
 
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        runCatching { keyStore.getKey(KEY_ALIAS, null) as? SecretKey }
+        runCatching { keyStore.getKey(alias, null) as? SecretKey }
             .getOrNull()?.let { return it }
-        if (keyStore.containsAlias(KEY_ALIAS)) keyStore.deleteEntry(KEY_ALIAS)
+        if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
 
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         generator.init(
             KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
+                alias,
                 KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
             )
                 .setKeySize(256)
@@ -127,12 +127,11 @@ private class KeystoreAesGcmRefreshTokenCipher : RefreshTokenCipher {
 
     private fun deleteKey() {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        if (keyStore.containsAlias(KEY_ALIAS)) keyStore.deleteEntry(KEY_ALIAS)
+        if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
     }
 
     private companion object {
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
-        const val KEY_ALIAS = "cultureops.refresh-token.aes-gcm"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val GCM_IV_LENGTH_BYTES = 12
         const val GCM_TAG_LENGTH_BITS = 128
