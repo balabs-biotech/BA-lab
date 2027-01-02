@@ -49,6 +49,8 @@ assert.ok(shellActivityText.includes('protected open val localDatabaseFileName =
 assert.ok(shellActivityText.includes("filesDir.resolve(localDatabaseFileName)"), "shared shell storage must use the product-owned database filename");
 const mycologyActivityText = readFileSync(new URL("app/mycology/src/main/kotlin/com/balabs/cultureops/mycology/MainActivity.kt", root), "utf8");
 const laboratoryActivityText = readFileSync(new URL("app/laboratory/src/main/kotlin/com/balabs/cultureops/laboratory/MainActivity.kt", root), "utf8");
+assert.ok(mycologyActivityText.includes("catalogDetailView"), "Mycology catalogue versions must render into a dedicated detail panel");
+assert.ok(!mycologyActivityText.includes("target.parent as? LinearLayout"), "catalogue selection must not infer its destination from a parent view");
 assert.ok(mycologyActivityText.includes('override val localDatabaseFileName = "cultureops-mycology.sqlite"'), "Mycology must own a dedicated local database file");
 assert.ok(laboratoryActivityText.includes('override val localDatabaseFileName = "cultureops-laboratory.sqlite"'), "Laboratory must own a dedicated local database file");
 assert.ok(mycologyFactoryText.includes("cultureops-mycology.sqlite"), "Mycology sync factory must use its product-owned database file");
