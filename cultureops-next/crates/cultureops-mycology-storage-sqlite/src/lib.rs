@@ -297,6 +297,30 @@ pub fn load_biological_catalog_version(
     Ok(catalog)
 }
 
+/// Lists immutable catalogue version identifiers from the caller's tenant partition.
+pub fn list_biological_catalog_versions(
+    store: &SqliteLocalStore,
+    context: &ApplicationContext,
+) -> Result<Vec<String>, SqliteStorageError> {
+    use cultureops_core::ApplicationTransaction;
+
+    let scope = LocalStorageScope::from_context(context);
+    let transaction = store.begin_local(&scope)?;
+    transaction.ensure_bound_context_scope(context)?;
+    let versions = transaction
+        .list_records(BIOLOGICAL_CATALOG_RECORD_TYPE)?
+        .into_iter()
+        .filter_map(|(record_id, _)| {
+            record_id
+                .strip_prefix("version:")
+                .filter(|version_id| !version_id.trim().is_empty())
+                .map(str::to_owned)
+        })
+        .collect();
+    transaction.commit()?;
+    Ok(versions)
+}
+
 fn encode_biological_catalog(catalog: &BiologicalCatalog) -> Result<String, SqliteStorageError> {
     let species: Vec<Value> = catalog
         .species()
