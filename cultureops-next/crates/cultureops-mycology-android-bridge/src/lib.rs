@@ -674,10 +674,9 @@ fn list_mycology_biological_catalog_versions_json(
         );
         let store = SqliteLocalStore::open(Path::new(database_path))
             .map_err(|_| "local_storage_unavailable")?;
-        let versions = cultureops_mycology_storage_sqlite::list_biological_catalog_versions(
-            &store, &context,
-        )
-        .map_err(|_| "local_storage_unavailable")?;
+        let versions =
+            cultureops_mycology_storage_sqlite::list_biological_catalog_versions(&store, &context)
+                .map_err(|_| "local_storage_unavailable")?;
         Ok::<_, &'static str>(serde_json::json!({ "ok": true, "versions": versions }))
     })();
 
