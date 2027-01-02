@@ -140,8 +140,7 @@ impl BiologicalStrainReference {
         strain_id: StrainId,
     ) -> Result<Self, CultivationCycleError> {
         let catalog_version_id = catalog_version_id.into();
-        if catalog_version_id.trim().is_empty()
-            || catalog_version_id.chars().any(char::is_control)
+        if catalog_version_id.trim().is_empty() || catalog_version_id.chars().any(char::is_control)
         {
             return Err(CultivationCycleError::InvalidCatalogVersion);
         }
@@ -601,7 +600,6 @@ mod register_tests {
     }
 }
 
-
 #[cfg(test)]
 mod biological_provenance_tests {
     use super::*;
@@ -613,11 +611,8 @@ mod biological_provenance_tests {
             CultivationCycleId::parse("CYC-PROVENANCE").unwrap(),
             CultureId::parse("CUL-TEST").unwrap(),
             MaterialReference::new("MAT-TEST").unwrap(),
-            BiologicalStrainReference::new(
-                "catalog-v3",
-                StrainId::parse("STRAIN-TEST").unwrap(),
-            )
-            .unwrap(),
+            BiologicalStrainReference::new("catalog-v3", StrainId::parse("STRAIN-TEST").unwrap())
+                .unwrap(),
             CultivationEventId::parse("EVT-PROVENANCE").unwrap(),
             1,
         )
