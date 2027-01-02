@@ -1105,13 +1105,15 @@ mod tests {
         assert_eq!(token, "worker-v2-access-token");
         assert_eq!(body["p_expected_revision"], 0);
         assert_eq!(body["p_operation_id"].as_str(), Some(operation_id.as_str()));
-        assert_eq!(body["p_canonical_payload"]["schema_version"], 2);
+        let canonical_payload: Value =
+            serde_json::from_str(body["p_canonical_payload"].as_str().unwrap()).unwrap();
+        assert_eq!(canonical_payload["schema_version"], 2);
         assert_eq!(
-            body["p_canonical_payload"]["biological_catalog_version_id"],
+            canonical_payload["biological_catalog_version_id"],
             "catalog-v7"
         );
         assert_eq!(
-            body["p_canonical_payload"]["biological_strain_id"],
+            canonical_payload["biological_strain_id"],
             "strain-v7-1"
         );
 
