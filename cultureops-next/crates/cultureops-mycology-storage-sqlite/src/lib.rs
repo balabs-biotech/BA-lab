@@ -901,6 +901,52 @@ mod tests {
     }
 
     #[test]
+    fn codec_round_trip_preserves_version_pinned_biological_strain() {
+        use cultureops_mycology::BiologicalStrainReference;
+
+        let cycle = CultivationCycle::start_with_biological_strain(
+            CultivationCycleId::parse("CYC-STRAIN").unwrap(),
+            CultureId::parse("CUL-STRAIN").unwrap(),
+            MaterialReference::new("MAT-STRAIN").unwrap(),
+            BiologicalStrainReference::new(
+                "catalog-v7",
+                StrainId::parse("STRAIN-ALPHA").unwrap(),
+            )
+            .unwrap(),
+            CultivationEventId::parse("EVT-STRAIN").unwrap(),
+            10,
+        )
+        .unwrap();
+        let mut register = CultivationRegister::new();
+        register.register(cycle).unwrap();
+
+        let encoded = encode(&register).unwrap();
+        let restored = decode(&encoded).unwrap();
+        let restored_cycle = restored
+            .cycle(&CultivationCycleId::parse("CYC-STRAIN").unwrap())
+            .unwrap();
+        let provenance = restored_cycle.biological_strain().unwrap();
+
+        assert_eq!(provenance.catalog_version_id(), "catalog-v7");
+        assert_eq!(provenance.strain_id().as_str(), "STRAIN-ALPHA");
+    }
+
+    #[test]
+    fn decoder_keeps_legacy_version_one_cycles_without_biological_provenance() {
+        let payload = json!({"version":1,"cycles":[{
+            "id":"CYC-LEGACY","culture":"CUL-LEGACY","material":"MAT-LEGACY","events":[
+                {"id":"EVT-LEGACY","at":10,"kind":{"type":"inoculated"}}
+            ]
+        }]});
+        let restored = decode(&payload.to_string()).unwrap();
+        let cycle = restored
+            .cycle(&CultivationCycleId::parse("CYC-LEGACY").unwrap())
+            .unwrap();
+
+        assert!(cycle.biological_strain().is_none());
+    }
+
+    #[test]
     fn codec_round_trip_preserves_event_history_and_terminal_state() {
         let mut register = CultivationRegister::new();
         let mut cycle = CultivationCycle::start(
