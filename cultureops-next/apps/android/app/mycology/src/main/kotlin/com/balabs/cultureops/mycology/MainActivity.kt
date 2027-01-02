@@ -52,6 +52,7 @@ class MainActivity : ProductShellActivity() {
     private var closeCycleIdInput: EditText? = null
     private var abortCycleIdInput: EditText? = null
     private var abortReasonInput: EditText? = null
+    private var catalogVersionInput: EditText? = null
     private var cycleListView: LinearLayout? = null
     private var cycleDetailView: LinearLayout? = null
     private val cycleSelection = MycologyCycleSelection()
@@ -242,6 +243,16 @@ class MainActivity : ProductShellActivity() {
 
     override fun renderProductSection(container: LinearLayout, section: ProductSection): Boolean {
         when (section.title) {
+            "Souches" -> {
+                container.addView(label("CATALOGUE BIOLOGIQUE · VERSIONNÉ", 12, accentColor))
+                container.addView(label("Consulte une version locale précise du catalogue. Cette vue ne crée ni ne modifie les données biologiques.", 14, Color.rgb(192, 193, 189)))
+                catalogVersionInput = operationField("Identifiant exact de la version du catalogue")
+                container.addView(catalogVersionInput, fieldParams())
+                container.addView(actionButton("Consulter cette version") {
+                    loadBiologicalCatalogVersion(container)
+                })
+                return true
+            }
             "Cultures" -> {
                 container.addView(label("REGISTRE DES CULTURES", 12, accentColor))
                 container.addView(label("Sélectionne un cycle pour consulter son historique et son contexte biologique.", 14, Color.rgb(192, 193, 189)))
@@ -268,6 +279,89 @@ class MainActivity : ProductShellActivity() {
                 return true
             }
             else -> return false
+        }
+    }
+
+    private fun loadBiologicalCatalogVersion(target: LinearLayout) {
+        val versionId = catalogVersionInput?.text?.toString()?.trim().orEmpty()
+        if (versionId.isBlank()) {
+            showStatus("Renseigne l’identifiant exact de la version du catalogue.")
+            return
+        }
+        val sessions = syncComponents?.sessions
+        if (sessions == null) {
+            target.removeAllViews()
+            target.addView(label("Stockage local indisponible : configuration de l’application absente.", 13, Color.rgb(192, 193, 189)))
+            return
+        }
+        target.addView(label("Lecture de la version $versionId…", 13, Color.rgb(192, 193, 189)))
+        AndroidMycologySessionPort(sessions).localOperationIdentity { identity ->
+            if (identity == null) {
+                runOnUiThread {
+                    target.addView(label("Aucune identité locale validée. Reconnecte-toi pour consulter le catalogue.", 13, Color.rgb(192, 193, 189)))
+                }
+                return@localOperationIdentity
+            }
+            worker.execute {
+                val raw = try {
+                    MycologyNativeBridge.nativeLoadBiologicalCatalog(
+                        getDatabasePath(localDatabaseFileName).absolutePath,
+                        identity.userId,
+                        identity.organizationId,
+                        UUID.randomUUID().toString(),
+                        versionId,
+                    )
+                } catch (_: Exception) {
+                    null
+                }
+                val payload = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
+                val speciesRows = payload?.optJSONArray("species")
+                val strainRows = payload?.optJSONArray("strains")
+                val species = mutableListOf<MycologyCatalogSpecies>()
+                val strains = mutableListOf<MycologyCatalogStrain>()
+                if (payload?.optBoolean("ok") == true && payload.optBoolean("found") &&
+                    speciesRows != null && strainRows != null
+                ) {
+                    for (index in 0 until speciesRows.length()) {
+                        val item = speciesRows.optJSONObject(index) ?: continue
+                        species.add(MycologyCatalogSpecies(
+                            id = item.optString("id"),
+                            scientificName = item.optString("scientific_name"),
+                        ))
+                    }
+                    for (index in 0 until strainRows.length()) {
+                        val item = strainRows.optJSONObject(index) ?: continue
+                        strains.add(MycologyCatalogStrain(
+                            id = item.optString("id"),
+                            speciesId = item.optString("species_id"),
+                            designation = item.optString("designation"),
+                        ))
+                    }
+                }
+                runOnUiThread {
+                    target.removeAllViews()
+                    target.addView(label("CATALOGUE BIOLOGIQUE · $versionId", 12, accentColor))
+                    when {
+                        payload?.optBoolean("ok") != true ->
+                            target.addView(label("Lecture impossible : identité, requête ou stockage local invalide.", 13, Color.rgb(192, 193, 189)))
+                        !payload.optBoolean("found") ->
+                            target.addView(label("Cette version n’existe pas dans la partition locale de cette organisation.", 13, Color.rgb(192, 193, 189)))
+                        speciesRows == null || strainRows == null ->
+                            target.addView(label("Réponse du catalogue invalide ou incomplète.", 13, Color.rgb(192, 193, 189)))
+                        else -> MycologyBiologicalCatalogFormatter.format(versionId, species, strains).forEach { line ->
+                            target.addView(label(line, 14, Color.rgb(192, 193, 189)))
+                        }
+                    }
+                    target.addView(actionButton("Changer de version") {
+                        target.removeAllViews()
+                        target.addView(label("CATALOGUE BIOLOGIQUE · VERSIONNÉ", 12, accentColor))
+                        target.addView(catalogVersionInput, fieldParams())
+                        target.addView(actionButton("Consulter cette version") {
+                            loadBiologicalCatalogVersion(target)
+                        })
+                    })
+                }
+            }
         }
     }
 
