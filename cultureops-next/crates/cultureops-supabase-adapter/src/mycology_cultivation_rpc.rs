@@ -23,7 +23,8 @@ use std::fmt;
 
 const RPC_NAME: &str = "accept_mycology_cultivation_event";
 const PAYLOAD_KIND: &str = "mycology.cultivation-event";
-const PAYLOAD_SCHEMA_VERSION: u16 = 1;
+const PAYLOAD_SCHEMA_VERSION_V1: u16 = 1;
+const PAYLOAD_SCHEMA_VERSION_V2: u16 = 2;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MycologyCultivationRpcError {
@@ -283,7 +284,10 @@ impl<T: SupabaseRpcTransport> MycologyCultivationRpcTransport<T> {
             return Err(MycologyCultivationRpcError::ScopeMismatch);
         }
         if envelope.payload_kind() != PAYLOAD_KIND
-            || envelope.payload_schema_version() != PAYLOAD_SCHEMA_VERSION
+            || !matches!(
+                envelope.payload_schema_version(),
+                PAYLOAD_SCHEMA_VERSION_V1 | PAYLOAD_SCHEMA_VERSION_V2
+            )
             || envelope.digest_algorithm() != "sha256"
             || envelope.canonicalization() != "rfc8785-jcs"
         {
@@ -513,7 +517,7 @@ mod tests {
             scope,
             canonical.clone(),
             PAYLOAD_KIND,
-            PAYLOAD_SCHEMA_VERSION,
+            PAYLOAD_SCHEMA_VERSION_V1,
             "rfc8785-jcs",
             canonical.as_bytes(),
         )
@@ -523,7 +527,7 @@ mod tests {
         let envelope = SyncTransportEnvelope::from_apply_request(
             request,
             SyncProtocolVersion::CURRENT,
-            PAYLOAD_SCHEMA_VERSION,
+            PAYLOAD_SCHEMA_VERSION_V1,
             Some(0),
         )
         .unwrap();
