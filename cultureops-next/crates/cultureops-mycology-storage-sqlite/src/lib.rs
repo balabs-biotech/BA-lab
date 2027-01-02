@@ -1057,6 +1057,44 @@ mod tests {
     }
 
     #[test]
+    fn append_only_validation_rejects_biological_provenance_changes() {
+        use cultureops_mycology::BiologicalStrainReference;
+
+        let previous_cycle = CultivationCycle::start_with_biological_strain(
+            CultivationCycleId::parse("CYC-APPEND-STRAIN").unwrap(),
+            CultureId::parse("CUL-1").unwrap(),
+            MaterialReference::new("MAT-1").unwrap(),
+            BiologicalStrainReference::new(
+                "catalog-v1",
+                StrainId::parse("STRAIN-1").unwrap(),
+            )
+            .unwrap(),
+            CultivationEventId::parse("EVT-1").unwrap(),
+            10,
+        )
+        .unwrap();
+        let changed_cycle = CultivationCycle::start_with_biological_strain(
+            CultivationCycleId::parse("CYC-APPEND-STRAIN").unwrap(),
+            CultureId::parse("CUL-1").unwrap(),
+            MaterialReference::new("MAT-1").unwrap(),
+            BiologicalStrainReference::new(
+                "catalog-v2",
+                StrainId::parse("STRAIN-2").unwrap(),
+            )
+            .unwrap(),
+            CultivationEventId::parse("EVT-1").unwrap(),
+            10,
+        )
+        .unwrap();
+        let mut previous = CultivationRegister::new();
+        previous.register(previous_cycle).unwrap();
+        let mut changed = CultivationRegister::new();
+        changed.register(changed_cycle).unwrap();
+
+        assert!(validate_append_only(&previous, &changed).is_err());
+    }
+
+    #[test]
     fn append_only_validation_accepts_a_valid_history_extension() {
         let previous = register_with_identity(1, "CUL-1", "MAT-1");
         let next = register_with_identity(3, "CUL-1", "MAT-1");
