@@ -54,6 +54,7 @@ class MainActivity : ProductShellActivity() {
     private var abortReasonInput: EditText? = null
     private var catalogVersionInput: EditText? = null
     private var catalogVersionsView: LinearLayout? = null
+    private var catalogDetailView: LinearLayout? = null
     private var cycleListView: LinearLayout? = null
     private var cycleDetailView: LinearLayout? = null
     private val cycleSelection = MycologyCycleSelection()
@@ -250,7 +251,7 @@ class MainActivity : ProductShellActivity() {
                 catalogVersionInput = operationField("Identifiant exact de la version du catalogue")
                 container.addView(catalogVersionInput, fieldParams())
                 container.addView(actionButton("Consulter cette version") {
-                    loadBiologicalCatalogVersion(container)
+                    loadBiologicalCatalogVersion(catalogDetailView ?: container)
                 })
                 container.addView(actionButton("Actualiser les versions disponibles") {
                     loadBiologicalCatalogVersions()
@@ -259,6 +260,10 @@ class MainActivity : ProductShellActivity() {
                     orientation = LinearLayout.VERTICAL
                 }
                 container.addView(catalogVersionsView)
+                catalogDetailView = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                }
+                container.addView(catalogDetailView)
                 loadBiologicalCatalogVersions()
                 return true
             }
@@ -338,7 +343,7 @@ class MainActivity : ProductShellActivity() {
                                 if (versionId.isNotBlank()) {
                                     target.addView(actionButton(versionId) {
                                         catalogVersionInput?.setText(versionId)
-                                        loadBiologicalCatalogVersion(target.parent as? LinearLayout ?: target)
+                                        loadBiologicalCatalogVersion(catalogDetailView ?: target)
                                     }, fieldParams())
                                 }
                             }
@@ -361,6 +366,7 @@ class MainActivity : ProductShellActivity() {
             target.addView(label("Stockage local indisponible : configuration de l’application absente.", 13, Color.rgb(192, 193, 189)))
             return
         }
+        target.removeAllViews()
         target.addView(label("Lecture de la version $versionId…", 13, Color.rgb(192, 193, 189)))
         AndroidMycologySessionPort(sessions).localOperationIdentity { identity ->
             if (identity == null) {
@@ -419,13 +425,8 @@ class MainActivity : ProductShellActivity() {
                             target.addView(label(line, 14, Color.rgb(192, 193, 189)))
                         }
                     }
-                    target.addView(actionButton("Changer de version") {
-                        target.removeAllViews()
-                        target.addView(label("CATALOGUE BIOLOGIQUE · VERSIONNÉ", 12, accentColor))
-                        target.addView(catalogVersionInput, fieldParams())
-                        target.addView(actionButton("Consulter cette version") {
-                            loadBiologicalCatalogVersion(target)
-                        })
+                    target.addView(actionButton("Actualiser les versions disponibles") {
+                        loadBiologicalCatalogVersions()
                     })
                 }
             }
