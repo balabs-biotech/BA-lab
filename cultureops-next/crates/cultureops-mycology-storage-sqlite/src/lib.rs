@@ -246,7 +246,6 @@ pub fn list_cultivation_cycles_json(
     Ok(payload)
 }
 
-
 const SUBSTRATE_RECIPE_RECORD_TYPE: &str = "mycology.substrate-recipe.v1";
 
 /// Persists an immutable Mycology-owned recipe in the caller's tenant partition.
@@ -297,10 +296,12 @@ fn encode_substrate_recipe(recipe: &SubstrateRecipe) -> Result<String, SqliteSto
     let ingredients: Vec<Value> = recipe
         .ingredients()
         .iter()
-        .map(|ingredient| json!({
-            "material": ingredient.material().as_str(),
-            "dry_mass_percent": ingredient.dry_mass_percent()
-        }))
+        .map(|ingredient| {
+            json!({
+                "material": ingredient.material().as_str(),
+                "dry_mass_percent": ingredient.dry_mass_percent()
+            })
+        })
         .collect();
     serde_json::to_string(&json!({
         "version": 1,
@@ -325,8 +326,8 @@ fn decode_substrate_recipe(payload: &str) -> Result<SubstrateRecipe, SqliteStora
     let ingredients = rows
         .iter()
         .map(|row| {
-            let material = MaterialReference::new(string_field(row, "material")?)
-                .map_err(|_| invalid())?;
+            let material =
+                MaterialReference::new(string_field(row, "material")?).map_err(|_| invalid())?;
             let percentage = row
                 .get("dry_mass_percent")
                 .and_then(Value::as_f64)
