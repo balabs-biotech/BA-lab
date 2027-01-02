@@ -9,7 +9,8 @@ use cultureops_core::{
 };
 use cultureops_mycology::{
     CultivationCycle, CultivationCycleId, CultivationEventId, CultivationEventKind,
-    CultivationRegister, CultureId, MaterialReference,
+    CultivationRegister, CultureId, MaterialReference, SubstrateId, SubstrateIngredient,
+    SubstrateRecipe,
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError, SqliteTransaction};
 use serde_json::{json, Value};
@@ -243,6 +244,97 @@ pub fn list_cultivation_cycles_json(
     let payload = serde_json::to_string(&rows).map_err(|_| invalid())?;
     transaction.commit()?;
     Ok(payload)
+}
+
+
+const SUBSTRATE_RECIPE_RECORD_TYPE: &str = "mycology.substrate-recipe.v1";
+
+/// Persists an immutable Mycology-owned recipe in the caller's tenant partition.
+/// Repeating the exact same write is idempotent; changing an existing recipe ID
+/// is rejected so recipe history cannot be silently overwritten.
+pub fn save_substrate_recipe(
+    store: &SqliteLocalStore,
+    context: &ApplicationContext,
+    recipe: &SubstrateRecipe,
+) -> Result<(), SqliteStorageError> {
+    use cultureops_core::ApplicationTransaction;
+
+    let scope = LocalStorageScope::from_context(context);
+    let mut transaction = store.begin_local(&scope)?;
+    transaction.ensure_bound_context_scope(context)?;
+    let record_id = format!("recipe:{}", recipe.id().as_str());
+    let payload = encode_substrate_recipe(recipe)?;
+    match transaction.get_record(SUBSTRATE_RECIPE_RECORD_TYPE, &record_id)? {
+        Some(existing) if existing == payload => {}
+        Some(_) => return Err(invalid()),
+        None => transaction.upsert_record(SUBSTRATE_RECIPE_RECORD_TYPE, &record_id, &payload)?,
+    }
+    transaction.commit()
+}
+
+/// Loads one immutable recipe from the active tenant partition only.
+pub fn load_substrate_recipe(
+    store: &SqliteLocalStore,
+    context: &ApplicationContext,
+    recipe_id: &str,
+) -> Result<Option<SubstrateRecipe>, SqliteStorageError> {
+    use cultureops_core::ApplicationTransaction;
+
+    let id = SubstrateId::parse(recipe_id).map_err(|_| invalid())?;
+    let scope = LocalStorageScope::from_context(context);
+    let mut transaction = store.begin_local(&scope)?;
+    transaction.ensure_bound_context_scope(context)?;
+    let record_id = format!("recipe:{}", id.as_str());
+    let recipe = transaction
+        .get_record(SUBSTRATE_RECIPE_RECORD_TYPE, &record_id)?
+        .map(|payload| decode_substrate_recipe(&payload))
+        .transpose()?;
+    transaction.commit()?;
+    Ok(recipe)
+}
+
+fn encode_substrate_recipe(recipe: &SubstrateRecipe) -> Result<String, SqliteStorageError> {
+    let ingredients: Vec<Value> = recipe
+        .ingredients()
+        .iter()
+        .map(|ingredient| json!({
+            "material": ingredient.material().as_str(),
+            "dry_mass_percent": ingredient.dry_mass_percent()
+        }))
+        .collect();
+    serde_json::to_string(&json!({
+        "version": 1,
+        "id": recipe.id().as_str(),
+        "name": recipe.name(),
+        "ingredients": ingredients
+    }))
+    .map_err(|_| invalid())
+}
+
+fn decode_substrate_recipe(payload: &str) -> Result<SubstrateRecipe, SqliteStorageError> {
+    let value: Value = serde_json::from_str(payload).map_err(|_| invalid())?;
+    if integer_field(&value, "version")? != 1 {
+        return Err(invalid());
+    }
+    let id = SubstrateId::parse(string_field(&value, "id")?).map_err(|_| invalid())?;
+    let name = string_field(&value, "name")?.to_owned();
+    let rows = value
+        .get("ingredients")
+        .and_then(Value::as_array)
+        .ok_or_else(invalid)?;
+    let ingredients = rows
+        .iter()
+        .map(|row| {
+            let material = MaterialReference::new(string_field(row, "material")?)
+                .map_err(|_| invalid())?;
+            let percentage = row
+                .get("dry_mass_percent")
+                .and_then(Value::as_f64)
+                .ok_or_else(invalid)?;
+            SubstrateIngredient::new(material, percentage).map_err(|_| invalid())
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    SubstrateRecipe::new(id, name, ingredients).map_err(|_| invalid())
 }
 
 const RECORD_TYPE: &str = "mycology.cultivation-register.v1";
