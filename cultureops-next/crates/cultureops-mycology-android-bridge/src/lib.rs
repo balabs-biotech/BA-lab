@@ -546,7 +546,7 @@ fn run_mycology_sync_once_json(
             1,
             vec![1],
             vec![
-                SyncPayloadSchemaCapability::new("mycology.cultivation-event", vec![1])
+                SyncPayloadSchemaCapability::new("mycology.cultivation-event", vec![1, 2])
                     .map_err(|_| "invalid_sync_capabilities")?,
             ],
             false,
