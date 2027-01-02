@@ -745,7 +745,27 @@ impl MycologyCultivationRegisterPort<SqliteTransaction> for MycologySqliteStore<
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cultureops_core::{ApplicationTransaction, OrganizationId, RequestId, UserId};
     use cultureops_mycology::CultivationCycleStatus;
+
+    fn test_context() -> ApplicationContext {
+        ApplicationContext::new(
+            UserId::parse("myco-storage-test-user").unwrap(),
+            OrganizationId::parse("myco-storage-test-org").unwrap(),
+            RequestId::parse("myco-storage-test-request").unwrap(),
+        )
+    }
+
+    fn test_path(label: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!(
+            "cultureops-myco-storage-{label}-{}-{}.sqlite",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ))
+    }
 
     #[test]
     fn substrate_recipe_persistence_is_immutable_durable_and_tenant_scoped() {
