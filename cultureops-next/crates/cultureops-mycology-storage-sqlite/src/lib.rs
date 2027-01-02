@@ -568,6 +568,61 @@ mod tests {
     use cultureops_mycology::CultivationCycleStatus;
 
     #[test]
+    fn substrate_recipe_persistence_is_immutable_durable_and_tenant_scoped() {
+        let path = test_path("substrate-recipe");
+        let context = test_context();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let recipe = SubstrateRecipe::new(
+            SubstrateId::parse("SUB-PERSIST-1").unwrap(),
+            "Hardwood base",
+            vec![
+                SubstrateIngredient::new(MaterialReference::new("MAT-SAWDUST").unwrap(), 80.0).unwrap(),
+                SubstrateIngredient::new(MaterialReference::new("MAT-BRAN").unwrap(), 15.0).unwrap(),
+            ],
+        ).unwrap();
+        save_substrate_recipe(&store, &context, &recipe).unwrap();
+        save_substrate_recipe(&store, &context, &recipe).unwrap();
+        let restored = load_substrate_recipe(&store, &context, "SUB-PERSIST-1").unwrap().unwrap();
+        assert_eq!(restored, recipe);
+        assert_eq!(restored.unallocated_dry_mass_percent(), 5.0);
+
+        let other_context = ApplicationContext::new(
+            UserId::parse("myco-other-user").unwrap(),
+            OrganizationId::parse("myco-other-org").unwrap(),
+            RequestId::parse("myco-other-request").unwrap(),
+        );
+        assert!(load_substrate_recipe(&store, &other_context, "SUB-PERSIST-1").unwrap().is_none());
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
+    #[test]
+    fn substrate_recipe_persistence_rejects_overwriting_an_existing_identity() {
+        let path = test_path("substrate-recipe-immutable");
+        let context = test_context();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let original = SubstrateRecipe::new(
+            SubstrateId::parse("SUB-IMMUTABLE").unwrap(),
+            "Original",
+            vec![SubstrateIngredient::new(MaterialReference::new("MAT-A").unwrap(), 100.0).unwrap()],
+        ).unwrap();
+        let changed = SubstrateRecipe::new(
+            SubstrateId::parse("SUB-IMMUTABLE").unwrap(),
+            "Changed",
+            vec![SubstrateIngredient::new(MaterialReference::new("MAT-B").unwrap(), 100.0).unwrap()],
+        ).unwrap();
+        save_substrate_recipe(&store, &context, &original).unwrap();
+        assert!(save_substrate_recipe(&store, &context, &changed).is_err());
+        assert_eq!(load_substrate_recipe(&store, &context, "SUB-IMMUTABLE").unwrap().unwrap(), original);
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
+    }
+
+    #[test]
     fn operation_ids_are_stable_and_collision_safe_for_delimiter_rich_identifiers() {
         let first = operation_id_for_event("A:1", "B").unwrap();
         let same_first = operation_id_for_event("A:1", "B").unwrap();
